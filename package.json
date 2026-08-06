@@ -27,9 +27,8 @@
   "scripts": {
     "dev": "turbo dev",
     "build": "turbo build",
-    "check-types": "turbo check-types",
+    "check-types": "turbo run check-types",
     "dev:docs": "turbo -F @pinfire/docs dev",
-    "dev:extension": "turbo -F @pinfire/extension dev",
     "dev:native": "turbo -F @pinfire/native dev",
     "dev:web": "turbo -F @pinfire/web dev",
     "dev:server": "turbo -F @pinfire/backend dev",

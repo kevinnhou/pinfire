@@ -1,12 +1,14 @@
 {
   "name": "@pinfire/backend",
   "version": "1.0.0",
+  "private": true,
   "description": "",
   "license": "ISC",
   "author": "",
   "scripts": {
     "dev": "convex dev",
-    "dev:setup": "convex dev --configure --until-success"
+    "dev:setup": "convex dev --configure --until-success",
+    "check-types": "tsc --noEmit -p convex/tsconfig.json"
   },
   "dependencies": {
     "@convex-dev/better-auth": "catalog:",
