@@ -4,7 +4,7 @@ import { Container } from "@/components/container";
 export default function InsightsScreen() {
 	return (
 		<Container>
-			<Text className="p-4 font-semibold text-foreground">Insights</Text>
+			<Text className="text-foreground p-4 font-semibold">Insights</Text>
 		</Container>
 	);
 }

@@ -65,6 +65,7 @@ export default function TabsLayout() {
 					name={tab.name}
 					{...("role" in tab ? { role: tab.role } : {})}
 				>
+					{/* biome-ignore lint/a11y/noLabelWithoutControl: native tab title, not an HTML label */}
 					<NativeTabs.Trigger.Label>{tab.label}</NativeTabs.Trigger.Label>
 					{"src" in tab ? (
 						<NativeTabs.Trigger.Icon

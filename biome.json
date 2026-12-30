@@ -17,7 +17,11 @@
       "!**/.expo",
       "!**/.source",
       "!**/convex/_generated",
-      "!bun.lock"
+      "!bun.lock",
+      "!**/*.md",
+      "!**/.agents",
+      "!**/.claude/skills",
+      "!**/uniwind-types.d.ts"
     ]
   },
   "formatter": {
@@ -34,7 +38,7 @@
   "linter": {
     "enabled": true,
     "rules": {
-      "recommended": true,
+      "preset": "recommended",
       "a11y": {
         "noNoninteractiveElementInteractions": "off",
         "noStaticElementInteractions": "off",
@@ -48,12 +52,9 @@
         "useExhaustiveDependencies": "info"
       },
       "nursery": {
-        "useSortedClasses": {
+        "useTailwindSortedClasses": {
           "level": "warn",
-          "fix": "safe",
-          "options": {
-            "functions": ["clsx", "cva", "cn"]
-          }
+          "fix": "safe"
         }
       },
       "style": {
@@ -70,6 +71,17 @@
       }
     }
   },
+  "tailwind": {
+    "mergeFunctions": ["clsx", "cn"],
+    "variantFunctions": ["cva"]
+  },
+  "overrides": [
+    {
+      "includes": ["packages/ui/src/components/**"],
+      "linter": { "enabled": false },
+      "assist": { "enabled": false }
+    }
+  ],
   "javascript": {
     "formatter": {
       "quoteStyle": "double"

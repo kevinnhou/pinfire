@@ -4,7 +4,7 @@ import { Container } from "@/components/container";
 export default function PulseScreen() {
 	return (
 		<Container>
-			<Text className="p-4 font-semibold text-foreground">Pulse</Text>
+			<Text className="text-foreground p-4 font-semibold">Pulse</Text>
 		</Container>
 	);
 }

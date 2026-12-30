@@ -1,7 +1,8 @@
 import "@/global.css";
 import { Stack } from "expo-router";
 import { HeroUINativeProvider } from "heroui-native";
-import { type ReactNode, useEffect } from "react";
+import type { ReactNode } from "react";
+import { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { useUniwind } from "uniwind";
@@ -9,7 +10,7 @@ import { useUniwind } from "uniwind";
 import { useAppThemeStore } from "@/stores/theme-store";
 
 export const unstable_settings = {
-	initialRouteName: "(tabs)",
+	anchor: "(tabs)",
 };
 
 function AppTheme({ children }: { children: ReactNode }) {

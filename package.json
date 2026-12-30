@@ -1,61 +1,61 @@
 {
   "name": "pinfire",
   "private": true,
+  "type": "module",
   "workspaces": {
     "packages": [
       "apps/*",
       "packages/*"
     ],
     "catalog": {
-      "dotenv": "^17.2.2",
-      "zod": "^4.1.13",
-      "lucide-react": "^0.546.0",
+      "zod": "^4.6.7",
+      "lucide-react": "^1.97.0",
       "next-themes": "^0.4.6",
-      "react": "^19.2.3",
-      "react-dom": "^19.2.3",
-      "sonner": "^2.0.5",
-      "convex": "^1.33.1",
-      "better-auth": "1.5.3",
-      "@convex-dev/better-auth": "^0.11.3",
-      "@types/node": "^25.5.0",
-      "@types/react": "^19.2.10",
-      "@types/react-dom": "^19.2.3",
-      "tailwindcss": "^4.1.18"
+      "react": "19.3.0",
+      "react-dom": "19.3.0",
+      "sonner": "^2.0.8",
+      "convex": "^1.52.0",
+      "better-auth": "~1.7.32",
+      "@convex-dev/better-auth": "~0.13.1",
+      "@types/node": "^26.6.12",
+      "@types/react": "~19.3.4",
+      "@types/react-dom": "^19.3.0",
+      "tailwindcss": "^4.3.5",
+      "next": "^16.5.3",
+      "typescript": "~6.0.3"
     }
   },
-  "type": "module",
   "scripts": {
-    "dev": "turbo dev",
     "build": "turbo build",
+    "check": "ultracite check",
     "check-types": "turbo run check-types",
+    "dev": "turbo dev",
     "dev:docs": "turbo -F @pinfire/docs dev",
     "dev:native": "turbo -F @pinfire/native dev",
-    "dev:web": "turbo -F @pinfire/web dev",
     "dev:server": "turbo -F @pinfire/backend dev",
     "dev:setup": "turbo -F @pinfire/backend dev:setup",
-    "check": "ultracite check",
+    "dev:web": "turbo -F @pinfire/web dev",
     "fix": "ultracite fix",
     "prepare": "husky && sh scripts/link-local-docs.sh"
   },
-  "dependencies": {
-    "@pinfire/env": "workspace:*",
-    "dotenv": "catalog:",
-    "zod": "catalog:"
-  },
-  "devDependencies": {
-    "@biomejs/biome": "2.4.7",
-    "@types/node": "catalog:",
-    "@pinfire/config": "workspace:*",
-    "husky": "latest",
-    "lint-staged": "latest",
-    "turbo": "^2.8.12",
-    "typescript": "^5",
-    "ultracite": "7.3.2"
-  },
   "lint-staged": {
-    "*.{js,jsx,ts,tsx,json,jsonc,css,scss,md,mdx}": [
+    "*.{js,jsx,ts,tsx,json,jsonc,css,scss}": [
       "bunx ultracite fix"
     ]
   },
-  "packageManager": "bun@1.3.1"
+  "dependencies": {
+    "@pinfire/env": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@pinfire/config": "workspace:*",
+    "@types/node": "catalog:",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.1",
+    "turbo": "^2.11.18",
+    "typescript": "catalog:",
+    "ultracite": "^8.4.4"
+  },
+  "packageManager": "bun@1.5.0"
 }

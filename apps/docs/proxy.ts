@@ -1,5 +1,6 @@
 import { isMarkdownPreferred, rewritePath } from "fumadocs-core/negotiation";
-import { type NextRequest, NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+import { NextResponse } from "next/server";
 
 import { docsContentRoute, docsRoute } from "@/lib/shared";
 
@@ -19,10 +20,10 @@ export default function proxy(request: NextRequest) {
 	}
 
 	if (isMarkdownPreferred(request)) {
-		const result = rewriteDocs(request.nextUrl.pathname);
+		const negotiated = rewriteDocs(request.nextUrl.pathname);
 
-		if (result) {
-			return NextResponse.rewrite(new URL(result, request.nextUrl));
+		if (negotiated) {
+			return NextResponse.rewrite(new URL(negotiated, request.nextUrl));
 		}
 	}
 
