@@ -45,3 +45,7 @@ coverage
 .cache
 tmp
 temp
+
+# Development and agent docs stay local; only the root README is published
+*.md
+!/README.md
