@@ -14,10 +14,16 @@
       "reactCompiler": true
     },
     "ios": {
-      "bundleIdentifier": "com.anonymous.pinfire"
+      "bundleIdentifier": "com.kevinnhou.pinfire"
     },
     "android": {
       "package": "com.anonymous.pinfire"
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "1b1fdafe-47ce-42b6-ba6e-dc15d48db7b8"
+      }
+    },
+    "owner": "lemonade64"
   }
 }
