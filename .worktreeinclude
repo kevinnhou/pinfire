@@ -1,0 +1,7 @@
+# Local-only docs that Orca and Claude Code copy into new worktrees.
+# `bun install` then swaps the copies for links (scripts/link-local-docs.sh).
+/*.md
+/.claude/*.md
+/.agents/**/*.md
+/apps/*/*.md
+/packages/*/*.md

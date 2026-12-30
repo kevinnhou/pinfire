@@ -35,7 +35,7 @@
     "dev:setup": "turbo -F @pinfire/backend dev:setup",
     "check": "ultracite check",
     "fix": "ultracite fix",
-    "prepare": "husky"
+    "prepare": "husky && sh scripts/link-local-docs.sh"
   },
   "dependencies": {
     "@pinfire/env": "workspace:*",
