@@ -3,23 +3,22 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --port 3001",
     "build": "next build",
-    "start": "next start",
-    "check-types": "next typegen && tsc --noEmit"
+    "check-types": "next typegen && tsc --noEmit",
+    "dev": "next dev --port 3001",
+    "start": "next start"
   },
   "dependencies": {
     "@convex-dev/better-auth": "catalog:",
     "@pinfire/backend": "workspace:*",
     "@pinfire/env": "workspace:*",
     "@pinfire/ui": "workspace:*",
-    "@tanstack/react-form": "^1.28.0",
+    "@tanstack/react-form": "^1.33.6",
     "babel-plugin-react-compiler": "^1.0.0",
     "better-auth": "catalog:",
     "convex": "catalog:",
-    "dotenv": "catalog:",
     "lucide-react": "catalog:",
-    "next": "^16.2.0",
+    "next": "catalog:",
     "next-themes": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
@@ -28,11 +27,11 @@
   },
   "devDependencies": {
     "@pinfire/config": "workspace:*",
-    "@tailwindcss/postcss": "^4.1.18",
+    "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "tailwindcss": "catalog:",
-    "typescript": "^5"
+    "typescript": "catalog:"
   }
 }
