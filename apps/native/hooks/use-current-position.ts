@@ -5,8 +5,9 @@ import type { CurrentPosition } from "@/lib/current-position";
 import { afterFailure, readPosition, settle } from "@/lib/current-position";
 
 /**
- * Where the rider is, read again each time the app comes back or `canAsk`
- * changes. Never watches the position, so the GPS isn't left running.
+ * Where the rider is, read once each time the app comes back, `canAsk`
+ * changes or `refresh` is called. It never watches the position itself; the
+ * map's dot for the rider gets its own live updates while it shows.
  */
 export function useCurrentPosition({ canAsk }: { canAsk: boolean }) {
 	const [current, setCurrent] = useState<CurrentPosition>({
