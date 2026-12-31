@@ -123,6 +123,9 @@ export function MapSheet({ children, onChange, ref, title }: Props) {
 	return (
 		<View className="flex-1">
 			<BottomSheet
+				// The library makes the sheet one element, which hides its contents
+				// from VoiceOver.
+				accessible={false}
 				animatedPosition={isFocused ? sheetTop : undefined}
 				animateOnMount={false}
 				backgroundStyle={{ backgroundColor: surface, borderRadius: 28 }}
