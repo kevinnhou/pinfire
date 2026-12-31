@@ -9,7 +9,8 @@ describe("Sydney time", () => {
 		["daylight saving", "2027-01-03T21:21:00", "2027-01-04T08:21:00"],
 		["standard time", "2027-07-04T22:21:00", "2027-07-05T08:21:00"],
 		["midnight", "2027-01-03T13:00:00", "2027-01-04T00:00:00"],
-	])("goes both ways in %s", (_, moment, clock) => {
+		["part of a second", "2027-01-03T21:21:00.123", "2027-01-04T08:21:00.123"],
+	])("goes both ways: %s", (_, moment, clock) => {
 		expect(toSydney(utc(moment))).toBe(utc(clock));
 		expect(fromSydney(utc(clock))).toBe(utc(moment));
 	});

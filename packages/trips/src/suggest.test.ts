@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { suggest } from "./journey";
+import { suggest } from "./suggest";
 
 const at = (time: string) => Date.parse(`2027-01-04T${time}:00+11:00`);
 const journey = (departs: string, arrives: string) => ({

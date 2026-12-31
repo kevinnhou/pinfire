@@ -27,7 +27,8 @@ export const toSydney = (at: number): number => {
 		read("day"),
 		read("hour"),
 		read("minute"),
-		read("second")
+		read("second"),
+		at % 1000
 	);
 };
 

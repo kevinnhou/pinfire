@@ -1,29 +1,10 @@
 import type { Goal } from "./trip";
 
-/** One service, from getting on to getting off. */
-export interface Leg {
+/** When a journey is due to leave and arrive. */
+interface Times {
 	arrives: number;
 	departs: number;
-	/** TfNSW stop ID. */
-	from: string;
-	/** Line code, such as T1. */
-	line: string;
-	/** Where the rider boards, such as "Platform 3". */
-	platform: string;
-	/** TfNSW stop ID. */
-	to: string;
-	/** Where the service is headed, as its signs say. */
-	towards: string;
 }
-
-/** One way of making a trip. Times are when it's due, in epoch milliseconds. */
-export interface Journey {
-	arrives: number;
-	departs: number;
-	legs: Leg[];
-}
-
-type Times = Pick<Journey, "arrives" | "departs">;
 
 /** Leaves the latest; of those, arrives first. */
 const latest = (a: Times, b: Times) =>
