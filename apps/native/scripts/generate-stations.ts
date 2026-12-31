@@ -374,6 +374,13 @@ const generate = async (directory: string): Promise<void> => {
 	const sortedStations = [...stations.values()]
 		.map((station) => ({ ...station, lines: station.lines.sort() }))
 		.sort((a, b) => a.name.localeCompare(b.name, "en"));
+	const tracks = (
+		await Promise.all(
+			zips.map(({ zip }, i) => lineShapes(zip, feeds[i], sortedStations))
+		)
+	)
+		.flat()
+		.sort((a, b) => a.line.localeCompare(b.line));
 	await writeFile(
 		output("stations.gen.ts"),
 		`${HEADER}
@@ -390,13 +397,6 @@ ${list(sortedStations)}
 `
 	);
 
-	const tracks = (
-		await Promise.all(
-			zips.map(({ zip }, i) => lineShapes(zip, feeds[i], sortedStations))
-		)
-	)
-		.flat()
-		.sort((a, b) => a.line.localeCompare(b.line));
 	await writeFile(
 		output("shapes.gen.ts"),
 		`${HEADER}
