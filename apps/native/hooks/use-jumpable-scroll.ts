@@ -7,15 +7,44 @@ import {
 import { useEffect } from "react";
 import type { SharedValue } from "react-native-reanimated";
 import { useAnimatedReaction, useSharedValue } from "react-native-reanimated";
+import { runOnUISync } from "react-native-worklets";
 
 /**
- * Where the mounted list holds a jump, if it has jumped since a finger last
- * dragged it. A list that mounts later starts clear, whatever the last one did.
+ * The mounted list's hold on a jump, and the sheet's state to judge one by. A
+ * list that mounts later starts clear, whatever the last one did.
  */
-let mounted: SharedValue<number | null> | null = null;
+let mounted: {
+	held: SharedValue<number | null>;
+	sheetState: SharedValue<number>;
+} | null = null;
 
-/** Call just before scrolling a list that has `JUMPABLE`. */
-export const allowJump = () => mounted?.set(Number.NEGATIVE_INFINITY);
+/** Held until the list reports where a jump landed. */
+const AWAITING_OFFSET = Number.NEGATIVE_INFINITY;
+
+/**
+ * Decided on the UI thread, where the sheet hands over and clears what's held.
+ * Only a locked sheet needs a hold, and an offset already held stays until a
+ * scroll replaces it: iOS sends no event for a jump to where the list is.
+ */
+const arm = (
+	held: SharedValue<number | null>,
+	sheetState: SharedValue<number>
+) => {
+	"worklet";
+	if (held.get() === null && sheetState.get() < SHEET_STATE.EXTENDED) {
+		held.set(AWAITING_OFFSET);
+	}
+};
+
+/**
+ * Call just before scrolling a list that has `JUMPABLE`. It finishes first, so
+ * the scroll it lets through can't arrive before it.
+ */
+export const allowJump = () => {
+	if (mounted) {
+		runOnUISync(arm, mounted.held, mounted.sheetState);
+	}
+};
 
 /**
  * Below its full height a sheet holds its list still, so that a drag moves the
@@ -39,13 +68,14 @@ const useJumpableScroll: ScrollEventsHandlersHookType = (list, offset) => {
 	const held = useSharedValue<number | null>(null);
 
 	useEffect(() => {
-		mounted = held;
+		const hold = { held, sheetState: animatedSheetState };
+		mounted = hold;
 		return () => {
-			if (mounted === held) {
+			if (mounted === hold) {
 				mounted = null;
 			}
 		};
-	}, [held]);
+	}, [held, animatedSheetState]);
 
 	// The sheet missed the jump, so it doesn't know where the list is.
 	useAnimatedReaction(
@@ -56,7 +86,7 @@ const useJumpableScroll: ScrollEventsHandlersHookType = (list, offset) => {
 				return;
 			}
 			held.set(null);
-			if (y !== Number.NEGATIVE_INFINITY) {
+			if (y !== AWAITING_OFFSET) {
 				offset.set(y);
 				animatedScrollableState.set((state) => ({
 					...state,
