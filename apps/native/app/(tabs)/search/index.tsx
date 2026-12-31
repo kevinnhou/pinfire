@@ -132,7 +132,8 @@ export default function SearchIndex() {
 		if (location.status === "denied") {
 			// iOS only asks once.
 			Linking.openSettings();
-		} else if (location.status === "unknown") {
+		} else {
+			// The rider may have moved since Search opened.
 			refresh();
 		}
 		goTo(NEARBY);
