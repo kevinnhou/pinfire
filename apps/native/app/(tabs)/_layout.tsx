@@ -43,30 +43,30 @@ const APP_TABS = [
 	},
 ] as const satisfies readonly (TabImageIcon | TabSymbolIcon)[];
 
+// NativeTabs forwards its backgroundColor to the full-screen iOS tab.
+// Keep both the native screen and its content clear of the shared map.
+const transparent = { backgroundColor: "transparent" } as const;
+
 export default function TabsLayout() {
 	const themeColourAccent = useThemeColor("accent");
 	const themeColourForeground = useThemeColor("foreground");
-	const themeColourBackground = useThemeColor("background");
 
 	return (
 		<MapTabs>
 			<NativeTabs
-				backgroundColor={themeColourBackground}
 				iconColor={{
 					default: themeColourForeground,
 					selected: themeColourAccent,
 				}}
 				tintColor={themeColourAccent}
-				unstable_nativeProps={{
-					nativeContainerStyle: { backgroundColor: "transparent" },
-				}}
+				unstable_nativeProps={{ nativeContainerStyle: transparent }}
 			>
 				{APP_TABS.map((tab) => (
 					<NativeTabs.Trigger
-						contentStyle={{ backgroundColor: "transparent" }}
+						contentStyle={transparent}
 						key={tab.name}
 						name={tab.name}
-						unstable_nativeProps={{ animation: "none" }}
+						unstable_nativeProps={{ animation: "none", style: transparent }}
 						{...("role" in tab ? { role: tab.role } : {})}
 					>
 						{/* Icons only. The hidden label still names the tab for VoiceOver. */}
