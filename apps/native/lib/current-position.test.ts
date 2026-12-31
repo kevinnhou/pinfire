@@ -2,7 +2,7 @@ import * as Location from "expo-location";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import type { CurrentPosition } from "./current-position";
-import { createPositionReader } from "./current-position";
+import { afterFailure, readPosition, settle } from "./current-position";
 
 vi.mock("expo-location", () => ({
 	Accuracy: { Balanced: 3 },
@@ -19,9 +19,9 @@ vi.mock("expo-location", () => ({
 
 const check = vi.mocked(Location.getForegroundPermissionsAsync);
 const prompt = vi.mocked(Location.requestForegroundPermissionsAsync);
-const cached = vi.mocked(Location.getLastKnownPositionAsync);
+const lastKnown = vi.mocked(Location.getLastKnownPositionAsync);
 const locate = vi.mocked(Location.getCurrentPositionAsync);
-const show = vi.fn<(current: CurrentPosition) => void>();
+
 const permission = (
 	status: Location.PermissionStatus
 ): Location.LocationPermissionResponse => ({
@@ -31,182 +31,122 @@ const permission = (
 	status,
 });
 const granted = permission(Location.PermissionStatus.GRANTED);
-const expired = permission(Location.PermissionStatus.UNDETERMINED);
 const denied = permission(Location.PermissionStatus.DENIED);
-const fix = (age = 0): Location.LocationObject => ({
+const undetermined = permission(Location.PermissionStatus.UNDETERMINED);
+
+const fix = (lat: number, age = 0): Location.LocationObject => ({
 	coords: {
 		accuracy: 30,
 		altitude: null,
 		altitudeAccuracy: null,
 		heading: null,
-		latitude: -33.88,
+		latitude: lat,
 		longitude: 151.2,
 		speed: null,
 	},
 	timestamp: Date.now() - age,
 });
 
+/** Starts a reading and collects what it shows. */
+const read = (canAsk: boolean) => {
+	const controller = new AbortController();
+	const shown: CurrentPosition[] = [];
+	const done = readPosition({
+		canAsk,
+		show: (position) => shown.push(position),
+		signal: controller.signal,
+	});
+	return { controller, done, shown };
+};
+
 beforeEach(() => {
 	vi.resetAllMocks();
 	check.mockResolvedValue(granted);
-	prompt.mockResolvedValue(granted);
-	cached.mockResolvedValue(null);
-	locate.mockImplementation(() => Promise.resolve(fix()));
+	lastKnown.mockResolvedValue(null);
+	locate.mockResolvedValue(fix(-33.88));
 });
 
-it("doesn't prompt from a stale Search visit, even after returning to Search", async () => {
-	const reader = createPositionReader(show);
+it("asks in Search, then finds the rider", async () => {
+	check.mockResolvedValue(undetermined);
+	prompt.mockResolvedValue(granted);
+	const { done, shown } = read(true);
+	await done;
+	expect(shown).toEqual([
+		{ status: "unknown" },
+		expect.objectContaining({ position: { lat: -33.88, lon: 151.2 } }),
+	]);
+});
+
+it("forgets the rider without asking when Allow Once runs out on another tab", async () => {
+	check.mockResolvedValue(undetermined);
+	const { done, shown } = read(false);
+	await done;
+	expect(shown).toEqual([{ status: "unknown" }]);
+	expect(prompt).not.toHaveBeenCalled();
+});
+
+it("doesn't ask or show anything once the rider has left Search", async () => {
 	const lookup = Promise.withResolvers<Location.LocationPermissionResponse>();
-	check.mockReturnValueOnce(lookup.promise).mockResolvedValueOnce(expired);
-	const previous = reader.focus("search");
-	reader.blur();
-	await reader.focus("search");
-	lookup.resolve(expired);
-	await previous;
-	expect(prompt).toHaveBeenCalledTimes(1);
-	expect(locate).toHaveBeenCalledTimes(1);
-	expect(show).toHaveBeenLastCalledWith({
+	check.mockReturnValue(lookup.promise);
+	const { controller, done, shown } = read(true);
+	controller.abort();
+	lookup.resolve(undetermined);
+	await done;
+	expect(prompt).not.toHaveBeenCalled();
+	expect(shown).toEqual([]);
+});
+
+it("says when location isn't allowed", async () => {
+	check.mockResolvedValue(denied);
+	const { done, shown } = read(true);
+	await done;
+	expect(shown).toEqual([{ status: "denied" }]);
+	expect(prompt).not.toHaveBeenCalled();
+});
+
+it("shows an older position while waiting for a new one", async () => {
+	lastKnown.mockResolvedValue(fix(-33.8, 120_000));
+	const { done, shown } = read(true);
+	await done;
+	expect(shown).toMatchObject([
+		{ position: { lat: -33.8 } },
+		{ position: { lat: -33.88 } },
+	]);
+});
+
+it("leaves the GPS off when the last position is fresh", async () => {
+	lastKnown.mockResolvedValue(fix(-33.8));
+	await read(true).done;
+	expect(locate).not.toHaveBeenCalled();
+});
+
+it("keeps the position until the rider has really moved", () => {
+	const at = (lat: number, fixedAt: number) => ({
+		fixedAt,
+		position: { lat, lon: 151.2 },
+		status: "found" as const,
+	});
+	const before = at(-33.88, 1);
+	const drifted = settle(before, at(-33.8801, 2));
+	expect(drifted).toEqual({ ...before, fixedAt: 2 });
+	expect(drifted).toHaveProperty("position", before.position);
+	const moved = at(-33.89, 2);
+	expect(settle(before, moved)).toBe(moved);
+	expect(settle(before, { status: "denied" })).toEqual({ status: "denied" });
+});
+
+it("keeps only a recent position when a reading fails", async () => {
+	locate.mockRejectedValue(new Error("No signal"));
+	await expect(read(true).done).rejects.toThrow("No signal");
+
+	const at = (age: number): CurrentPosition => ({
+		fixedAt: Date.now() - age,
 		position: { lat: -33.88, lon: 151.2 },
 		status: "found",
 	});
-});
-
-it("doesn't start a cache lookup after the permission prompt outlives Search", async () => {
-	const reader = createPositionReader(show);
-	check.mockResolvedValue(expired);
-	const answer = Promise.withResolvers<Location.LocationPermissionResponse>();
-	prompt.mockReturnValue(answer.promise);
-	const pending = reader.focus("search");
-	await vi.waitFor(() => expect(prompt).toHaveBeenCalledOnce());
-	reader.blur();
-	answer.resolve(granted);
-	await pending;
-	expect(cached).not.toHaveBeenCalled();
-	expect(locate).not.toHaveBeenCalled();
-});
-
-it("doesn't start GPS if the cached result arrives after blur", async () => {
-	const reader = createPositionReader(show);
-	const lookup = Promise.withResolvers<Location.LocationObject | null>();
-	cached.mockReturnValue(lookup.promise);
-	const pending = reader.focus("map");
-	await vi.waitFor(() => expect(cached).toHaveBeenCalledOnce());
-	reader.blur();
-	lookup.resolve(fix(120_000));
-	await pending;
-	expect(locate).not.toHaveBeenCalled();
-	expect(show).not.toHaveBeenCalled();
-});
-
-it.each([
-	[expired, "locating"],
-	[denied, "denied"],
-] as const)(
-	"forgets the rider when permission becomes $0.status outside Search",
-	async (result, status) => {
-		const reader = createPositionReader(show);
-		await reader.focus("search");
-		expect(show).toHaveBeenLastCalledWith(
-			expect.objectContaining({ status: "found" })
-		);
-		reader.blur();
-		check.mockResolvedValueOnce(result);
-		await reader.focus("map");
-		expect(show).toHaveBeenLastCalledWith({ status });
-		expect(prompt).not.toHaveBeenCalled();
-		expect(cached).toHaveBeenCalledTimes(1);
-
-		// A failure after re-grant must not revive the recently cleared fix.
-		locate.mockRejectedValueOnce(new Error("No signal"));
-		await reader.refresh();
-		expect(show).toHaveBeenLastCalledWith({ status: "unavailable" });
-	}
-);
-
-it("ignores a late GPS fix after a newer permission check denied access", async () => {
-	const reader = createPositionReader(show);
-	const gps = Promise.withResolvers<Location.LocationObject>();
-	locate.mockReturnValueOnce(gps.promise);
-	const pending = reader.focus("search");
-	await vi.waitFor(() => expect(locate).toHaveBeenCalledOnce());
-	reader.blur();
-	check.mockResolvedValueOnce(denied);
-	await reader.focus("map");
-	gps.resolve(fix());
-	await pending;
-	expect(show).toHaveBeenCalledExactlyOnceWith({ status: "denied" });
-});
-
-it("retries a failed fix and coalesces repeated presses and foreground events", async () => {
-	const reader = createPositionReader(show);
-	locate.mockRejectedValueOnce(new Error("No signal"));
-	await reader.focus("search");
-	expect(show).toHaveBeenLastCalledWith({ status: "unavailable" });
-	await Promise.all([
-		reader.refresh(),
-		reader.refresh(),
-		reader.focus("search"),
-	]);
-	expect(locate).toHaveBeenCalledTimes(2);
-	expect(show).toHaveBeenLastCalledWith(
-		expect.objectContaining({ status: "found" })
-	);
-	reader.blur();
-	await reader.refresh();
-	expect(check).toHaveBeenCalledTimes(2);
-});
-
-it("reuses a fresh fix and drops it after five minutes if a refresh fails", async () => {
-	vi.useFakeTimers();
-	try {
-		const reader = createPositionReader(show);
-		cached.mockResolvedValueOnce(fix());
-		await reader.focus("map");
-		expect(cached).toHaveBeenCalledWith({ maxAge: 300_000 });
-		expect(locate).not.toHaveBeenCalled();
-		locate.mockRejectedValue(new Error("No signal"));
-		vi.advanceTimersByTime(300_000);
-		await reader.refresh();
-		expect(show).toHaveBeenCalledExactlyOnceWith(
-			expect.objectContaining({ status: "found" })
-		);
-		vi.advanceTimersByTime(1);
-		await reader.refresh();
-		expect(show).toHaveBeenLastCalledWith({ status: "unavailable" });
-	} finally {
-		vi.useRealTimers();
-	}
-});
-
-it("cancels a delayed request as soon as the map takes over from Search", async () => {
-	const reader = createPositionReader(show);
-	const lookup = Promise.withResolvers<Location.LocationPermissionResponse>();
-	check.mockReturnValueOnce(lookup.promise).mockResolvedValueOnce(expired);
-	const search = reader.focus("search");
-	await reader.focus("map");
-	lookup.resolve(expired);
-	await search;
-	expect(prompt).not.toHaveBeenCalled();
-	expect(cached).not.toHaveBeenCalled();
-	expect(locate).not.toHaveBeenCalled();
-});
-
-it("clears an expired fix before asking again and recovers after Settings", async () => {
-	const reader = createPositionReader(show);
-	await reader.focus("map");
-	check.mockResolvedValueOnce(expired);
-	const answer = Promise.withResolvers<Location.LocationPermissionResponse>();
-	prompt.mockReturnValueOnce(answer.promise);
-	const search = reader.focus("search");
-	await vi.waitFor(() => expect(prompt).toHaveBeenCalledOnce());
-	expect(show).toHaveBeenLastCalledWith({ status: "locating" });
-	answer.resolve(denied);
-	await search;
-	expect(show).toHaveBeenLastCalledWith({ status: "denied" });
-	reader.blur();
-	await reader.focus("search");
-	expect(show).toHaveBeenLastCalledWith(
-		expect.objectContaining({ status: "found" })
-	);
-	expect(prompt).toHaveBeenCalledOnce();
+	const recent = at(60_000);
+	expect(afterFailure(recent)).toBe(recent);
+	expect(afterFailure(at(301_000))).toEqual({ status: "unknown" });
+	// Allowed again in Settings, so the arrow mustn't still lead there.
+	expect(afterFailure({ status: "denied" })).toEqual({ status: "unknown" });
 });

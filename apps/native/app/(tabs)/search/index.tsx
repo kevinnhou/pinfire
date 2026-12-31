@@ -4,33 +4,43 @@ import { BottomSheetSectionList } from "@gorhom/bottom-sheet";
 import { Stack } from "expo-router";
 import { useThemeColor } from "heroui-native";
 import { SearchX } from "lucide-react-native";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Linking, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { SearchBarCommands } from "react-native-screens";
 
 import { DataCredit } from "@/components/data-credit";
-import type { LocationAction } from "@/components/letter-rail";
 import { LetterRail } from "@/components/letter-rail";
 import {
 	MapSheet,
 	SHEET_FULL,
-	SHEET_LOW,
 	SHEET_MIDDLE,
 	TAB_BAR_CLEARANCE,
 	useTabLocation,
 } from "@/components/map-sheet";
+import { NEARBY_COUNT, Nearby, nearbyHeight } from "@/components/nearby";
 import {
 	MAX_FONT_SCALE,
 	rowHeight,
 	StationRow,
 } from "@/components/station-row";
 import { STATION_DATA } from "@/data/stations.gen";
-import { sectionCells } from "@/lib/section-layout";
-import type { Order, Section } from "@/lib/station-search";
-import { A_TO_Z, LETTERS, stationList } from "@/lib/station-search";
+import type { Section } from "@/lib/station-sections";
+import {
+	LETTERS,
+	MATCHES,
+	NEARBY,
+	sectionCells,
+	stationSections,
+} from "@/lib/station-sections";
 import type { Station } from "@/lib/stations";
 import { byDistance, formatDistance } from "@/lib/stations";
+
+/**
+ * Nearby can arrive after the rider has started browsing. What they're looking
+ * at stays put, unless they're at the top, where it slides into view.
+ */
+const KEEP_PLACE = { autoscrollToTopThreshold: 0, minIndexForVisible: 0 };
 
 function NoMatches() {
 	const muted = useThemeColor("muted");
@@ -48,119 +58,84 @@ function NoMatches() {
 export default function SearchIndex() {
 	const sheet = useRef<BottomSheet>(null);
 	const searchBar = useRef<SearchBarCommands | null>(null);
-	const ink = useThemeColor("foreground");
 	const list = useRef<BottomSheetSectionListMethods | null>(null);
+	const ink = useThemeColor("foreground");
 	const insets = useSafeAreaInsets();
 	const { fontScale } = useWindowDimensions();
-	const [query, setQuery] = useState("");
-	const [order, setOrder] = useState<Order>("nearest");
-	const [sheetIndex, setSheetIndex] = useState(SHEET_MIDDLE);
 	const { current: location, refresh } = useTabLocation();
-	const position = location.status === "found" ? location.position : undefined;
+	const [query, setQuery] = useState("");
+	const [isFull, setIsFull] = useState(false);
 
-	const ranked = useMemo(
+	const position = location.status === "found" ? location.position : undefined;
+	const nearestFirst = useMemo(
 		() => position && byDistance(STATION_DATA.stations, position),
 		[position]
+	);
+	const nearest = useMemo(
+		() => nearestFirst?.slice(0, NEARBY_COUNT) ?? [],
+		[nearestFirst]
 	);
 	const distances = useMemo(
 		() =>
 			new Map(
-				ranked?.map(({ station, metres }) => [
+				nearestFirst?.map(({ metres, station }) => [
 					station.id,
 					formatDistance(metres),
 				])
 			),
-		[ranked]
+		[nearestFirst]
 	);
-	const { order: shownOrder, sections } = useMemo(
-		() => stationList(query, order, ranked),
-		[query, order, ranked]
+	const sections = useMemo(
+		() => stationSections(query, nearestFirst),
+		[query, nearestFirst]
 	);
-	const isBrowsing = shownOrder !== "search";
-	const isByName = shownOrder === "name";
-	const isFull = sheetIndex === SHEET_FULL;
+	const isSearching = query.trim() !== "";
+	const hasMatches = sections.some(({ key }) => key === MATCHES);
 
-	const height = rowHeight(fontScale);
+	const stationHeight = rowHeight(fontScale);
 	const letterHeight = 16 + 14 * Math.min(fontScale, MAX_FONT_SCALE);
-	const cells = useMemo(
-		() =>
-			sectionCells(
-				A_TO_Z.map(({ data }) => data.length),
-				letterHeight,
-				height
-			),
-		[letterHeight, height]
-	);
-
-	const scrollTo = useCallback((sectionIndex: number) => {
-		list.current?.scrollToLocation({
-			animated: false,
-			itemIndex: 0,
-			sectionIndex,
-		});
-	}, []);
-	/** A letter picked before the list could scroll to it. */
-	const wanted = useRef<number | null>(null);
-	// A pick queued on the UI thread can arrive after the list has changed order.
-	const canJump = useRef<boolean>(false);
-	useLayoutEffect(() => {
-		canJump.current = isByName && isFull;
-		if (canJump.current && wanted.current !== null) {
-			scrollTo(wanted.current);
-			wanted.current = null;
-		}
-	}, [isByName, isFull, scrollTo]);
-
-	const showLetter = useCallback(
-		(sectionIndex: number) => {
-			// Even when already browsing A–Z, remember the choice across a late fix.
-			setOrder("name");
-			if (canJump.current) {
-				scrollTo(sectionIndex);
-				return;
-			}
-			wanted.current = sectionIndex;
-			sheet.current?.snapToIndex(SHEET_FULL);
-		},
-		[scrollTo]
-	);
-
-	// Scrolling A–Z is browsing, so a late fix mustn't reorder the list. Below
-	// full height a drag only moves the sheet.
-	const keepBrowsing = useCallback(() => {
-		if (isByName && isFull) {
-			setOrder("name");
-		}
-	}, [isByName, isFull]);
-
-	const [returns, setReturns] = useState(0);
-	const hideKeyboard = useCallback(() => searchBar.current?.blur(), []);
-	const requestNearest = (action: () => void) => () => {
-		hideKeyboard();
-		wanted.current = null;
-		setOrder("nearest");
-		action();
-	};
-	const locationAction = (): LocationAction => {
-		if (location.status === "denied") {
-			return {
-				kind: "settings",
-				onPress: requestNearest(Linking.openSettings),
-			};
-		}
-		if (location.status === "unavailable") {
-			return { kind: "retry", onPress: requestNearest(refresh) };
-		}
-		return {
-			kind: "nearest",
-			selected: shownOrder === "nearest",
-			// Only reset the list when nearest is actually available.
-			onPress: requestNearest(() => {
-				if (position) {
-					setReturns((count) => count + 1);
-				}
-			}),
+	const cells = useMemo(() => {
+		const headerHeights: Record<string, number> = {
+			[MATCHES]: 0,
+			[NEARBY]: nearbyHeight(fontScale),
 		};
+		return sectionCells(
+			sections,
+			(key) => headerHeights[key] ?? letterHeight,
+			stationHeight
+		);
+	}, [sections, fontScale, letterHeight, stationHeight]);
+
+	/** The section to jump to, once it's listed and the sheet is up. */
+	const [goal, setGoal] = useState<string | null>(null);
+	useEffect(() => {
+		const sectionIndex = sections.findIndex(({ key }) => key === goal);
+		if (isFull && sectionIndex >= 0) {
+			list.current?.scrollToLocation({
+				animated: false,
+				itemIndex: 0,
+				sectionIndex,
+			});
+			setGoal(null);
+		}
+	}, [goal, isFull, sections]);
+
+	const hideKeyboard = () => searchBar.current?.blur();
+	const goTo = (key: string) => {
+		hideKeyboard();
+		searchBar.current?.clearText();
+		setQuery("");
+		sheet.current?.snapToIndex(SHEET_FULL);
+		setGoal(key);
+	};
+	const goToNearby = () => {
+		if (location.status === "denied") {
+			// iOS only asks once.
+			Linking.openSettings();
+		} else if (location.status === "unknown") {
+			refresh();
+		}
+		goTo(NEARBY);
 	};
 
 	return (
@@ -180,7 +155,10 @@ export default function SearchIndex() {
 				ref={searchBar}
 				tintColor={ink}
 			/>
-			<MapSheet onChange={setSheetIndex} ref={sheet}>
+			<MapSheet
+				onChange={(index) => setIsFull(index === SHEET_FULL)}
+				ref={sheet}
+			>
 				<View className="flex-1">
 					<BottomSheetSectionList
 						// Keeps the last results clear of the keyboard.
@@ -188,63 +166,70 @@ export default function SearchIndex() {
 						contentContainerStyle={{
 							paddingBottom: insets.bottom + TAB_BAR_CLEARANCE,
 							// Keeps the cards clear of the rail.
-							paddingRight: isBrowsing ? 16 : 0,
+							paddingRight: 16,
 						}}
-						getItemLayout={
-							isByName
-								? (_: unknown, index: number) => ({ ...cells[index], index })
-								: undefined
-						}
+						getItemLayout={(_: unknown, index: number) => ({
+							...cells[index],
+							index,
+						})}
 						// Only a few screens of cards are kept. By default the list builds
 						// nearly all of them, which made switching to this tab slow.
 						initialNumToRender={8}
-						// A new list for each order, so it starts from the top.
-						key={isBrowsing ? `${shownOrder}-${returns}` : "search"}
+						// Results are a new list, so they start from the top.
+						key={isSearching ? "results" : "stations"}
 						keyboardDismissMode="on-drag"
 						keyboardShouldPersistTaps="handled"
 						keyExtractor={(station: Station) => station.id}
-						ListFooterComponent={isBrowsing ? DataCredit : undefined}
+						ListFooterComponent={isSearching ? undefined : DataCredit}
 						ListHeaderComponent={
-							sections[0].key === "fallback" ? NoMatches : undefined
+							isSearching && !hasMatches ? NoMatches : undefined
 						}
-						onScrollBeginDrag={keepBrowsing}
+						maintainVisibleContentPosition={
+							isSearching ? undefined : KEEP_PLACE
+						}
+						onScrollBeginDrag={() => setGoal(null)}
 						ref={list}
 						renderItem={({ item }: { item: Station }) => (
 							<StationRow
 								distance={distances.get(item.id)}
-								height={height}
+								height={stationHeight}
 								station={item}
 							/>
 						)}
 						renderSectionHeader={({ section }: { section: Section }) => {
-							if (section.letter) {
-								return (
-									<Text
-										accessibilityRole="header"
-										className="text-muted font-label px-7 pt-2.5 pb-1.5 text-[11px] leading-[14px]"
-										maxFontSizeMultiplier={MAX_FONT_SCALE}
-										style={{ height: letterHeight }}
-									>
-										{section.letter}
-									</Text>
-								);
+							if (section.key === MATCHES) {
+								return null;
 							}
-							return null;
+							if (section.key === NEARBY) {
+								return <Nearby fontScale={fontScale} stations={nearest} />;
+							}
+							return (
+								<Text
+									accessibilityRole="header"
+									className="text-muted font-label px-7 pt-2.5 pb-1.5 text-[11px] leading-[14px]"
+									maxFontSizeMultiplier={MAX_FONT_SCALE}
+									style={{ height: letterHeight }}
+								>
+									{section.key}
+								</Text>
+							);
 						}}
 						sections={sections}
 						stickySectionHeadersEnabled={false}
 						windowSize={5}
 					/>
-					{isBrowsing ? (
-						<LetterRail
-							isDisabled={sheetIndex === SHEET_LOW}
-							isLive={isFull}
-							letters={LETTERS}
-							locationAction={locationAction()}
-							onDone={hideKeyboard}
-							onPick={showLetter}
-						/>
-					) : null}
+					<LetterRail
+						letters={LETTERS}
+						location={location.status}
+						onArrow={goToNearby}
+						onPick={goTo}
+						onSlide={(letter) => {
+							// Lower down the list can't scroll, so it waits for the finger to lift.
+							if (isFull && !isSearching) {
+								setGoal(letter);
+							}
+						}}
+					/>
 				</View>
 			</MapSheet>
 		</>

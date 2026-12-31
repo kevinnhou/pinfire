@@ -1,129 +1,90 @@
 import * as Location from "expo-location";
 
 import type { Position } from "./stations";
+import { metresBetween } from "./stations";
 
 export type CurrentPosition =
-	| { status: "locating" }
-	| { status: "found"; position: Position }
+	| { status: "unknown" }
 	| { status: "denied" }
-	| { status: "unavailable" };
+	| { status: "found"; position: Position; fixedAt: number };
 
-const CACHED_MAX_AGE_MS = 5 * 60_000;
+/** Any older and the rider may have left. */
+const MAX_AGE_MS = 5 * 60_000;
+/** Recent enough that asking the GPS again would only cost battery. */
 const FRESH_MS = 60_000;
-/** About 30 m. A fix this close to the last one isn't worth a redraw. */
-const SAME_DEGREES = 0.0003;
+const SAME_PLACE_METRES = 30;
 
-export type LocationScope = "search" | "map";
+const found = ({
+	coords,
+	timestamp,
+}: Location.LocationObject): CurrentPosition => ({
+	fixedAt: timestamp,
+	position: { lat: coords.latitude, lon: coords.longitude },
+	status: "found",
+});
 
-/** One reader for the shared map. Each foreground visit owns its pending work. */
-export function createPositionReader(show: (current: CurrentPosition) => void) {
-	let scope: LocationScope | undefined;
-	let pending: AbortController | undefined;
-	let last: { position: Position; fixedAt: number } | undefined;
-
-	const clear = (status: "locating" | "denied" | "unavailable") => {
-		last = undefined;
-		show({ status });
-	};
-
-	const remember = ({ coords, timestamp }: Location.LocationObject) => {
-		const position = { lat: coords.latitude, lon: coords.longitude };
-		if (
-			last &&
-			Math.abs(last.position.lat - position.lat) < SAME_DEGREES &&
-			Math.abs(last.position.lon - position.lon) < SAME_DEGREES
-		) {
-			last.fixedAt = timestamp;
-			return;
-		}
-		last = { fixedAt: timestamp, position };
-		show({ position, status: "found" });
-	};
-
-	const checkPermission = async (visit: LocationScope, signal: AbortSignal) => {
-		let permission = await Location.getForegroundPermissionsAsync();
-		if (signal.aborted) {
-			return false;
-		}
-		if (permission.status === Location.PermissionStatus.UNDETERMINED) {
-			// Allow Once can expire even when the rider returns to another tab.
-			clear("locating");
-			if (visit !== "search") {
-				return false;
-			}
-			permission = await Location.requestForegroundPermissionsAsync();
-			if (signal.aborted) {
-				return false;
-			}
-		}
-		if (!permission.granted) {
-			clear("denied");
-			return false;
-		}
-
-		return true;
-	};
-
-	const locate = async (signal: AbortSignal) => {
-		const cached = await Location.getLastKnownPositionAsync({
-			maxAge: CACHED_MAX_AGE_MS,
-		});
-		if (signal.aborted) {
-			return;
-		}
-		if (cached) {
-			remember(cached);
-			if (Date.now() - cached.timestamp < FRESH_MS) {
-				return;
-			}
-		}
-		const fix = await Location.getCurrentPositionAsync({
-			accuracy: Location.Accuracy.Balanced,
-		});
-		if (!signal.aborted) {
-			remember(fix);
-		}
-	};
-
-	const refresh = async () => {
-		// The system prompt itself fires an active event. Coalesce it and retries.
-		if (!scope || pending) {
-			return;
-		}
-		const request = new AbortController();
-		pending = request;
-		try {
-			const allowed = await checkPermission(scope, request.signal);
-			if (allowed && !request.signal.aborted) {
-				await locate(request.signal);
-			}
-		} catch {
-			if (
-				!request.signal.aborted &&
-				(!last || Date.now() - last.fixedAt > CACHED_MAX_AGE_MS)
-			) {
-				clear("unavailable");
-			}
-		} finally {
-			if (pending === request) {
-				pending = undefined;
-			}
-		}
-	};
-
-	const blur = () => {
-		scope = undefined;
-		pending?.abort();
-		pending = undefined;
-	};
-
-	const focus = (visit: LocationScope) => {
-		if (scope !== visit) {
-			blur();
-			scope = visit;
-		}
-		return refresh();
-	};
-
-	return { blur, focus, refresh };
+interface Reading {
+	/** Whether to prompt if the rider hasn't been asked. */
+	canAsk: boolean;
+	/** Called with each better answer. */
+	show: (position: CurrentPosition) => void;
+	signal: AbortSignal;
 }
+
+/** Finds the rider once. Rejects if the phone can't get a fix. */
+export async function readPosition({ canAsk, show, signal }: Reading) {
+	const answer = (position: CurrentPosition) => {
+		if (!signal.aborted) {
+			show(position);
+		}
+	};
+
+	let permission = await Location.getForegroundPermissionsAsync();
+	if (permission.status === Location.PermissionStatus.UNDETERMINED) {
+		// Never asked, or an Allow Once has run out.
+		answer({ status: "unknown" });
+		if (!canAsk || signal.aborted) {
+			return;
+		}
+		permission = await Location.requestForegroundPermissionsAsync();
+	}
+	if (!permission.granted) {
+		answer({ status: "denied" });
+		return;
+	}
+
+	const cached = await Location.getLastKnownPositionAsync({
+		maxAge: MAX_AGE_MS,
+	});
+	if (cached) {
+		answer(found(cached));
+	}
+	const isFresh = cached && Date.now() - cached.timestamp < FRESH_MS;
+	if (isFresh || signal.aborted) {
+		return;
+	}
+	answer(
+		found(
+			await Location.getCurrentPositionAsync({
+				accuracy: Location.Accuracy.Balanced,
+			})
+		)
+	);
+}
+
+/** Keeps the position of a rider who has barely moved, so nothing is redrawn. */
+export const settle = (
+	previous: CurrentPosition,
+	next: CurrentPosition
+): CurrentPosition =>
+	previous.status === "found" &&
+	next.status === "found" &&
+	metresBetween(previous.position, next.position) < SAME_PLACE_METRES
+		? { ...next, position: previous.position }
+		: next;
+
+/** What still stands when a reading fails: a recent position, and nothing else. */
+export const afterFailure = (current: CurrentPosition): CurrentPosition =>
+	current.status === "found" && Date.now() - current.fixedAt <= MAX_AGE_MS
+		? current
+		: { status: "unknown" };

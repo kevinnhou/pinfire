@@ -1,14 +1,14 @@
 /**
- * Draws the dots that each line's colour fades into on a station card: an
- * ordered dither that thins out to the right with a wavy front, in white so the
- * app can tint it. station-row.tsx mirrors it to fade leftwards.
+ * Draws the dots that each line's colour fades into next to a station's name:
+ * an ordered dither that thins out to the right with a wavy front, in white so
+ * the app can tint it. line-bands.tsx mirrors it to fade leftwards.
  *
  *   bun run generate:dither
  */
 import { writeFileSync } from "node:fs";
 import { crc32, deflateSync } from "node:zlib";
 
-/** In points. station-row.tsx draws it at this size. */
+/** In points. line-bands.tsx draws it at this size. */
 const WIDTH = 156;
 const HEIGHT = 120;
 const PIXELS_PER_POINT = 3;
@@ -19,7 +19,12 @@ const FALLOFF = 1.5;
 /** How far the fade runs before the wave stretches or shortens it. */
 const FADE = 148;
 
-const OUTPUT = new URL("../assets/images/line-dither.png", import.meta.url);
+/** How see-through the dots get, from one side to the other (0 to 1). */
+const OUTPUTS: Record<string, (across: number) => number> = {
+	"line-dither.png": () => 1,
+	// Nearby's dots are magnified, so they'd reach too far behind the name.
+	"line-dither-soft.png": (across) => 1 - across,
+};
 
 const BAYER_2 = [
 	[0, 2],
@@ -62,31 +67,33 @@ const width = WIDTH * PIXELS_PER_POINT;
 const height = HEIGHT * PIXELS_PER_POINT;
 const side = DOT * PIXELS_PER_POINT;
 
-// Grey and alpha for each pixel, with a filter byte before each row.
-const pixels = Buffer.alloc(height * (width * 2 + 1));
-for (let y = 0; y < height; y += 1) {
-	for (let x = 0; x < width; x += 1) {
-		const at = y * (width * 2 + 1) + 1 + x * 2;
-		pixels[at] = 255;
-		pixels[at + 1] = isDot(Math.floor(x / side), Math.floor(y / side))
-			? 255
-			: 0;
-	}
-}
-
 const header = Buffer.alloc(13);
 header.writeUInt32BE(width, 0);
 header.writeUInt32BE(height, 4);
 // 8 bits a channel, grey with alpha.
 header.set([8, 4, 0, 0, 0], 8);
 
-writeFileSync(
-	OUTPUT,
-	Buffer.concat([
-		Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
-		chunk("IHDR", header),
-		chunk("IDAT", deflateSync(pixels, { level: 9 })),
-		chunk("IEND", Buffer.alloc(0)),
-	])
-);
-console.log(`Wrote ${width} by ${height} pixels to ${OUTPUT.pathname}`);
+for (const [name, opacity] of Object.entries(OUTPUTS)) {
+	// Grey and alpha for each pixel, with a filter byte before each row.
+	const pixels = Buffer.alloc(height * (width * 2 + 1));
+	for (let y = 0; y < height; y += 1) {
+		for (let x = 0; x < width; x += 1) {
+			const at = y * (width * 2 + 1) + 1 + x * 2;
+			pixels[at] = 255;
+			pixels[at + 1] = isDot(Math.floor(x / side), Math.floor(y / side))
+				? Math.round(255 * opacity(x / width))
+				: 0;
+		}
+	}
+	const output = new URL(`../assets/images/${name}`, import.meta.url);
+	writeFileSync(
+		output,
+		Buffer.concat([
+			Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+			chunk("IHDR", header),
+			chunk("IDAT", deflateSync(pixels, { level: 9 })),
+			chunk("IEND", Buffer.alloc(0)),
+		])
+	);
+	console.log(`Wrote ${width} by ${height} pixels to ${output.pathname}`);
+}

@@ -1,12 +1,12 @@
 /**
- * The station list's two orders on one rail: the arrow is nearest first, and a
- * dot goes by name from that letter. Slide down the dots to run through them.
+ * The way around the station list: an arrow to the stations nearby, then a dot
+ * for each letter. Slide down the dots to run through them.
  */
 import { useBottomSheet } from "@gorhom/bottom-sheet";
 import * as Haptics from "expo-haptics";
 import { useThemeColor } from "heroui-native";
 import { Navigation } from "lucide-react-native";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Pressable, Text, useWindowDimensions, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
@@ -18,208 +18,185 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
 
-import { SHEET_MIDDLE_SHARE, TAB_BAR_CLEARANCE } from "@/components/map-sheet";
+import {
+	SHEET_HANDLE_HEIGHT,
+	SHEET_LOW_SHARE,
+	TAB_BAR_CLEARANCE,
+} from "@/components/map-sheet";
+import type { CurrentPosition } from "@/lib/current-position";
 
 const ARROW_HEIGHT = 28;
-/** Height given to each letter, less on short phones. */
+/** Height given to each letter. Never so little that the rail disappears. */
+const MIN_PITCH = 4;
 const MAX_PITCH = 11;
+/** Dot sizes as a share of the pitch: under the finger, beside it, the rest. */
+const DOT_SHARES = [1.1, 0.8, 0.55];
 const BUBBLE_SIZE = 52;
-const ACTIVE_DOT = 11;
-const DOT_DIAMETERS = [ACTIVE_DOT, 8, 5];
 /** The search field iOS puts on top of the keyboard. */
 const SEARCH_FIELD_CLEARANCE = 70;
 
-const clampLetter = (index: number, count: number) => {
-	"worklet";
-	return Math.max(0, Math.min(count - 1, index));
+const ARROW_LABELS = {
+	denied: "Turn on location in Settings",
+	found: "Nearby stations",
+	unknown: "Find nearby stations",
 };
 
-type Selection = SharedValue<number | null>;
+/** The letter under the finger, if there is one. */
+type Active = SharedValue<number | null>;
 
-/** Scale the selected dot and its neighbours without changing the rail layout. */
-function RailDot({
+function Dot({
 	active,
 	index,
-	ink,
-	muted,
+	pitch,
 }: {
-	active: Selection;
+	active: Active;
 	index: number;
-	ink: string;
-	muted: string;
+	pitch: number;
 }) {
+	const ink = useThemeColor("foreground");
+	const muted = useThemeColor("muted");
+	const size = pitch * DOT_SHARES[0];
 	const style = useAnimatedStyle(() => {
-		const selected = active.get();
-		const distance =
-			selected === null ? 2 : Math.min(2, Math.abs(index - selected));
+		const letter = active.get();
+		const away = letter === null ? 2 : Math.min(2, Math.abs(index - letter));
 		return {
-			backgroundColor: distance === 0 ? ink : muted,
-			opacity: distance > 1 ? 0.6 : 1,
-			transform: [{ scale: DOT_DIAMETERS[distance] / ACTIVE_DOT }],
+			backgroundColor: away === 0 ? ink : muted,
+			opacity: away === 2 ? 0.6 : 1,
+			transform: [{ scale: DOT_SHARES[away] / DOT_SHARES[0] }],
 		};
 	});
 
 	return (
-		<Animated.View
-			style={[
-				{ width: ACTIVE_DOT, height: ACTIVE_DOT, borderRadius: ACTIVE_DOT / 2 },
-				style,
-			]}
-		/>
+		<View className="items-center justify-center" style={{ height: pitch }}>
+			<Animated.View
+				style={[{ borderRadius: size / 2, height: size, width: size }, style]}
+			/>
+		</View>
 	);
 }
 
-/** Slide a strip of pre-rendered letters inside the bubble, even when JS is busy. */
-function LetterBubble({
+/** The letter beside the finger. All of them are drawn, and slide into view. */
+function Bubble({
 	active,
 	letters,
 	pitch,
 }: {
-	active: Selection;
+	active: Active;
 	letters: readonly string[];
 	pitch: number;
 }) {
-	const bubble = useAnimatedStyle(() => {
-		const selected = active.get();
-		return {
-			opacity: selected === null ? 0 : 1,
-			transform: [{ translateY: (selected ?? 0) * pitch }],
-		};
-	});
+	const surface = useThemeColor("surface");
+	const bubble = useAnimatedStyle(() => ({
+		opacity: active.get() === null ? 0 : 1,
+		transform: [{ translateY: (active.get() ?? 0) * pitch }],
+	}));
 	const strip = useAnimatedStyle(() => ({
 		transform: [{ translateY: -(active.get() ?? 0) * BUBBLE_SIZE }],
 	}));
+
 	return (
 		<Animated.View
 			accessibilityElementsHidden
-			importantForAccessibility="no-hide-descendants"
+			className="bg-foreground absolute right-10 overflow-hidden rounded-full"
 			pointerEvents="none"
 			style={[
 				{
-					position: "absolute",
-					right: 40,
+					// Sets it apart from Nearby, which is the same colour.
+					boxShadow: `0 0 0 2px ${surface}`,
+					height: BUBBLE_SIZE,
 					top: (pitch - BUBBLE_SIZE) / 2,
 					width: BUBBLE_SIZE,
 				},
 				bubble,
 			]}
 		>
-			<View
-				className="bg-foreground overflow-hidden rounded-full"
-				style={{ height: BUBBLE_SIZE }}
-			>
-				<Animated.View style={strip}>
-					{letters.map((letter) => (
-						<View
-							className="items-center justify-center"
-							key={letter}
-							style={{ height: BUBBLE_SIZE }}
+			<Animated.View style={strip}>
+				{letters.map((letter) => (
+					<View
+						className="items-center justify-center"
+						key={letter}
+						style={{ height: BUBBLE_SIZE }}
+					>
+						<Text
+							className="text-surface font-body text-[26px]"
+							maxFontSizeMultiplier={1.2}
 						>
-							<Text
-								className="text-surface font-body text-[26px]"
-								maxFontSizeMultiplier={1.2}
-							>
-								{letter}
-							</Text>
-						</View>
-					))}
-				</Animated.View>
-			</View>
+							{letter}
+						</Text>
+					</View>
+				))}
+			</Animated.View>
 		</Animated.View>
 	);
 }
 
-export type LocationAction =
-	| { kind: "nearest"; selected: boolean; onPress: () => void }
-	| { kind: "settings" | "retry"; onPress: () => void };
-
-const ACTION_LABELS = {
-	nearest: "Nearest first",
-	retry: "Retry location",
-	settings: "Turn on location in Settings",
-};
-
 interface Props {
-	/** The sheet is too low for the rail, which has faded out. */
-	isDisabled: boolean;
-	/** False while the list can't scroll: only the letter lifted from is picked. */
-	isLive: boolean;
 	letters: readonly string[];
-	locationAction: LocationAction;
-	/** A finger has left the dots. */
-	onDone: () => void;
-	onPick: (index: number) => void;
+	location: CurrentPosition["status"];
+	onArrow: () => void;
+	/** The letter a finger lifts from, or VoiceOver moves to. */
+	onPick: (letter: string) => void;
+	/** Each letter a finger passes. */
+	onSlide: (letter: string) => void;
 }
 
 export function LetterRail({
-	isDisabled,
-	isLive,
-	locationAction,
 	letters,
-	onDone,
+	location,
+	onArrow,
 	onPick,
+	onSlide,
 }: Props) {
-	const { animatedIndex, animatedPosition } = useBottomSheet();
+	const { animatedPosition } = useBottomSheet();
 	const keyboard = useReanimatedKeyboardAnimation();
 	const { height } = useWindowDimensions();
 	const insets = useSafeAreaInsets();
 	const ink = useThemeColor("foreground");
 	const muted = useThemeColor("muted");
-	// The list is laid out as tall as the sheet fully up, whatever height it's at.
-	const [fullHeight, setFullHeight] = useState(0);
-	const active = useSharedValue<number | null>(null);
-	const isNearest =
-		locationAction.kind === "nearest" && locationAction.selected;
-	/** Where VoiceOver is up to. It has no finger to lift, so no bubble. */
-	const [spoken, setSpoken] = useState<number | null>(null);
-	useEffect(() => {
-		if (isNearest) {
-			setSpoken(null);
-		}
-	}, [isNearest]);
+	const active: Active = useSharedValue<number | null>(null);
+	/** Where VoiceOver is up to. */
+	const [spoken, setSpoken] = useState(0);
 
-	// Spaced to fit at the middle height, where there's least room.
-	const lowered = (height - insets.top) * (1 - SHEET_MIDDLE_SHARE);
-	const pitch = Math.min(
-		MAX_PITCH,
-		(fullHeight - lowered - TAB_BAR_CLEARANCE - ARROW_HEIGHT) / letters.length
-	);
+	// Worked out from the screen, not measured. The sheet's content shrinks while
+	// the keyboard is up, which is as soon as this tab is picked.
+	const sheetHeight = height - insets.top;
+	// Spaced to fit at the lowest height, where there's least room.
+	const room =
+		sheetHeight * SHEET_LOW_SHARE -
+		SHEET_HANDLE_HEIGHT -
+		TAB_BAR_CLEARANCE -
+		ARROW_HEIGHT;
+	const pitch = Math.max(MIN_PITCH, Math.min(MAX_PITCH, room / letters.length));
 	const railHeight = ARROW_HEIGHT + pitch * letters.length;
 
 	// Stays centred in what can be seen, above the tab bar or the keyboard, as
-	// the sheet moves. Fades out with the sheet.
+	// the sheet moves.
 	const follow = useAnimatedStyle(() => {
 		// The keyboard's height arrives as a negative offset.
 		const covered = Math.max(
 			TAB_BAR_CLEARANCE,
 			SEARCH_FIELD_CLEARANCE - keyboard.height.get()
 		);
-		const visible = fullHeight - animatedPosition.get() - covered;
+		const visible =
+			sheetHeight - animatedPosition.get() - SHEET_HANDLE_HEIGHT - covered;
 		return {
-			opacity: Math.min(1, Math.max(0, animatedIndex.get())),
 			transform: [{ translateY: Math.max(0, (visible - railHeight) / 2) }],
 		};
 	});
 
-	const count = letters.length;
 	const slide = useMemo(() => {
-		const select = (index: number) => {
+		const pass = (index: number) => {
 			Haptics.selectionAsync();
-			if (isLive) {
-				onPick(index);
-			}
+			onSlide(letters[index]);
 		};
-		const release = (index: number) => {
-			// The sheet can settle mid-touch, so the final letter is always picked.
-			onPick(index);
-			onDone();
-		};
+		const lift = (index: number) => onPick(letters[index]);
 		const track = ({ y }: { y: number }) => {
 			"worklet";
-			const next = clampLetter(Math.floor(y / pitch), count);
-			if (active.get() !== next) {
-				active.set(next);
-				scheduleOnRN(select, next);
+			const index = Math.floor(y / pitch);
+			const letter = Math.max(0, Math.min(letters.length - 1, index));
+			if (letter !== active.get()) {
+				active.set(letter);
+				scheduleOnRN(pass, letter);
 			}
 		};
 		// Takes the touch at once, so sliding here never drags the sheet.
@@ -230,86 +207,65 @@ export function LetterRail({
 			.onUpdate(track)
 			.onFinalize(() => {
 				"worklet";
-				const selected = active.get();
-				if (selected !== null) {
+				const letter = active.get();
+				if (letter !== null) {
 					active.set(null);
-					scheduleOnRN(release, selected);
+					scheduleOnRN(lift, letter);
 				}
 			});
-	}, [active, count, isLive, onDone, onPick, pitch]);
+	}, [active, letters, onPick, onSlide, pitch]);
 
 	return (
 		// A little wider than the gap beside the cards, so it's easy to hit. The
 		// marks stay centred in the gap.
-		<View
-			accessibilityElementsHidden={isDisabled}
-			className="absolute inset-y-0 right-0 w-9"
-			onLayout={({ nativeEvent }) => setFullHeight(nativeEvent.layout.height)}
-			pointerEvents="box-none"
-		>
-			{pitch > 0 ? (
-				<Animated.View
-					pointerEvents={isDisabled ? "none" : "box-none"}
-					style={follow}
+		<View className="absolute inset-y-0 right-0 w-9" pointerEvents="box-none">
+			<Animated.View pointerEvents="box-none" style={follow}>
+				<Pressable
+					accessibilityLabel={ARROW_LABELS[location]}
+					accessibilityRole={location === "denied" ? "link" : "button"}
+					className="items-center justify-center pl-2 active:opacity-50"
+					hitSlop={{ left: 8, top: 16 }}
+					onPress={onArrow}
+					style={{ height: ARROW_HEIGHT }}
 				>
-					<Pressable
-						accessibilityLabel={ACTION_LABELS[locationAction.kind]}
-						accessibilityRole={
-							locationAction.kind === "settings" ? "link" : "button"
-						}
-						accessibilityState={{ selected: isNearest }}
-						className="items-center justify-center pl-2 active:opacity-50"
-						onPress={locationAction.onPress}
-						style={{ height: ARROW_HEIGHT }}
-					>
-						<Navigation
-							color={isNearest ? ink : muted}
-							fill={isNearest ? ink : muted}
-							opacity={isNearest ? 1 : 0.6}
-							size={15}
-							strokeWidth={1.5}
-						/>
-					</Pressable>
-					<View>
-						<LetterBubble active={active} letters={letters} pitch={pitch} />
-						<GestureDetector gesture={slide}>
-							<View
-								accessibilityActions={[
-									{ name: "increment" },
-									{ name: "decrement" },
-								]}
-								accessibilityLabel="Jump to letter"
-								accessibilityRole="adjustable"
-								accessibilityValue={{ text: letters[spoken ?? 0] }}
-								accessible
-								className="items-center pl-2"
-								onAccessibilityAction={({ nativeEvent }) => {
-									const step = nativeEvent.actionName === "increment" ? 1 : -1;
-									const next =
-										spoken === null ? 0 : clampLetter(spoken + step, count);
-									setSpoken(next);
-									onPick(next);
-								}}
-							>
-								{letters.map((letter, index) => (
-									<View
-										className="items-center justify-center"
-										key={letter}
-										style={{ height: pitch }}
-									>
-										<RailDot
-											active={active}
-											index={index}
-											ink={ink}
-											muted={muted}
-										/>
-									</View>
-								))}
-							</View>
-						</GestureDetector>
-					</View>
-				</Animated.View>
-			) : null}
+					<Navigation
+						color={location === "found" ? ink : muted}
+						fill={location === "found" ? ink : muted}
+						opacity={location === "found" ? 1 : 0.6}
+						size={15}
+						strokeWidth={1.5}
+					/>
+				</Pressable>
+				<View>
+					<Bubble active={active} letters={letters} pitch={pitch} />
+					<GestureDetector gesture={slide}>
+						<View
+							accessibilityActions={[
+								{ name: "increment" },
+								{ name: "decrement" },
+							]}
+							accessibilityLabel="Jump to letter"
+							accessibilityRole="adjustable"
+							accessibilityValue={{ text: letters[spoken] }}
+							accessible
+							className="pl-2"
+							onAccessibilityAction={({ nativeEvent }) => {
+								const step = nativeEvent.actionName === "increment" ? 1 : -1;
+								const next = Math.max(
+									0,
+									Math.min(letters.length - 1, spoken + step)
+								);
+								setSpoken(next);
+								onPick(letters[next]);
+							}}
+						>
+							{letters.map((letter, index) => (
+								<Dot active={active} index={index} key={letter} pitch={pitch} />
+							))}
+						</View>
+					</GestureDetector>
+				</View>
+			</Animated.View>
 		</View>
 	);
 }

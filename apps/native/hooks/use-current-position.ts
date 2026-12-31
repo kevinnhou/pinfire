@@ -1,38 +1,54 @@
-import { useIsFocused } from "expo-router";
-import { useLayoutEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 
-import type { CurrentPosition, LocationScope } from "@/lib/current-position";
-import { createPositionReader } from "@/lib/current-position";
+import type { CurrentPosition } from "@/lib/current-position";
+import { afterFailure, readPosition, settle } from "@/lib/current-position";
 
-/** Take one fix on focus or foregrounding, without leaving GPS running. */
-export function useCurrentPosition(scope: LocationScope) {
+/**
+ * Where the rider is, read again each time the app comes back or `canAsk`
+ * changes. Never watches the position, so the GPS isn't left running.
+ */
+export function useCurrentPosition({ canAsk }: { canAsk: boolean }) {
 	const [current, setCurrent] = useState<CurrentPosition>({
-		status: "locating",
+		status: "unknown",
 	});
-	const [reader] = useState(() => createPositionReader(setCurrent));
-	const focused = useIsFocused();
+	const reading = useRef<AbortController | null>(null);
 
-	// Invalidate pending lookups in the commit that switches tabs.
-	useLayoutEffect(() => {
-		if (!focused) {
+	const refresh = useCallback(async () => {
+		// The permission prompt itself fires an "active" event.
+		if (reading.current) {
 			return;
 		}
-		if (AppState.currentState !== "background") {
-			reader.focus(scope);
+		const show = (next: CurrentPosition) =>
+			setCurrent((previous) => settle(previous, next));
+		const controller = new AbortController();
+		const { signal } = controller;
+		reading.current = controller;
+		try {
+			await readPosition({ canAsk, show, signal });
+		} catch {
+			if (!signal.aborted) {
+				setCurrent(afterFailure);
+			}
 		}
+		if (!signal.aborted) {
+			reading.current = null;
+		}
+	}, [canAsk]);
+
+	useEffect(() => {
+		refresh();
 		const subscription = AppState.addEventListener("change", (state) => {
-			if (state === "background") {
-				reader.blur();
-			} else if (state === "active") {
-				reader.focus(scope);
+			if (state === "active") {
+				refresh();
 			}
 		});
 		return () => {
-			reader.blur();
 			subscription.remove();
+			reading.current?.abort();
+			reading.current = null;
 		};
-	}, [focused, reader, scope]);
+	}, [refresh]);
 
-	return { current, refresh: reader.refresh };
+	return { current, refresh };
 }

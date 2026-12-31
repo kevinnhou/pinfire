@@ -20,10 +20,12 @@ import { useCurrentPosition } from "@/hooks/use-current-position";
 const LOW_PERCENT = 38;
 const MIDDLE_PERCENT = 55;
 const SNAP_POINTS = [`${LOW_PERCENT}%`, `${MIDDLE_PERCENT}%`, "100%"];
-export const SHEET_MIDDLE_SHARE = MIDDLE_PERCENT / 100;
-export const SHEET_LOW = 0;
+/** The least of the screen a sheet covers. */
+export const SHEET_LOW_SHARE = LOW_PERCENT / 100;
 export const SHEET_MIDDLE = 1;
 export const SHEET_FULL = 2;
+/** The grabber and the space around it, above a sheet's content. */
+export const SHEET_HANDLE_HEIGHT = 20;
 /** Room to scroll the last row clear of the floating tab bar. */
 export const TAB_BAR_CLEARANCE = 90;
 
@@ -43,8 +45,8 @@ export function useTabLocation() {
 export function MapTabs({ children }: { children: ReactNode }) {
 	const insets = useSafeAreaInsets();
 	const { height } = useWindowDimensions();
-	const isSearch = usePathname() === "/search";
-	const location = useCurrentPosition(isSearch ? "search" : "map");
+	// Only Search asks for permission. The map just uses it once it's given.
+	const location = useCurrentPosition({ canAsk: usePathname() === "/search" });
 	const position =
 		location.current.status === "found" ? location.current.position : undefined;
 
@@ -98,12 +100,17 @@ export function MapSheet({ children, onChange, ref, title }: Props) {
 
 	const header = useCallback(
 		() => (
-			<View className="px-5 pt-2 pb-2">
-				<View className="bg-separator h-1 w-9 self-center rounded-full" />
+			<View className="px-5">
+				<View
+					className="items-center justify-center"
+					style={{ height: SHEET_HANDLE_HEIGHT }}
+				>
+					<View className="bg-separator h-1 w-9 rounded-full" />
+				</View>
 				{title ? (
 					<Text
 						accessibilityRole="header"
-						className="text-foreground font-body mt-3 text-[32px] leading-[38px] tracking-[-0.6px]"
+						className="text-foreground font-body mt-1 mb-2 text-[32px] leading-[38px] tracking-[-0.6px]"
 					>
 						{title}
 					</Text>
