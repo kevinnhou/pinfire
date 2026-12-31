@@ -62,6 +62,12 @@ export function LetterRail({
 	const [fullHeight, setFullHeight] = useState(0);
 	const [active, setActive] = useState<number | null>(null);
 	const last = useRef<number | null>(null);
+	/** Where VoiceOver is up to. It has no finger to lift, so no bubble. */
+	const [spoken, setSpoken] = useState<number | null>(null);
+	const clamp = useCallback(
+		(index: number) => Math.max(0, Math.min(letters.length - 1, index)),
+		[letters.length]
+	);
 
 	// Spaced to fit at the middle height, where there's least room.
 	const lowered = (height - insets.top) * (1 - SHEET_MIDDLE_SHARE);
@@ -88,7 +94,7 @@ export function LetterRail({
 
 	const pick = useCallback(
 		(index: number) => {
-			const next = Math.max(0, Math.min(letters.length - 1, index));
+			const next = clamp(index);
 			if (next !== last.current) {
 				last.current = next;
 				setActive(next);
@@ -98,7 +104,7 @@ export function LetterRail({
 				}
 			}
 		},
-		[isLive, letters.length, onPick]
+		[clamp, isLive, onPick]
 	);
 
 	const release = useCallback(() => {
@@ -142,7 +148,10 @@ export function LetterRail({
 						accessibilityRole="button"
 						accessibilityState={{ selected: isNearest }}
 						className="items-center justify-center pl-2 active:opacity-50"
-						onPress={onNearest}
+						onPress={() => {
+							setSpoken(null);
+							onNearest();
+						}}
 						style={{ height: ARROW_HEIGHT }}
 					>
 						<Navigation
@@ -180,15 +189,14 @@ export function LetterRail({
 								]}
 								accessibilityLabel="Jump to letter"
 								accessibilityRole="adjustable"
-								accessibilityValue={{ text: letters[active ?? 0] }}
+								accessibilityValue={{ text: letters[spoken ?? 0] }}
 								accessible
 								className="items-center pl-2"
 								onAccessibilityAction={({ nativeEvent }) => {
 									const step = nativeEvent.actionName === "increment" ? 1 : -1;
-									pick((last.current ?? -step) + step);
-									if (!isLive && last.current !== null) {
-										onPick(last.current);
-									}
+									const next = spoken === null ? 0 : clamp(spoken + step);
+									setSpoken(next);
+									onPick(next);
 								}}
 							>
 								{letters.map((letter, index) => (
