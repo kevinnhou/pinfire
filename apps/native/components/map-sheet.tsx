@@ -1,14 +1,21 @@
-/** A tab: the map, with its content in a sheet that's dragged up and down. */
+/** A single map behind the native tabs, with a draggable sheet in each tab. */
 import BottomSheet from "@gorhom/bottom-sheet";
-import { useFocusEffect } from "expo-router";
+import { useIsFocused, usePathname } from "expo-router";
 import { useThemeColor } from "heroui-native";
 import type { ReactNode, Ref } from "react";
-import { useCallback, useMemo, useState } from "react";
+import { createContext, use, useCallback, useMemo } from "react";
+import type { ViewProps } from "react-native";
 import { Text, useWindowDimensions, View } from "react-native";
+import type { SharedValue } from "react-native-reanimated";
+import Animated, {
+	useAnimatedProps,
+	useSharedValue,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { RailMap } from "@/components/rail-map";
-import type { Position } from "@/lib/stations";
+import type { CurrentPosition } from "@/hooks/use-current-position";
+import { useCurrentPosition } from "@/hooks/use-current-position";
 
 /** Mostly map, with the top of the sheet's content still in view. */
 const LOW_PERCENT = 38;
@@ -21,32 +28,19 @@ export const SHEET_FULL = 2;
 /** Room to scroll the last row clear of the floating tab bar. */
 export const TAB_BAR_CLEARANCE = 90;
 
-interface Props {
-	children: ReactNode;
-	/** Called with the height the sheet settles at. */
-	onChange?: (index: number) => void;
-	position?: Position;
-	ref?: Ref<BottomSheet>;
-	title?: string;
-}
+const SheetTop = createContext<SharedValue<number> | undefined>(undefined);
+const TabLocation = createContext<CurrentPosition>({ status: "locating" });
 
-export function MapSheet({ children, onChange, position, ref, title }: Props) {
+export const useTabLocation = () => use(TabLocation);
+
+export function MapTabs({ children }: { children: ReactNode }) {
 	const insets = useSafeAreaInsets();
 	const { height } = useWindowDimensions();
-	const surface = useThemeColor("surface");
+	const isSearch = usePathname() === "/search";
+	const location = useCurrentPosition({ askPermission: isSearch });
+	const position = location.status === "found" ? location.position : undefined;
 
-	// Every tab has its own map. Each is made when its tab is first seen, not all
-	// at launch, and a frame late so the tab itself shows at once.
-	const [hasMap, setHasMap] = useState(false);
-	useFocusEffect(
-		useCallback(() => {
-			const frame = requestAnimationFrame(() => setHasMap(true));
-			return () => cancelAnimationFrame(frame);
-		}, [])
-	);
-
-	// Puts the Apple Maps logo just above the sheet at its lowest. Held steady so
-	// typing in the sheet doesn't redraw the map and its stations.
+	// Keep the camera padding fixed as sheets move or switch.
 	const mapPadding = useMemo(
 		() => ({
 			bottom: ((height - insets.top) * LOW_PERCENT) / 100,
@@ -56,6 +50,43 @@ export function MapSheet({ children, onChange, position, ref, title }: Props) {
 		}),
 		[height, insets.top]
 	);
+
+	// A transparent native tab still intercepts touches. On iOS a negative
+	// hitSlop shrinks its touch area, leaving the map above the sheet interactive.
+	const sheetTop = useSharedValue(0);
+	const touchArea = useAnimatedProps<ViewProps>(() => ({
+		hitSlop: { top: -Math.max(0, sheetTop.get()) },
+	}));
+
+	return (
+		<View className="bg-background flex-1">
+			<RailMap padding={mapPadding} position={position} />
+			<Animated.View
+				animatedProps={touchArea}
+				collapsable={false}
+				style={{ flex: 1, overflow: "hidden" }}
+			>
+				<SheetTop value={sheetTop}>
+					<TabLocation value={location}>{children}</TabLocation>
+				</SheetTop>
+			</Animated.View>
+		</View>
+	);
+}
+
+interface Props {
+	children: ReactNode;
+	/** Called with the height the sheet settles at. */
+	onChange?: (index: number) => void;
+	ref?: Ref<BottomSheet>;
+	title?: string;
+}
+
+export function MapSheet({ children, onChange, ref, title }: Props) {
+	const insets = useSafeAreaInsets();
+	const surface = useThemeColor("surface");
+	const sheetTop = use(SheetTop);
+	const isFocused = useIsFocused();
 
 	const header = useCallback(
 		() => (
@@ -75,9 +106,9 @@ export function MapSheet({ children, onChange, position, ref, title }: Props) {
 	);
 
 	return (
-		<View className="bg-background flex-1">
-			{hasMap ? <RailMap padding={mapPadding} position={position} /> : null}
+		<View className="flex-1">
 			<BottomSheet
+				animatedPosition={isFocused ? sheetTop : undefined}
 				animateOnMount={false}
 				backgroundStyle={{ backgroundColor: surface, borderRadius: 28 }}
 				enableDynamicSizing={false}

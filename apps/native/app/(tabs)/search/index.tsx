@@ -23,6 +23,7 @@ import {
 	SHEET_LOW,
 	SHEET_MIDDLE,
 	TAB_BAR_CLEARANCE,
+	useTabLocation,
 } from "@/components/map-sheet";
 import {
 	MAX_FONT_SCALE,
@@ -30,7 +31,6 @@ import {
 	StationRow,
 } from "@/components/station-row";
 import { STATION_DATA } from "@/data/stations.gen";
-import { useCurrentPosition } from "@/hooks/use-current-position";
 import { sectionCells } from "@/lib/section-layout";
 import type { Station, StationDistance } from "@/lib/stations";
 import { byDistance, formatDistance, searchStations } from "@/lib/stations";
@@ -127,8 +127,7 @@ export default function SearchIndex() {
 	const [query, setQuery] = useState("");
 	const [order, setOrder] = useState<Order>("nearest");
 	const [sheetIndex, setSheetIndex] = useState(SHEET_MIDDLE);
-	// The one place that asks: here it's clear what location is for.
-	const location = useCurrentPosition({ askPermission: true });
+	const location = useTabLocation();
 	const position = location.status === "found" ? location.position : undefined;
 
 	const ranked = useMemo(
@@ -230,7 +229,7 @@ export default function SearchIndex() {
 				ref={searchBar}
 				tintColor={ink}
 			/>
-			<MapSheet onChange={setSheetIndex} position={position} ref={sheet}>
+			<MapSheet onChange={setSheetIndex} ref={sheet}>
 				<View className="flex-1">
 					<BottomSheetSectionList
 						// Keeps the last results clear of the keyboard.

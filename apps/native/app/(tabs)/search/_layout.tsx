@@ -8,10 +8,14 @@ export default function SearchStackLayout() {
 	return (
 		<Stack
 			screenOptions={{
+				contentStyle: { backgroundColor: "transparent" },
 				headerShadowVisible: false,
 				headerTitle: "",
 				headerTransparent: true,
 				scrollEdgeEffects: { top: "hidden" },
+			}}
+			unstable_nativeProps={{
+				nativeContainerStyle: { backgroundColor: "transparent" },
 			}}
 		/>
 	);

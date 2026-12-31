@@ -84,19 +84,19 @@ function StationName({ station }: { station: Station }) {
 export interface RailMapProps {
 	/** The part of the map covered by other things, so it centres clear of them. */
 	padding: EdgePadding;
-	/** Centres here once, when first known. */
+	/** Centres here once, unless the rider has already moved the map. */
 	position?: Position;
 }
 
 function SydneyMap({ padding, position }: RailMapProps) {
 	const map = useRef<MapView>(null);
-	const hasCentred = useRef(false);
+	const canCentre = useRef(true);
 	const [isReady, setIsReady] = useState(false);
 	const [labels, updateLabels] = useReducer(stationLabels, []);
 
 	useEffect(() => {
-		if (isReady && position && !hasCentred.current) {
-			hasCentred.current = true;
+		if (isReady && position && canCentre.current) {
+			canCentre.current = false;
 			map.current?.animateToRegion(
 				{
 					latitude: position.lat,
@@ -116,6 +116,10 @@ function SydneyMap({ padding, position }: RailMapProps) {
 			mapType="mutedStandard"
 			onMapReady={() => setIsReady(true)}
 			onRegionChangeComplete={updateLabels}
+			onTouchStart={() => {
+				// A late first fix mustn't take the camera back from the rider.
+				canCentre.current = false;
+			}}
 			pitchEnabled={false}
 			ref={map}
 			rotateEnabled={false}

@@ -2,6 +2,8 @@ import { NativeTabs } from "expo-router/unstable-native-tabs";
 import { useThemeColor } from "heroui-native";
 import type { ImageSourcePropType } from "react-native";
 
+import { MapTabs } from "@/components/map-sheet";
+
 interface TabImageIcon {
 	label: string;
 	name: string;
@@ -47,40 +49,47 @@ export default function TabsLayout() {
 	const themeColourBackground = useThemeColor("background");
 
 	return (
-		<NativeTabs
-			backgroundColor={themeColourBackground}
-			iconColor={{
-				default: themeColourForeground,
-				selected: themeColourAccent,
-			}}
-			tintColor={themeColourAccent}
-		>
-			{APP_TABS.map((tab) => (
-				<NativeTabs.Trigger
-					key={tab.name}
-					name={tab.name}
-					{...("role" in tab ? { role: tab.role } : {})}
-				>
-					{/* Icons only. The hidden label still names the tab for VoiceOver. */}
-					{/* biome-ignore lint/a11y/noLabelWithoutControl: native tab title, not an HTML label */}
-					<NativeTabs.Trigger.Label hidden>
-						{tab.label}
-					</NativeTabs.Trigger.Label>
-					{"src" in tab ? (
-						<NativeTabs.Trigger.Icon
-							renderingMode="template"
-							selectedColor={themeColourAccent}
-							src={tab.src}
-						/>
-					) : (
-						<NativeTabs.Trigger.Icon
-							md={tab.md}
-							selectedColor={themeColourAccent}
-							sf={tab.sf}
-						/>
-					)}
-				</NativeTabs.Trigger>
-			))}
-		</NativeTabs>
+		<MapTabs>
+			<NativeTabs
+				backgroundColor={themeColourBackground}
+				iconColor={{
+					default: themeColourForeground,
+					selected: themeColourAccent,
+				}}
+				tintColor={themeColourAccent}
+				unstable_nativeProps={{
+					nativeContainerStyle: { backgroundColor: "transparent" },
+				}}
+			>
+				{APP_TABS.map((tab) => (
+					<NativeTabs.Trigger
+						contentStyle={{ backgroundColor: "transparent" }}
+						key={tab.name}
+						name={tab.name}
+						unstable_nativeProps={{ animation: "none" }}
+						{...("role" in tab ? { role: tab.role } : {})}
+					>
+						{/* Icons only. The hidden label still names the tab for VoiceOver. */}
+						{/* biome-ignore lint/a11y/noLabelWithoutControl: native tab title, not an HTML label */}
+						<NativeTabs.Trigger.Label hidden>
+							{tab.label}
+						</NativeTabs.Trigger.Label>
+						{"src" in tab ? (
+							<NativeTabs.Trigger.Icon
+								renderingMode="template"
+								selectedColor={themeColourAccent}
+								src={tab.src}
+							/>
+						) : (
+							<NativeTabs.Trigger.Icon
+								md={tab.md}
+								selectedColor={themeColourAccent}
+								sf={tab.sf}
+							/>
+						)}
+					</NativeTabs.Trigger>
+				))}
+			</NativeTabs>
+		</MapTabs>
 	);
 }
