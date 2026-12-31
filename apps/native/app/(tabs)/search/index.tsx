@@ -4,18 +4,13 @@ import { BottomSheetSectionList } from "@gorhom/bottom-sheet";
 import { Stack } from "expo-router";
 import { useThemeColor } from "heroui-native";
 import { SearchX } from "lucide-react-native";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-	ActivityIndicator,
-	Linking,
-	Text,
-	useWindowDimensions,
-	View,
-} from "react-native";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Linking, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { SearchBarCommands } from "react-native-screens";
 
 import { DataCredit } from "@/components/data-credit";
+import type { LocationAction } from "@/components/letter-rail";
 import { LetterRail } from "@/components/letter-rail";
 import {
 	MapSheet,
@@ -32,77 +27,10 @@ import {
 } from "@/components/station-row";
 import { STATION_DATA } from "@/data/stations.gen";
 import { sectionCells } from "@/lib/section-layout";
-import type { Station, StationDistance } from "@/lib/stations";
-import { byDistance, formatDistance, searchStations } from "@/lib/stations";
-
-/** Shown under "No stations found". */
-const FALLBACK_COUNT = 5;
-
-type Order = "nearest" | "name";
-
-interface Section {
-	data: Station[];
-	key: string;
-	letter?: string;
-}
-
-/** One section per first letter. Expects stations already in name order. */
-const byLetter = (stations: Station[]): Section[] => {
-	const sections: Section[] = [];
-	for (const station of stations) {
-		const [letter] = station.name;
-		const last = sections.at(-1);
-		if (last?.key === letter) {
-			last.data.push(station);
-		} else {
-			sections.push({ data: [station], key: letter, letter });
-		}
-	}
-	return sections;
-};
-
-const A_TO_Z = byLetter(STATION_DATA.stations);
-const LETTERS = A_TO_Z.map(({ key }) => key);
-
-/**
- * Typing: the matches, or the closest stations if there are none. Otherwise all
- * stations, nearest first or by name.
- */
-const toSections = (
-	query: string,
-	order: Order,
-	ranked: StationDistance[] | undefined
-): Section[] => {
-	const nearestFirst = ranked?.map(({ station }) => station);
-	if (query.trim()) {
-		// Searching in distance order makes the closest of equal matches come first.
-		const matches = searchStations(
-			nearestFirst ?? STATION_DATA.stations,
-			query
-		);
-		return matches.length > 0
-			? [{ data: matches, key: "matches" }]
-			: [
-					{
-						data: nearestFirst?.slice(0, FALLBACK_COUNT) ?? [],
-						key: "fallback",
-					},
-				];
-	}
-	return order === "name"
-		? A_TO_Z
-		: [{ data: nearestFirst ?? [], key: "nearest" }];
-};
-
-/** Shown in the empty list while the first fix is on its way. */
-function Locating() {
-	return (
-		<View className="flex-row items-center gap-3 px-7 py-3">
-			<ActivityIndicator />
-			<Text className="text-muted font-body text-[16px]">Locating…</Text>
-		</View>
-	);
-}
+import type { Order, Section } from "@/lib/station-search";
+import { A_TO_Z, LETTERS, stationList } from "@/lib/station-search";
+import type { Station } from "@/lib/stations";
+import { byDistance, formatDistance } from "@/lib/stations";
 
 function NoMatches() {
 	const muted = useThemeColor("muted");
@@ -127,7 +55,7 @@ export default function SearchIndex() {
 	const [query, setQuery] = useState("");
 	const [order, setOrder] = useState<Order>("nearest");
 	const [sheetIndex, setSheetIndex] = useState(SHEET_MIDDLE);
-	const location = useTabLocation();
+	const { current: location, refresh } = useTabLocation();
 	const position = location.status === "found" ? location.position : undefined;
 
 	const ranked = useMemo(
@@ -144,16 +72,12 @@ export default function SearchIndex() {
 			),
 		[ranked]
 	);
-	// Without a location there's no nearest, so the list goes by name.
-	const isDenied = location.status === "denied";
-	const shownOrder: Order =
-		isDenied || location.status === "unavailable" ? "name" : order;
-	const sections = useMemo(
-		() => toSections(query, shownOrder, ranked),
-		[query, shownOrder, ranked]
+	const { order: shownOrder, sections } = useMemo(
+		() => stationList(query, order, ranked),
+		[query, order, ranked]
 	);
-	const isBrowsing = query.trim() === "";
-	const isByName = isBrowsing && shownOrder === "name";
+	const isBrowsing = shownOrder !== "search";
+	const isByName = shownOrder === "name";
 	const isFull = sheetIndex === SHEET_FULL;
 
 	const height = rowHeight(fontScale);
@@ -177,39 +101,66 @@ export default function SearchIndex() {
 	}, []);
 	/** A letter picked before the list could scroll to it. */
 	const wanted = useRef<number | null>(null);
-	useEffect(() => {
-		// The list is now drawn by name, and the sheet high enough to scroll it.
-		if (isByName && isFull && wanted.current !== null) {
+	// A pick queued on the UI thread can arrive after the list has changed order.
+	const canJump = useRef<boolean>(false);
+	useLayoutEffect(() => {
+		canJump.current = isByName && isFull;
+		if (canJump.current && wanted.current !== null) {
 			scrollTo(wanted.current);
 			wanted.current = null;
 		}
 	}, [isByName, isFull, scrollTo]);
 
-	const showLetter = (sectionIndex: number) => {
+	const showLetter = useCallback(
+		(sectionIndex: number) => {
+			// Even when already browsing A–Z, remember the choice across a late fix.
+			setOrder("name");
+			if (canJump.current) {
+				scrollTo(sectionIndex);
+				return;
+			}
+			wanted.current = sectionIndex;
+			sheet.current?.snapToIndex(SHEET_FULL);
+		},
+		[scrollTo]
+	);
+
+	// Scrolling A–Z is browsing, so a late fix mustn't reorder the list. Below
+	// full height a drag only moves the sheet.
+	const keepBrowsing = useCallback(() => {
 		if (isByName && isFull) {
-			scrollTo(sectionIndex);
-			return;
+			setOrder("name");
 		}
-		wanted.current = sectionIndex;
-		setOrder("name");
-		sheet.current?.snapToIndex(SHEET_FULL);
-	};
-	// Each press of the arrow gives a new list, so it starts at the top even when
-	// the sheet is too low for the old one to scroll.
+	}, [isByName, isFull]);
+
 	const [returns, setReturns] = useState(0);
-	// Using the rail is browsing, not typing.
-	const hideKeyboard = () => searchBar.current?.blur();
-	const showNearest = () => {
+	const hideKeyboard = useCallback(() => searchBar.current?.blur(), []);
+	const requestNearest = (action: () => void) => () => {
 		hideKeyboard();
 		wanted.current = null;
 		setOrder("nearest");
-		setReturns((count) => count + 1);
+		action();
 	};
-	// Without permission the arrow is the way to Settings. Nearest was asked for,
-	// so it's what shows on the way back.
-	const openSettings = () => {
-		setOrder("nearest");
-		Linking.openSettings();
+	const locationAction = (): LocationAction => {
+		if (location.status === "denied") {
+			return {
+				kind: "settings",
+				onPress: requestNearest(Linking.openSettings),
+			};
+		}
+		if (location.status === "unavailable") {
+			return { kind: "retry", onPress: requestNearest(refresh) };
+		}
+		return {
+			kind: "nearest",
+			selected: shownOrder === "nearest",
+			// Only reset the list when nearest is actually available.
+			onPress: requestNearest(() => {
+				if (position) {
+					setReturns((count) => count + 1);
+				}
+			}),
+		};
 	};
 
 	return (
@@ -256,6 +207,7 @@ export default function SearchIndex() {
 						ListHeaderComponent={
 							sections[0].key === "fallback" ? NoMatches : undefined
 						}
+						onScrollBeginDrag={keepBrowsing}
 						ref={list}
 						renderItem={({ item }: { item: Station }) => (
 							<StationRow
@@ -277,9 +229,7 @@ export default function SearchIndex() {
 									</Text>
 								);
 							}
-							return section.key === "nearest" && section.data.length === 0 ? (
-								<Locating />
-							) : null;
+							return null;
 						}}
 						sections={sections}
 						stickySectionHeadersEnabled={false}
@@ -289,11 +239,9 @@ export default function SearchIndex() {
 						<LetterRail
 							isDisabled={sheetIndex === SHEET_LOW}
 							isLive={isFull}
-							isLocationOff={isDenied}
-							isNearest={shownOrder === "nearest"}
 							letters={LETTERS}
+							locationAction={locationAction()}
 							onDone={hideKeyboard}
-							onNearest={isDenied ? openSettings : showNearest}
 							onPick={showLetter}
 						/>
 					) : null}

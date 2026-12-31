@@ -14,7 +14,6 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { RailMap } from "@/components/rail-map";
-import type { CurrentPosition } from "@/hooks/use-current-position";
 import { useCurrentPosition } from "@/hooks/use-current-position";
 
 /** Mostly map, with the top of the sheet's content still in view. */
@@ -29,16 +28,25 @@ export const SHEET_FULL = 2;
 export const TAB_BAR_CLEARANCE = 90;
 
 const SheetTop = createContext<SharedValue<number> | undefined>(undefined);
-const TabLocation = createContext<CurrentPosition>({ status: "locating" });
+const TabLocation = createContext<ReturnType<typeof useCurrentPosition> | null>(
+	null
+);
 
-export const useTabLocation = () => use(TabLocation);
+export function useTabLocation() {
+	const location = use(TabLocation);
+	if (!location) {
+		throw new Error("useTabLocation requires MapTabs");
+	}
+	return location;
+}
 
 export function MapTabs({ children }: { children: ReactNode }) {
 	const insets = useSafeAreaInsets();
 	const { height } = useWindowDimensions();
 	const isSearch = usePathname() === "/search";
-	const location = useCurrentPosition({ askPermission: isSearch });
-	const position = location.status === "found" ? location.position : undefined;
+	const location = useCurrentPosition(isSearch ? "search" : "map");
+	const position =
+		location.current.status === "found" ? location.current.position : undefined;
 
 	// Keep the camera padding fixed as sheets move or switch.
 	const mapPadding = useMemo(
