@@ -6,6 +6,9 @@
  *
  * Needs `unzip`, and an API key in `TFNSW_API_KEY` or
  * `~/.config/pinfire/tfnsw-api-key`.
+ *
+ * Stops if a station in the last list would be dropped. Once you know it has
+ * closed, pass `--allow-removals`.
  */
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
@@ -15,6 +18,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
+import { STATION_DATA as LAST_DATA } from "../data/stations.gen";
 import type { Line, Mode, Station } from "../lib/stations";
 import { isRegularService, toDateKey } from "./line-rule";
 import type { Point, ShapeUse } from "./shapes";
@@ -369,6 +373,13 @@ const generate = async (directory: string): Promise<void> => {
 		if (station) {
 			station.lines = station.lines.filter((line) => !removed.includes(line));
 		}
+	}
+
+	// A station shut for a month of works has no trains to be found by.
+	const removed = LAST_DATA.stations.filter(({ id }) => !stations.has(id));
+	if (removed.length > 0 && !process.argv.includes("--allow-removals")) {
+		const names = removed.map(({ name }) => name).join(", ");
+		throw new Error(`Missing since the last list: ${names}`);
 	}
 
 	// One entry per line of the file, so a regeneration reads well as a diff.
