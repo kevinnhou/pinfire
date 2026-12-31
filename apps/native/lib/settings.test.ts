@@ -34,5 +34,6 @@ describe("readSettings", () => {
 	it("starts again when nothing saved can be read", () => {
 		expect(readSettings("{")).toEqual(STANDARD);
 		expect(readSettings("null")).toEqual(STANDARD);
+		expect(readSettings("[]")).toEqual(STANDARD);
 	});
 });

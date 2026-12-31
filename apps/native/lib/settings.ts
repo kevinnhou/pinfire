@@ -41,7 +41,5 @@ export const readSettings = (saved: string | null): Settings => {
 	} catch {
 		// Nothing saved yet, or it's damaged.
 	}
-	return settingsSchema.parse(
-		typeof settings === "object" && settings ? settings : {}
-	);
+	return settingsSchema.parse(z.looseObject({}).catch({}).parse(settings));
 };

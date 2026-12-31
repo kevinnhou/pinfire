@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { alert, getItem, setItem } = vi.hoisted(() => ({
+const { addEventListener, alert, getItem, setItem } = vi.hoisted(() => ({
+	addEventListener: vi.fn(),
 	alert: vi.fn(),
 	getItem: vi.fn<() => string | null>(),
 	setItem: vi.fn(),
@@ -10,7 +11,10 @@ vi.mock("expo-secure-store", () => ({
 	getItem,
 	setItem,
 }));
-vi.mock("react-native", () => ({ Alert: { alert } }));
+vi.mock("react-native", () => ({
+	Alert: { alert },
+	AppState: { addEventListener },
+}));
 
 const fail = () => {
 	throw new Error("The keychain is locked");
@@ -41,12 +45,21 @@ describe("useSettings", () => {
 		expect(lastSaved()).toMatchObject({ earliness: 7, intercity: false });
 	});
 
-	it("doesn't wipe saved settings it couldn't read at launch", async () => {
+	it("reads again when the app opens after a locked launch", async () => {
 		getItem.mockImplementationOnce(fail);
 		const settings = await launch();
 		expect(settings.getState().earliness).toBe(2);
-		settings.getState().change({ intercity: false });
-		expect(lastSaved()).toMatchObject({ earliness: 7, intercity: false });
+		addEventListener.mock.lastCall?.[1]("active");
+		expect(settings.getState().earliness).toBe(7);
+	});
+
+	it("shows what was saved instead of changing it unseen", async () => {
+		getItem.mockImplementationOnce(fail);
+		const settings = await launch();
+		settings.getState().change({ earliness: 3 });
+		expect(settings.getState().earliness).toBe(7);
+		expect(setItem).not.toHaveBeenCalled();
+		expect(alert).toHaveBeenCalledOnce();
 	});
 
 	it("changes nothing when it still can't read", async () => {

@@ -1,5 +1,5 @@
 import * as SecureStore from "expo-secure-store";
-import { Alert } from "react-native";
+import { Alert, AppState } from "react-native";
 import { create } from "zustand";
 
 import type { Settings } from "../lib/settings";
@@ -13,29 +13,50 @@ const KEY = "settings";
 // A Live Activity can start the app while the phone is locked.
 const OPTIONS = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK };
 
-const load = () => readSettings(SecureStore.getItem(KEY, OPTIONS));
+/** Until the saved settings are read, nothing may be saved over them. */
+let isLoaded = false;
 
-const loadAtLaunch = () => {
+const load = (): Partial<Settings> => {
 	try {
-		return load();
+		const saved = readSettings(SecureStore.getItem(KEY, OPTIONS));
+		isLoaded = true;
+		return saved;
 	} catch {
-		// The phone won't give them up yet. `change` reads them again.
-		return readSettings(null);
+		// The phone won't give them up yet.
+		return {};
 	}
 };
 
+const warn = () =>
+	Alert.alert("Couldn't save that setting", "Try again in a moment.");
+
 /** What the rider prefers, kept on the phone. */
-export const useSettings = create<SettingsState>()((set) => ({
-	...loadAtLaunch(),
+export const useSettings = create<SettingsState>()((set, get) => ({
+	...readSettings(null),
+	...load(),
 	change: (settings) => {
+		if (!isLoaded) {
+			set(load());
+			warn();
+			return;
+		}
+		const { change: _, ...current } = get();
 		try {
-			// Reads first, so a failed read can't wipe what was saved, and saves
-			// before showing, so the page never shows what wasn't kept.
-			const changed = { ...load(), ...settings };
-			SecureStore.setItem(KEY, JSON.stringify(changed), OPTIONS);
-			set(changed);
+			SecureStore.setItem(
+				KEY,
+				JSON.stringify({ ...current, ...settings }),
+				OPTIONS
+			);
+			set(settings);
 		} catch {
-			Alert.alert("Couldn't save that setting", "Try again in a moment.");
+			warn();
 		}
 	},
 }));
+
+// By the time the rider opens the app, the phone is unlocked.
+AppState.addEventListener("change", (state) => {
+	if (state === "active" && !isLoaded) {
+		useSettings.setState(load());
+	}
+});
