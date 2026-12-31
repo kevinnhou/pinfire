@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { readSettings } from "./settings";
 
-const STANDARD = readSettings(undefined);
+const STANDARD = readSettings(null);
 
 describe("readSettings", () => {
 	it("starts with something for every setting", () => {
@@ -12,7 +12,7 @@ describe("readSettings", () => {
 			intercity: true,
 			longestWalk: 10,
 			shortestChange: 2,
-			smallDelays: true,
+			smallDelays: false,
 			travel: "walk",
 			travelTime: 10,
 		});
@@ -20,11 +20,19 @@ describe("readSettings", () => {
 
 	it("keeps what the rider chose", () => {
 		const chosen = { ...STANDARD, intercity: false, travel: "drive" };
-		expect(readSettings(chosen)).toEqual(chosen);
+		expect(readSettings(JSON.stringify(chosen))).toEqual(chosen);
 	});
 
 	it("loses only the setting that's damaged", () => {
 		const saved = { earliness: 5, shortestChange: -1, travel: "rocket" };
-		expect(readSettings(saved)).toEqual({ ...STANDARD, earliness: 5 });
+		expect(readSettings(JSON.stringify(saved))).toEqual({
+			...STANDARD,
+			earliness: 5,
+		});
+	});
+
+	it("starts again when nothing saved can be read", () => {
+		expect(readSettings("{")).toEqual(STANDARD);
+		expect(readSettings("null")).toEqual(STANDARD);
 	});
 });

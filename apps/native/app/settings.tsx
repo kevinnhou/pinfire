@@ -36,7 +36,7 @@ export default function SettingsScreen() {
 					detail={
 						settings.travel === "set"
 							? undefined
-							: "Your location goes to Apple Maps to work out the time. It never goes to PINFIRE's server."
+							: "Walk and Drive send your location to Apple Maps to work out the time. It never goes to PINFIRE's server."
 					}
 					label="Getting to your station"
 					onChange={(travel) => change({ travel })}

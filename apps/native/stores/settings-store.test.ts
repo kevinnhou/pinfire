@@ -1,0 +1,64 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const { alert, getItem, setItem } = vi.hoisted(() => ({
+	alert: vi.fn(),
+	getItem: vi.fn<() => string | null>(),
+	setItem: vi.fn(),
+}));
+vi.mock("expo-secure-store", () => ({ getItem, setItem }));
+vi.mock("react-native", () => ({ Alert: { alert } }));
+
+const fail = () => {
+	throw new Error("The keychain is locked");
+};
+
+/** The store as it is after a launch. */
+const launch = async () => {
+	vi.resetModules();
+	const { useSettings } = await import("./settings-store");
+	return useSettings;
+};
+
+const lastSaved = () => JSON.parse(setItem.mock.lastCall?.[1]);
+
+describe("useSettings", () => {
+	beforeEach(() => {
+		vi.resetAllMocks();
+		getItem.mockReturnValue(JSON.stringify({ earliness: 7 }));
+	});
+
+	it("saves a change beside what was there", async () => {
+		const settings = await launch();
+		settings.getState().change({ intercity: false });
+		expect(settings.getState()).toMatchObject({
+			earliness: 7,
+			intercity: false,
+		});
+		expect(lastSaved()).toMatchObject({ earliness: 7, intercity: false });
+	});
+
+	it("doesn't wipe saved settings it couldn't read at launch", async () => {
+		getItem.mockImplementationOnce(fail);
+		const settings = await launch();
+		expect(settings.getState().earliness).toBe(2);
+		settings.getState().change({ intercity: false });
+		expect(lastSaved()).toMatchObject({ earliness: 7, intercity: false });
+	});
+
+	it("changes nothing when it still can't read", async () => {
+		getItem.mockImplementation(fail);
+		const settings = await launch();
+		settings.getState().change({ intercity: false });
+		expect(settings.getState().intercity).toBe(true);
+		expect(setItem).not.toHaveBeenCalled();
+		expect(alert).toHaveBeenCalledOnce();
+	});
+
+	it("doesn't show a change it couldn't save", async () => {
+		setItem.mockImplementation(fail);
+		const settings = await launch();
+		settings.getState().change({ intercity: false });
+		expect(settings.getState().intercity).toBe(true);
+		expect(alert).toHaveBeenCalledOnce();
+	});
+});

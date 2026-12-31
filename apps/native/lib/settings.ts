@@ -25,7 +25,7 @@ const settingsSchema = z.object({
 	/** The least time to change trains. Trip Planner itself allows 2. */
 	shortestChange: minutes("shortestChange", 2),
 	/** Whether to hear about delays that don't change what the rider does. */
-	smallDelays: z.boolean().catch(true),
+	smallDelays: z.boolean().catch(false),
 	/** How the rider gets to the station. "set" uses their own `travelTime`. */
 	travel: z.enum(["walk", "drive", "set"]).catch("walk"),
 	travelTime: minutes("travelTime", 10),
@@ -34,5 +34,14 @@ const settingsSchema = z.object({
 export type Settings = z.infer<typeof settingsSchema>;
 
 /** Settings from storage. Anything missing or damaged falls back by itself. */
-export const readSettings = (saved: unknown): Settings =>
-	settingsSchema.parse(typeof saved === "object" && saved ? saved : {});
+export const readSettings = (saved: string | null): Settings => {
+	let settings: unknown;
+	try {
+		settings = JSON.parse(saved ?? "");
+	} catch {
+		// Nothing saved yet, or it's damaged.
+	}
+	return settingsSchema.parse(
+		typeof settings === "object" && settings ? settings : {}
+	);
+};

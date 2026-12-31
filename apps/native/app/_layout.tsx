@@ -3,16 +3,14 @@ import { useFonts } from "expo-font";
 import { Stack, useRouter } from "expo-router";
 import { HeroUINativeProvider, useThemeColor } from "heroui-native";
 import { X } from "lucide-react-native";
-import type { ReactNode } from "react";
 import { useEffect } from "react";
 import { LogBox, Pressable } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
-import { Uniwind, useUniwind } from "uniwind";
+import { Uniwind } from "uniwind";
 
 import { FONTS } from "@/lib/fonts";
 import { useSettings } from "@/stores/settings-store";
-import { useAppThemeStore } from "@/stores/theme-store";
 
 // Harmless noise from the bottom sheet on Reanimated 4.6 and later:
 // https://github.com/gorhom/react-native-bottom-sheet/issues/2785
@@ -21,22 +19,6 @@ LogBox.ignoreLogs(["[Reanimated] Dependencies should only be used on the web"]);
 export const unstable_settings = {
 	anchor: "(tabs)",
 };
-
-function AppTheme({ children }: { children: ReactNode }) {
-	const { theme } = useUniwind();
-	const syncTheme = useAppThemeStore((s) => s._syncTheme);
-	const appearance = useSettings((s) => s.appearance);
-
-	useEffect(() => {
-		Uniwind.setTheme(appearance);
-	}, [appearance]);
-
-	useEffect(() => {
-		syncTheme(theme as "light" | "dark");
-	}, [theme, syncTheme]);
-
-	return <>{children}</>;
-}
 
 function CloseButton() {
 	const router = useRouter();
@@ -57,6 +39,11 @@ function CloseButton() {
 function StackLayout() {
 	const ink = useThemeColor("foreground");
 	const surface = useThemeColor("surface");
+	const appearance = useSettings((s) => s.appearance);
+
+	useEffect(() => {
+		Uniwind.setTheme(appearance);
+	}, [appearance]);
 
 	return (
 		<Stack
@@ -93,11 +80,9 @@ export default function Layout() {
 	return (
 		<GestureHandlerRootView style={{ flex: 1 }}>
 			<KeyboardProvider>
-				<AppTheme>
-					<HeroUINativeProvider>
-						<StackLayout />
-					</HeroUINativeProvider>
-				</AppTheme>
+				<HeroUINativeProvider>
+					<StackLayout />
+				</HeroUINativeProvider>
 			</KeyboardProvider>
 		</GestureHandlerRootView>
 	);
