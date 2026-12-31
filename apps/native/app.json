@@ -13,17 +13,24 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "PINFIRE uses your location to show the stations nearest you. It stays on your phone.",
+          "locationWhenInUsePermission": "PINFIRE uses your location to show the stations nearest you. It's sent to Apple Maps to work out how long you take to reach your station.",
           "locationAlwaysAndWhenInUsePermission": false,
           "locationAlwaysPermission": false,
           "locationFullAccuracyPermission": false,
           "motionUsagePermission": false
         }
       ],
+      "expo-notifications",
       "expo-router",
       "expo-secure-store",
       "expo-status-bar",
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-widgets",
+        {
+          "enablePushNotifications": true
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
