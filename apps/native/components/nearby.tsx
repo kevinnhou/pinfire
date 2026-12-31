@@ -8,6 +8,7 @@ import { Text, View } from "react-native";
 
 import { LineBands } from "@/components/line-bands";
 import { describeStation, MAX_FONT_SCALE } from "@/components/station-row";
+import { wrappedNameSize } from "@/lib/name-size";
 import type { StationDistance } from "@/lib/stations";
 import { formatDistance } from "@/lib/stations";
 
@@ -23,6 +24,8 @@ export const NEARBY_COUNT = DEPTHS.length;
 /** Keeps neighbours on the same line apart. */
 const STATION_GAP = 2;
 const BOTTOM_GAP = 6;
+/** Longer names wrap or shrink, so they stay clear of the thickest dots. */
+const NAME_WIDTH = 220;
 
 const growth = (fontScale: number) => Math.min(fontScale, MAX_FONT_SCALE);
 
@@ -49,6 +52,12 @@ function NearbyStations({ fontScale, stations }: Props) {
 					const isClosest = index === 0;
 					const height = depth.height * growth(fontScale);
 					const distance = formatDistance(metres);
+					// Grows with the text, so larger text isn't shrunk back down.
+					const nameWidth = NAME_WIDTH * growth(fontScale);
+					const isWrapped = isClosest && station.name.includes(" ");
+					const nameSize = isWrapped
+						? wrappedNameSize(station.name, nameWidth, depth.name)
+						: depth.name;
 					return (
 						<View
 							accessibilityLabel={describeStation(station, distance)}
@@ -68,13 +77,13 @@ function NearbyStations({ fontScale, stations }: Props) {
 									className="text-surface font-body"
 									maxFontSizeMultiplier={isClosest ? 1 : MAX_FONT_SCALE}
 									// A long word on its own shrinks to fit instead of breaking.
-									numberOfLines={
-										isClosest && station.name.includes(" ") ? 2 : 1
-									}
+									numberOfLines={isWrapped ? 2 : 1}
 									style={{
-										fontSize: depth.name,
-										letterSpacing: depth.name * -0.025,
-										lineHeight: depth.name * 1.05,
+										fontSize: nameSize,
+										letterSpacing: nameSize * -0.025,
+										// Left out on one line, as it wouldn't shrink with the name.
+										lineHeight: isWrapped ? nameSize * 1.05 : undefined,
+										maxWidth: nameWidth,
 									}}
 								>
 									{station.name}
