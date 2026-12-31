@@ -69,7 +69,14 @@ export default function SearchIndex() {
 	const insets = useSafeAreaInsets();
 	const { fontScale } = useWindowDimensions();
 	const { current: location, refresh } = useTabLocation();
-	const [query, setQuery] = useState("");
+	const [typed, setTyped] = useState("");
+	/**
+	 * Set from the first touch on the rail until the finger lifts. The field
+	 * keeps its text meanwhile, so the keyboard and the rail stay where they are,
+	 * and the list follows the finger as it does with nothing typed.
+	 */
+	const [isSliding, setIsSliding] = useState(false);
+	const query = isSliding ? "" : typed;
 
 	const position = location.status === "found" ? location.position : undefined;
 	const nearestFirst = useMemo(
@@ -138,7 +145,9 @@ export default function SearchIndex() {
 	const goTo = (key: string) => {
 		hideKeyboard();
 		searchBar.current?.clearText();
-		setQuery("");
+		setTyped("");
+		// The text is gone, so the list is the same one the slide showed.
+		setIsSliding(false);
 		sheet.current?.snapToIndex(SHEET_FULL);
 		setGoal(key);
 	};
@@ -161,7 +170,13 @@ export default function SearchIndex() {
 				// The list stays usable while the field is in use.
 				obscureBackground={false}
 				onCancelButtonPress={() => sheet.current?.snapToIndex(SHEET_MIDDLE)}
-				onChangeText={({ nativeEvent }) => setQuery(nativeEvent.text)}
+				onChangeText={({ nativeEvent }) => {
+					setTyped(nativeEvent.text);
+					// Typing again brings the results back.
+					if (nativeEvent.text.trim() !== "") {
+						setIsSliding(false);
+					}
+				}}
 				// Only the sheet moves. Picking this tab focuses the field, so
 				// redrawing the list here would slow the switch.
 				onFocus={() => sheet.current?.snapToIndex(SHEET_FULL)}
@@ -241,10 +256,8 @@ export default function SearchIndex() {
 					onArrow={goToNearby}
 					onPick={goTo}
 					onSlide={(letter) => {
-						// Results have no letters, so they stay until the finger lifts.
-						if (!isSearching) {
-							setGoal(letter);
-						}
+						setIsSliding(true);
+						setGoal(letter);
 					}}
 				/>
 			</MapSheet>
