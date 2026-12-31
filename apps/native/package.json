@@ -5,7 +5,7 @@
   "main": "expo-router/entry",
   "scripts": {
     "android": "expo run:android",
-    "check-types": "tsc --noEmit",
+    "check-types": "expo customize tsconfig.json && tsc --noEmit",
     "dev": "expo start --clear",
     "ios": "expo run:ios",
     "prebuild": "expo prebuild",
