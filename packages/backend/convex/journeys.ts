@@ -50,7 +50,7 @@ const MODES = new Map<string, Infer<typeof ride>["mode"]>([
 	["x0001", "train"],
 ]);
 
-/** Trip Planner's kinds of walk. */
+/** Trip Planner's kinds of walk, which have no operator. */
 const FOOTPATHS = [99, 100];
 
 const time = z.iso.datetime().transform((text) => Date.parse(text));
@@ -67,23 +67,28 @@ const stationId = z.union([
 		.transform((stop) => stop.id),
 ]);
 
-/**
- * Any leg, with its mode when it's one PINFIRE covers. Reads no more than that,
- * so an odd leg can't spoil the journeys without it. Walks have no operator.
- */
+/** What a leg is, or nothing when PINFIRE doesn't cover it or can't tell. */
+const modeSchema = z
+	.union([
+		z
+			.object({ transportation: z.object({ operator: id }) })
+			.transform(({ transportation }) => MODES.get(transportation.operator.id)),
+		z
+			.object({
+				transportation: z.object({
+					operator: z.undefined().optional(),
+					product: z.object({ class: z.literal(FOOTPATHS) }),
+				}),
+			})
+			.transform(() => "walk" as const),
+	])
+	.optional()
+	.catch(undefined);
+
+/** Any leg at all, so an odd one can't spoil the journeys without it. */
 const legSchema = z
-	.looseObject({
-		transportation: z.looseObject({
-			operator: id.optional().catch({ id: "unreadable" }),
-			product: z.object({ class: z.number() }).optional().catch(undefined),
-		}),
-	})
-	.transform((leg) => {
-		const { operator, product } = leg.transportation;
-		const isWalk = !operator && FOOTPATHS.includes(product?.class ?? 0);
-		const mode = isWalk ? ("walk" as const) : MODES.get(operator?.id ?? "");
-		return { leg, mode };
-	});
+	.unknown()
+	.transform((leg) => ({ leg, mode: modeSchema.parse(leg) }));
 
 const answerSchema = z.object({
 	journeys: z.array(z.object({ legs: z.array(legSchema).min(1) })).optional(),
