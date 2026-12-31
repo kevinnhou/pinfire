@@ -1,0 +1,346 @@
+{
+  "journeys": [
+    {
+      "legs": [
+        {
+          "destination": {
+            "disassembledName": "Epping Station, Platform 1",
+            "arrivalTimePlanned": "2027-01-03T21:31:06Z",
+            "parent": {
+              "id": "212110",
+              "type": "stop"
+            },
+            "type": "platform",
+            "properties": {
+              "platformName": "Platform 1"
+            }
+          },
+          "origin": {
+            "disassembledName": "Hornsby Station, Platform 3",
+            "departureTimePlanned": "2027-01-03T21:19:30Z",
+            "parent": {
+              "id": "207720",
+              "type": "stop"
+            },
+            "type": "platform",
+            "properties": {
+              "platformName": "Platform 3"
+            }
+          },
+          "transportation": {
+            "destination": {
+              "id": "10101100",
+              "name": "Central via Strathfield"
+            },
+            "disassembledName": "CCN",
+            "operator": {
+              "id": "X0000",
+              "name": "NSW Trains"
+            },
+            "product": {
+              "class": 1,
+              "name": "Intercity Trains Network"
+            }
+          }
+        },
+        {
+          "destination": {
+            "disassembledName": "Martin Place Station, Platform 3",
+            "arrivalTimePlanned": "2027-01-03T22:00:48Z",
+            "parent": {
+              "id": "200030",
+              "type": "stop"
+            },
+            "type": "platform",
+            "properties": {
+              "platformName": "Platform 3"
+            }
+          },
+          "origin": {
+            "disassembledName": "Epping Station, Platform 5",
+            "departureTimePlanned": "2027-01-03T21:36:42Z",
+            "parent": {
+              "id": "212110",
+              "type": "stop"
+            },
+            "type": "platform",
+            "properties": {
+              "platformName": "Platform 5"
+            }
+          },
+          "transportation": {
+            "destination": {
+              "id": "10101401",
+              "name": "Bankstown"
+            },
+            "disassembledName": "M1",
+            "operator": {
+              "id": "SMNW",
+              "name": "Sydney Metro"
+            },
+            "product": {
+              "class": 2,
+              "name": "Sydney Metro Network"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "legs": [
+        {
+          "destination": {
+            "disassembledName": "Chatswood Station, Platform 1",
+            "arrivalTimePlanned": "2027-01-03T21:35:36Z",
+            "parent": {
+              "id": "206710",
+              "type": "stop"
+            },
+            "type": "platform",
+            "properties": {
+              "platformName": "Platform 1"
+            }
+          },
+          "origin": {
+            "disassembledName": "Hornsby Station, Platform 1",
+            "departureTimePlanned": "2027-01-03T21:12:00Z",
+            "parent": {
+              "id": "207720",
+              "type": "stop"
+            },
+            "type": "platform",
+            "properties": {
+              "platformName": "Platform 1"
+            }
+          },
+          "transportation": {
+            "destination": {
+              "id": "10101100",
+              "name": "Central via Gordon"
+            },
+            "disassembledName": "T9",
+            "operator": {
+              "id": "x0001",
+              "name": "Sydney Trains"
+            },
+            "product": {
+              "class": 1,
+              "name": "Sydney Trains Network"
+            }
+          }
+        },
+        {
+          "destination": {
+            "disassembledName": "Martin Place Station, Platform 3",
+            "arrivalTimePlanned": "2027-01-03T21:48:48Z",
+            "parent": {
+              "id": "200030",
+              "type": "stop"
+            },
+            "type": "platform",
+            "properties": {
+              "platformName": "Platform 3"
+            }
+          },
+          "origin": {
+            "disassembledName": "Chatswood Station, Platform 2",
+            "departureTimePlanned": "2027-01-03T21:38:06Z",
+            "parent": {
+              "id": "206710",
+              "type": "stop"
+            },
+            "type": "platform",
+            "properties": {
+              "platformName": "Platform 2"
+            }
+          },
+          "transportation": {
+            "destination": {
+              "id": "10101401",
+              "name": "Bankstown"
+            },
+            "disassembledName": "M1",
+            "operator": {
+              "id": "SMNW",
+              "name": "Sydney Metro"
+            },
+            "product": {
+              "class": 2,
+              "name": "Sydney Metro Network"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "legs": [
+        {
+          "destination": {
+            "disassembledName": "Epping Station, Platform 1",
+            "arrivalTimePlanned": "2027-01-03T21:16:06Z",
+            "parent": {
+              "id": "212110",
+              "type": "stop"
+            },
+            "type": "platform",
+            "properties": {
+              "platformName": "Platform 1"
+            }
+          },
+          "origin": {
+            "disassembledName": "Hornsby Station, Platform 3",
+            "departureTimePlanned": "2027-01-03T21:04:30Z",
+            "parent": {
+              "id": "207720",
+              "type": "stop"
+            },
+            "type": "platform",
+            "properties": {
+              "platformName": "Platform 3"
+            }
+          },
+          "transportation": {
+            "destination": {
+              "id": "10101100",
+              "name": "Central via Strathfield"
+            },
+            "disassembledName": "CCN",
+            "operator": {
+              "id": "X0000",
+              "name": "NSW Trains"
+            },
+            "product": {
+              "class": 1,
+              "name": "Intercity Trains Network"
+            }
+          }
+        },
+        {
+          "destination": {
+            "disassembledName": "Martin Place Station, Platform 3",
+            "arrivalTimePlanned": "2027-01-03T21:44:48Z",
+            "parent": {
+              "id": "200030",
+              "type": "stop"
+            },
+            "type": "platform",
+            "properties": {
+              "platformName": "Platform 3"
+            }
+          },
+          "origin": {
+            "disassembledName": "Epping Station, Platform 5",
+            "departureTimePlanned": "2027-01-03T21:20:42Z",
+            "parent": {
+              "id": "212110",
+              "type": "stop"
+            },
+            "type": "platform",
+            "properties": {
+              "platformName": "Platform 5"
+            }
+          },
+          "transportation": {
+            "destination": {
+              "id": "10101401",
+              "name": "Bankstown"
+            },
+            "disassembledName": "M1",
+            "operator": {
+              "id": "SMNW",
+              "name": "Sydney Metro"
+            },
+            "product": {
+              "class": 2,
+              "name": "Sydney Metro Network"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "legs": [
+        {
+          "destination": {
+            "disassembledName": "Wynyard Station, Platform 3",
+            "arrivalTimePlanned": "2027-01-03T21:39:42Z",
+            "parent": {
+              "id": "200080",
+              "type": "stop"
+            },
+            "type": "platform",
+            "properties": {
+              "platformName": "Platform 3"
+            }
+          },
+          "origin": {
+            "disassembledName": "Hornsby Station, Platform 1",
+            "departureTimePlanned": "2027-01-03T20:57:06Z",
+            "parent": {
+              "id": "207720",
+              "type": "stop"
+            },
+            "type": "platform",
+            "properties": {
+              "platformName": "Platform 1"
+            }
+          },
+          "transportation": {
+            "destination": {
+              "id": "10101100",
+              "name": "Central via Gordon"
+            },
+            "disassembledName": "T9",
+            "operator": {
+              "id": "x0001",
+              "name": "Sydney Trains"
+            },
+            "product": {
+              "class": 1,
+              "name": "Sydney Trains Network"
+            }
+          }
+        },
+        {
+          "destination": {
+            "disassembledName": "Martin Place Station",
+            "arrivalTimePlanned": "2027-01-03T21:50:42Z",
+            "parent": {
+              "id": "placeID:95301001:1",
+              "type": "locality"
+            },
+            "type": "stop"
+          },
+          "origin": {
+            "disassembledName": "Platform 3",
+            "departureTimePlanned": "2027-01-03T21:39:42Z",
+            "parent": {
+              "id": "200080",
+              "type": "stop"
+            },
+            "type": "platform",
+            "properties": {
+              "platformName": "Platform 3"
+            }
+          },
+          "transportation": {
+            "product": {
+              "class": 99,
+              "name": "footpath"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "systemMessages": [
+    {
+      "type": "warning",
+      "module": "BROKER",
+      "code": -10015,
+      "text": "itp",
+      "subType": "itp-monomodal"
+    }
+  ],
+  "version": "10.6.21.17"
+}

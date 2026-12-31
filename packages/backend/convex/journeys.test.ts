@@ -1,0 +1,110 @@
+/// <reference types="vite/client" />
+import { convexTest } from "convex-test";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+// Trip Planner's answer for arriving by 9:00 on Monday 4 January 2027, cut down
+// to four journeys: one all Sydney Trains and Metro, two that start on an
+// intercity train and one that ends with a walk from Wynyard.
+import hornsbyToMartinPlace from "../fixtures/hornsby-to-martin-place.json";
+import { api } from "./_generated/api";
+import schema from "./schema";
+
+// Leaves out multi-dot files: tests, type declarations and config.
+const modules = import.meta.glob(["./**/*.{js,ts}", "!./**/*.*.*"]);
+const at = (time: string) => Date.parse(`2027-01-04T${time}+11:00`);
+
+const HORNSBY = "207720";
+const MARTIN_PLACE = "200030";
+const viaChatswood = {
+	arrives: at("08:48:48"),
+	departs: at("08:12:00"),
+	rides: [
+		{
+			arrives: at("08:35:36"),
+			departs: at("08:12:00"),
+			from: HORNSBY,
+			line: "T9",
+			mode: "train",
+			platform: "Platform 1",
+			to: "206710",
+			towards: "Central via Gordon",
+		},
+		{
+			arrives: at("08:48:48"),
+			departs: at("08:38:06"),
+			from: "206710",
+			line: "M1",
+			mode: "metro",
+			platform: "Platform 2",
+			to: MARTIN_PLACE,
+			towards: "Bankstown",
+		},
+	],
+};
+
+/** Runs the action against a made-up Trip Planner. */
+const findWhen = (answer: () => Response) => {
+	const request = vi.fn(async (_url: string, _init: RequestInit) => answer());
+	vi.stubGlobal("fetch", request);
+	vi.stubEnv("TFNSW_API_KEY", "secret");
+	const found = convexTest(schema, modules).action(api.journeys.find, {
+		at: at("09:00:00"),
+		from: HORNSBY,
+		kind: "arrive-by",
+		to: MARTIN_PLACE,
+	});
+	return { found, request };
+};
+
+describe("finding journeys", () => {
+	afterEach(() => {
+		vi.unstubAllEnvs();
+		vi.unstubAllGlobals();
+	});
+
+	it("keeps only journeys made entirely by Sydney Trains and Metro", async () => {
+		const { found } = findWhen(() => Response.json(hornsbyToMartinPlace));
+		expect(await found).toEqual([viaChatswood]);
+	});
+
+	it("asks in Sydney time and keeps the key out of the address", async () => {
+		const { found, request } = findWhen(() =>
+			Response.json(hornsbyToMartinPlace)
+		);
+		await found;
+
+		const [url, init] = request.mock.calls[0];
+		expect(Object.fromEntries(new URL(url).searchParams)).toMatchObject({
+			depArrMacro: "arr",
+			itdDate: "20270104",
+			itdTime: "0900",
+			name_destination: MARTIN_PLACE,
+			name_origin: HORNSBY,
+		});
+		expect(url).not.toContain("secret");
+		expect(init.headers).toEqual({ Authorization: "apikey secret" });
+	});
+
+	it("says why when Trip Planner refuses", async () => {
+		const { found } = findWhen(() =>
+			Response.json({
+				systemMessages: [{ text: "origin: stop invalid", type: "error" }],
+			})
+		);
+		await expect(found).rejects.toThrow("origin: stop invalid");
+	});
+
+	it("fails when Trip Planner is down", async () => {
+		const { found } = findWhen(() => new Response("", { status: 503 }));
+		await expect(found).rejects.toThrow("Trip Planner answered 503");
+	});
+
+	it("fails when a service has lost its time, instead of hiding it", async () => {
+		const changed = structuredClone(hornsbyToMartinPlace);
+		for (const { origin } of changed.journeys.flatMap(({ legs }) => legs)) {
+			origin.departureTimePlanned = "";
+		}
+		const { found } = findWhen(() => Response.json(changed));
+		await expect(found).rejects.toThrow("departureTimePlanned");
+	});
+});
