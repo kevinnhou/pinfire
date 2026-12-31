@@ -27,3 +27,6 @@ android
 
 expo-env.d.ts
 # @end expo-cli
+# Alliance No.2 is a paid typeface and this repository is public.
+assets/fonts/licensed/*
+!assets/fonts/licensed/.gitkeep

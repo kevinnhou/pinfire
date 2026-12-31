@@ -3,3 +3,40 @@
 @import "heroui-native/styles";
 
 @source "./node_modules/heroui-native/lib";
+
+/* One family per job: Alliance No.2 for words, Geist Mono for figures. */
+@theme {
+	--font-body: "PinfireBody";
+	--font-aside: "PinfireAside";
+	--font-data: "PinfireData";
+	--font-label: "PinfireLabel";
+}
+
+/* Ink on paper, softened from pure black and white. The only colour is the lines'. */
+@layer theme {
+	:root {
+		@variant light {
+			--background: #f2f2f4;
+			--foreground: #232326;
+			--surface: #ffffff;
+			--surface-secondary: #f4f4f6;
+			--muted: #86868b;
+			--border: #e0e0e4;
+			--separator: #e0e0e4;
+			--accent: #232326;
+			--accent-foreground: #ffffff;
+		}
+
+		@variant dark {
+			--background: #000000;
+			--foreground: #e4e4e7;
+			--surface: #151517;
+			--surface-secondary: #212125;
+			--muted: #8e8e93;
+			--border: #2e2e32;
+			--separator: #2e2e32;
+			--accent: #e4e4e7;
+			--accent-foreground: #151517;
+		}
+	}
+}

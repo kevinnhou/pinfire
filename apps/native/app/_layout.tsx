@@ -1,4 +1,5 @@
 import "@/global.css";
+import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import { HeroUINativeProvider } from "heroui-native";
 import type { ReactNode } from "react";
@@ -7,6 +8,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { useUniwind } from "uniwind";
 
+import { FONTS } from "@/lib/fonts";
 import { useAppThemeStore } from "@/stores/theme-store";
 
 export const unstable_settings = {
@@ -33,6 +35,15 @@ function StackLayout() {
 }
 
 export default function Layout() {
+	const [hasFonts, fontError] = useFonts(FONTS);
+	if (fontError) {
+		throw fontError;
+	}
+	// The files ship with the app, so this is a moment at launch.
+	if (!hasFonts) {
+		return null;
+	}
+
 	return (
 		<GestureHandlerRootView style={{ flex: 1 }}>
 			<KeyboardProvider>
