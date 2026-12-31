@@ -7,9 +7,11 @@
     "android": "expo run:android",
     "check-types": "expo customize tsconfig.json && tsc --noEmit",
     "dev": "expo start --clear",
+    "generate:stations": "bun scripts/generate-stations.ts",
     "ios": "expo run:ios",
     "prebuild": "expo prebuild",
     "start": "expo start",
+    "test": "vitest run",
     "web": "expo start --web"
   },
   "dependencies": {
@@ -56,6 +58,7 @@
     "@pinfire/config": "workspace:*",
     "@types/node": "catalog:",
     "@types/react": "~19.3.0",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "vitest": "^5.1.2"
   }
 }

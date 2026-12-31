@@ -93,6 +93,7 @@
         "@types/node": "catalog:",
         "@types/react": "~19.3.0",
         "typescript": "catalog:",
+        "vitest": "^5.1.2",
       },
     },
     "apps/web": {
