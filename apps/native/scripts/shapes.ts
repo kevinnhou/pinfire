@@ -1,4 +1,7 @@
-/** Picks and thins the timetable's track geometry, for drawing lines on a map. */
+/** Picks, trims and thins the timetable's track geometry, for the map's lines. */
+
+import type { Position } from "../lib/stations";
+import { metresBetween } from "../lib/stations";
 
 export type Point = [lat: number, lon: number];
 
@@ -38,7 +41,7 @@ export const coveringShapes = (
 const METRES_PER_DEGREE = 111_320;
 
 /** Metres from `p` to the segment `a`–`b`, on a flat projection. */
-const offSegment = (p: Point, a: Point, b: Point): number => {
+export const offSegment = (p: Point, a: Point, b: Point): number => {
 	const scale = Math.cos((a[0] * Math.PI) / 180);
 	const x = (point: Point) => (point[1] - a[1]) * scale * METRES_PER_DEGREE;
 	const y = (point: Point) => (point[0] - a[0]) * METRES_PER_DEGREE;
@@ -74,4 +77,32 @@ export const simplify = (
 		}
 	}
 	return points.filter((_, i) => keep.has(i));
+};
+
+/** A station's mark can sit this far from the track through it. */
+export const STATION_REACH_METRES = 300;
+
+/** Where the track first comes closest to a station. */
+const firstCall = (metresOff: readonly number[]): number => {
+	let at = metresOff.findIndex((off) => off <= STATION_REACH_METRES);
+	while (metresOff[at + 1] < metresOff[at]) {
+		at += 1;
+	}
+	return at;
+};
+
+/**
+ * Cuts a track to the stretch between a line's own stations. Timetable shapes
+ * run on past them, for the few services that carry on down another line.
+ */
+export const trimToStations = (
+	points: readonly Point[],
+	stations: readonly Position[]
+): Point[] => {
+	const metresOff = points.map(([lat, lon]) =>
+		Math.min(...stations.map((s) => metresBetween({ lat, lon }, s)))
+	);
+	const start = firstCall(metresOff);
+	const end = points.length - 1 - firstCall(metresOff.toReversed());
+	return points.slice(start, end + 1);
 };

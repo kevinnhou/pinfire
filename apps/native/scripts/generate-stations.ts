@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 import type { Line, Mode, Station } from "../lib/stations";
 import { isRegularService, toDateKey } from "./line-rule";
 import type { Point, ShapeUse } from "./shapes";
-import { coveringShapes, simplify } from "./shapes";
+import { coveringShapes, simplify, trimToStations } from "./shapes";
 
 const API = "https://api.transport.nsw.gov.au";
 const FEEDS = [
@@ -272,9 +272,13 @@ const lineShapes = async (
 		const ordered = track
 			.sort((a, b) => a.order - b.order)
 			.map(({ point }) => point);
+		const trimmed = trimToStations(
+			ordered,
+			stations.filter((s) => s.lines.includes(line))
+		);
 		return {
 			line,
-			points: simplify(ordered, SHAPE_TOLERANCE_METRES).map(([lat, lon]) => [
+			points: simplify(trimmed, SHAPE_TOLERANCE_METRES).map(([lat, lon]) => [
 				Number(lat.toFixed(5)),
 				Number(lon.toFixed(5)),
 			]),

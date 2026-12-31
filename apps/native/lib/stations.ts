@@ -88,7 +88,7 @@ export const searchStations = (
 };
 
 /** Straight-line distance. Flat-earth maths is plenty across one city. */
-const metresBetween = (from: Position, to: Position): number => {
+export const metresBetween = (from: Position, to: Position): number => {
 	const east = (to.lon - from.lon) * Math.cos((from.lat * Math.PI) / 180);
 	const north = to.lat - from.lat;
 	return Math.hypot(east, north) * METRES_PER_DEGREE;
