@@ -84,12 +84,14 @@ export function useCurrentPosition({
 			let focused = true;
 			let running = false;
 			const show = (next: CurrentPosition, takenAt?: number) => {
+				// A late answer isn't shown, so it mustn't date what is.
+				if (!focused) {
+					return;
+				}
 				if (takenAt) {
 					fixedAt.current = takenAt;
 				}
-				if (focused) {
-					setCurrent((previous) => (isSame(previous, next) ? previous : next));
-				}
+				setCurrent((previous) => (isSame(previous, next) ? previous : next));
 			};
 			const run = async () => {
 				// The permission prompt itself fires an "active" event.
