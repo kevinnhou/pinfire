@@ -67,13 +67,23 @@ const stationId = z.union([
 		.transform((stop) => stop.id),
 ]);
 
-/** Just enough of any leg to tell what it is. Walks have no operator. */
-const legSchema = z.looseObject({
-	transportation: z.looseObject({
-		operator: id.optional(),
-		product: z.object({ class: z.number() }).optional().catch(undefined),
-	}),
-});
+/**
+ * Any leg, with its mode when it's one PINFIRE covers. Reads no more than that,
+ * so an odd leg can't spoil the journeys without it. Walks have no operator.
+ */
+const legSchema = z
+	.looseObject({
+		transportation: z.looseObject({
+			operator: id.optional().catch({ id: "unreadable" }),
+			product: z.object({ class: z.number() }).optional().catch(undefined),
+		}),
+	})
+	.transform((leg) => {
+		const { operator, product } = leg.transportation;
+		const isWalk = !operator && FOOTPATHS.includes(product?.class ?? 0);
+		const mode = isWalk ? ("walk" as const) : MODES.get(operator?.id ?? "");
+		return { leg, mode };
+	});
 
 const answerSchema = z.object({
 	journeys: z.array(z.object({ legs: z.array(legSchema).min(1) })).optional(),
@@ -110,21 +120,10 @@ const serviceSchema = z
 		towards: transportation.destination.name,
 	}));
 
-type Leg = z.infer<typeof legSchema>;
-
-/** Nothing for a leg PINFIRE doesn't cover. */
-const modeOf = ({ transportation: { operator, product } }: Leg) => {
-	if (operator) {
-		return MODES.get(operator.id);
-	}
-	return FOOTPATHS.includes(product?.class ?? 0) ? "walk" : undefined;
-};
-
-const readLeg = (leg: Leg): Infer<typeof ride> | Infer<typeof walk> => {
-	const mode = modeOf(leg);
-	if (!mode) {
-		throw new Error("Only read legs PINFIRE covers");
-	}
+const readLeg = (
+	leg: unknown,
+	mode: Infer<typeof ride>["mode"] | "walk"
+): Infer<typeof ride> | Infer<typeof walk> => {
 	const ends = endsSchema.parse(leg);
 	return mode === "walk"
 		? { ...ends, mode }
@@ -140,19 +139,25 @@ const readJourneys = (answer: unknown): Infer<typeof journey>[] => {
 	}
 
 	// Trip Planner can't leave out regional trains, or walking the whole way.
-	return journeys
-		.filter(({ legs }) => {
-			const modes = legs.map(modeOf);
-			return modes.every(Boolean) && modes.some((mode) => mode !== "walk");
-		})
-		.map((found) => {
-			const legs = found.legs.map(readLeg);
-			return {
+	return journeys.flatMap((found) => {
+		const covered = found.legs.flatMap(({ leg, mode }) =>
+			mode ? [{ leg, mode }] : []
+		);
+		if (
+			covered.length < found.legs.length ||
+			covered.every(({ mode }) => mode === "walk")
+		) {
+			return [];
+		}
+		const legs = covered.map(({ leg, mode }) => readLeg(leg, mode));
+		return [
+			{
 				arrives: Math.max(...legs.map(({ arrives }) => arrives)),
 				departs: Math.min(...legs.map(({ departs }) => departs)),
 				legs,
-			};
-		});
+			},
+		];
+	});
 };
 
 /** Timetabled journeys between two stations that suit a trip's goal. */

@@ -119,7 +119,10 @@ describe("finding journeys", () => {
 		);
 		viaEpping.legs[0].transportation.operator = { id: "NSWTTLT", name: "" };
 		viaEpping.legs[1].origin.properties = {} as { platformName: string };
-		Object.assign(viaEpping.legs[1].transportation, { product: {} });
+		Object.assign(viaEpping.legs[1].transportation, {
+			operator: {},
+			product: {},
+		});
 		const { found } = findWhen(() =>
 			Response.json({ journeys: [viaEpping, ...others] })
 		);
