@@ -162,6 +162,7 @@ export function SwitchSetting({ onChange, value, ...words }: SwitchProps) {
 		<Row {...words}>
 			<Switch
 				accessibilityLabel={words.label}
+				hitSlop={10}
 				isSelected={value}
 				onSelectedChange={onChange}
 			/>
