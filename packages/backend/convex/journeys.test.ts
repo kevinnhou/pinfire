@@ -119,6 +119,7 @@ describe("finding journeys", () => {
 		);
 		viaEpping.legs[0].transportation.operator = { id: "NSWTTLT", name: "" };
 		viaEpping.legs[1].origin.properties = {} as { platformName: string };
+		Object.assign(viaEpping.legs[1].transportation, { product: {} });
 		const { found } = findWhen(() =>
 			Response.json({ journeys: [viaEpping, ...others] })
 		);
@@ -155,6 +156,13 @@ describe("finding journeys", () => {
 	it("fails when Trip Planner is down", async () => {
 		const { found } = findWhen(() => new Response("", { status: 503 }));
 		await expect(found).rejects.toThrow("Trip Planner answered 503");
+	});
+
+	it("fails when a platform has lost its station, instead of guessing", async () => {
+		const changed = structuredClone(hornsbyToMartinPlace);
+		Object.assign(changed.journeys[1].legs[0].destination, { parent: {} });
+		const { found } = findWhen(() => Response.json(changed));
+		await expect(found).rejects.toThrow("parent");
 	});
 
 	it("fails when a service has lost its time, instead of hiding it", async () => {

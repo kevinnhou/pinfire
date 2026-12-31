@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Limits } from "./limits";
-import { isWithin } from "./limits";
+import { isKnown, isWithin } from "./limits";
 
 const at = (time: string) => Date.parse(`2027-01-04T${time}:00+11:00`);
 const leg = (
@@ -54,5 +54,20 @@ describe("isWithin", () => {
 		const legs = [leg("intercity", "07:52", "08:55")];
 		expect(isWithin(legs, ANY)).toBe(true);
 		expect(isWithin(legs, { ...ANY, intercity: false })).toBe(false);
+	});
+});
+
+describe("isKnown", () => {
+	const stations = new Set(["hornsby", "epping", "martin-place"]);
+
+	it("needs every station on the way", () => {
+		const legs = [
+			{ from: "hornsby", to: "epping" },
+			{ from: "epping", to: "martin-place" },
+		];
+		expect(isKnown(legs, stations)).toBe(true);
+		expect(
+			isKnown([...legs, { from: "martin-place", to: "gosford" }], stations)
+		).toBe(false);
 	});
 });

@@ -4,7 +4,11 @@ import { MINUTE_MS } from "./sydney-time";
 interface Leg {
 	arrives: number;
 	departs: number;
+	/** TfNSW stop ID. */
+	from: string;
 	mode: "intercity" | "metro" | "train" | "walk";
+	/** TfNSW stop ID. */
+	to: string;
 }
 
 /** What the rider will put up with on the way. Times are in minutes. */
@@ -21,7 +25,7 @@ const minutes = ({ arrives, departs }: Pick<Leg, "arrives" | "departs">) =>
 
 /** Whether a journey stays within the rider's limits. */
 export const isWithin = (
-	legs: readonly Leg[],
+	legs: readonly Omit<Leg, "from" | "to">[],
 	{ intercity, longestWalk, shortestChange }: Limits
 ): boolean => {
 	let ready: number | undefined;
@@ -45,3 +49,13 @@ export const isWithin = (
 	}
 	return true;
 };
+
+/**
+ * Whether the app knows every station the rider would get on, off or change at.
+ * Intercity trains run past the ones it has.
+ */
+export const isKnown = (
+	legs: readonly Pick<Leg, "from" | "to">[],
+	stations: ReadonlySet<string>
+): boolean =>
+	legs.every(({ from, to }) => stations.has(from) && stations.has(to));

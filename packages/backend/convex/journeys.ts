@@ -44,33 +44,34 @@ const journey = v.object({
 });
 
 /** The operators PINFIRE covers. */
-const MODES = {
-	SMNW: "metro",
-	X0000: "intercity",
-	x0001: "train",
-} as const;
+const MODES = new Map<string, Infer<typeof ride>["mode"]>([
+	["SMNW", "metro"],
+	["X0000", "intercity"],
+	["x0001", "train"],
+]);
 
 /** Trip Planner's kinds of walk. */
 const FOOTPATHS = [99, 100];
 
 const time = z.iso.datetime().transform((text) => Date.parse(text));
 
-/** A platform inside a station, or the station itself at the end of a walk. */
-const stationSchema = z
-	.looseObject({
-		id: z.string(),
-		parent: z.object({ id: z.string() }).optional(),
-		type: z.string(),
-	})
-	.transform((place) =>
-		place.type === "platform" && place.parent ? place.parent.id : place.id
-	);
+const id = z.object({ id: z.string() });
 
-/** Any leg. Walks have no operator. */
+/** The station ID, given either a station or one of its platforms. */
+const stationId = z.union([
+	z
+		.looseObject({ parent: id, type: z.literal("platform") })
+		.transform(({ parent }) => parent.id),
+	z
+		.looseObject({ id: z.string(), type: z.literal("stop") })
+		.transform((stop) => stop.id),
+]);
+
+/** Just enough of any leg to tell what it is. Walks have no operator. */
 const legSchema = z.looseObject({
 	transportation: z.looseObject({
-		operator: z.object({ id: z.string() }).optional(),
-		product: z.object({ class: z.number() }).optional(),
+		operator: id.optional(),
+		product: z.object({ class: z.number() }).optional().catch(undefined),
 	}),
 });
 
@@ -89,11 +90,10 @@ const endsSchema = z
 	.transform(({ destination, origin }) => ({
 		arrives: destination.arrivalTimePlanned,
 		departs: origin.departureTimePlanned,
-		from: stationSchema.parse(origin),
-		to: stationSchema.parse(destination),
+		from: stationId.parse(origin),
+		to: stationId.parse(destination),
 	}));
 
-/** A leg with one of the operators PINFIRE covers. */
 const serviceSchema = z
 	.object({
 		origin: z.object({
@@ -102,29 +102,33 @@ const serviceSchema = z
 		transportation: z.object({
 			destination: z.object({ name: z.string() }),
 			disassembledName: z.string(),
-			operator: z.object({ id: z.enum(["SMNW", "X0000", "x0001"]) }),
 		}),
 	})
 	.transform(({ origin, transportation }) => ({
 		line: transportation.disassembledName,
-		mode: MODES[transportation.operator.id],
 		platform: origin.properties.platformName,
 		towards: transportation.destination.name,
 	}));
 
 type Leg = z.infer<typeof legSchema>;
 
-const isRide = ({ transportation }: Leg) =>
-	Object.hasOwn(MODES, transportation.operator?.id ?? "");
-
-const isWalk = ({ transportation }: Leg) =>
-	FOOTPATHS.includes(transportation.product?.class ?? 0);
+/** Nothing for a leg PINFIRE doesn't cover. */
+const modeOf = ({ transportation: { operator, product } }: Leg) => {
+	if (operator) {
+		return MODES.get(operator.id);
+	}
+	return FOOTPATHS.includes(product?.class ?? 0) ? "walk" : undefined;
+};
 
 const readLeg = (leg: Leg): Infer<typeof ride> | Infer<typeof walk> => {
+	const mode = modeOf(leg);
+	if (!mode) {
+		throw new Error("Only read legs PINFIRE covers");
+	}
 	const ends = endsSchema.parse(leg);
-	return isWalk(leg)
-		? { ...ends, mode: "walk" }
-		: { ...ends, ...serviceSchema.parse(leg) };
+	return mode === "walk"
+		? { ...ends, mode }
+		: { ...ends, ...serviceSchema.parse(leg), mode };
 };
 
 /** Reads a Trip Planner answer. Throws if it's an error or has changed shape. */
@@ -137,10 +141,10 @@ const readJourneys = (answer: unknown): Infer<typeof journey>[] => {
 
 	// Trip Planner can't leave out regional trains, or walking the whole way.
 	return journeys
-		.filter(
-			({ legs }) =>
-				legs.some(isRide) && legs.every((leg) => isRide(leg) || isWalk(leg))
-		)
+		.filter(({ legs }) => {
+			const modes = legs.map(modeOf);
+			return modes.every(Boolean) && modes.some((mode) => mode !== "walk");
+		})
 		.map((found) => {
 			const legs = found.legs.map(readLeg);
 			return {
