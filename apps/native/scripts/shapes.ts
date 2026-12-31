@@ -1,6 +1,6 @@
 /** Picks, trims and thins the timetable's track geometry, for the map's lines. */
 
-import type { Position } from "../lib/stations";
+import type { LineShape, Position, StationData } from "../lib/stations";
 import { metresBetween } from "../lib/stations";
 
 export type Point = [lat: number, lon: number];
@@ -106,3 +106,48 @@ export const trimToStations = (
 	const end = points.length - 1 - firstCall(metresOff.toReversed());
 	return points.slice(start, end + 1);
 };
+
+const toPoint = ({ lat, lon }: Position): Point => [lat, lon];
+
+/** Validate the rounded, simplified geometry the map will actually draw. */
+export function validateTracks(
+	{ stations, lines }: StationData,
+	tracks: readonly LineShape[]
+): void {
+	const known = new Set(lines.map(({ id }) => id));
+	for (const { line, points } of tracks) {
+		if (!known.has(line) || points.length < 2) {
+			throw new Error(`Invalid track for ${line}`);
+		}
+		for (const end of [points[0], ...points.slice(-1)]) {
+			const atStation = stations.some(
+				(station) =>
+					station.lines.includes(line) &&
+					offSegment(toPoint(station), end, end) <= STATION_REACH_METRES
+			);
+			if (!atStation) {
+				throw new Error(
+					`Track for ${line} ends away from its stations at ${end}`
+				);
+			}
+		}
+	}
+
+	for (const station of stations) {
+		const point = toPoint(station);
+		for (const line of station.lines) {
+			const covered = tracks.some(
+				(track) =>
+					track.line === line &&
+					track.points.some(
+						(end, i, points) =>
+							i > 0 &&
+							offSegment(point, points[i - 1], end) <= STATION_REACH_METRES
+					)
+			);
+			if (!covered) {
+				throw new Error(`No ${line} track at ${station.name}`);
+			}
+		}
+	}
+}

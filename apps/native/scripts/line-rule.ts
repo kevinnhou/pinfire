@@ -1,5 +1,13 @@
 /** Which lines count as serving a station, given which days they actually call. */
 
+import type { Station } from "../lib/stations";
+
+/** Lines the timetable rule gets wrong, by station ID. */
+const NOT_SERVED: Record<string, readonly string[]> = {
+	// Olympic Park: T1 trains call during events and trackwork only.
+	"212710": ["T1"],
+};
+
 const MIN_SHARE_OF_WEEKDAYS = 0.5;
 const MIN_CALLS_PER_DAY = 6;
 const SATURDAY = 6;
@@ -40,3 +48,25 @@ export const isRegularService = (
 		calls / daysServed >= MIN_CALLS_PER_DAY
 	);
 };
+
+export function applyLineOverrides(stations: Map<string, Station>): void {
+	for (const [id, removed] of Object.entries(NOT_SERVED)) {
+		const station = stations.get(id);
+		const unused = removed.filter((line) => !station?.lines.includes(line));
+		if (unused.length > 0) {
+			console.warn(`Override no longer needed: ${id} ${unused.join(", ")}`);
+		}
+		if (station) {
+			station.lines = station.lines.filter((line) => !removed.includes(line));
+		}
+	}
+
+	const unserved = [...stations.values()].filter(
+		({ lines }) => lines.length === 0
+	);
+	if (unserved.length) {
+		throw new Error(
+			`No regular line after overrides at: ${unserved.map(({ name }) => name).join(", ")}`
+		);
+	}
+}

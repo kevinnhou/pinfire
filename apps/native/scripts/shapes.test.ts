@@ -2,14 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { LINE_SHAPES } from "../data/shapes.gen";
 import { STATION_DATA } from "../data/stations.gen";
-import type { Position } from "../lib/stations";
 import type { Point } from "./shapes";
 import {
 	coveringShapes,
-	offSegment,
-	STATION_REACH_METRES,
 	simplify,
 	trimToStations,
+	validateTracks,
 } from "./shapes";
 
 const shape = (id: string, trips: number, ...stations: string[]) => ({
@@ -86,42 +84,6 @@ describe("trimToStations", () => {
 	});
 });
 
-// Run after regenerating: the map and the station cards have to agree.
-describe("the generated tracks", () => {
-	const toPoint = ({ lat, lon }: Position): Point => [lat, lon];
-	const near = (station: Point, a: Point, b: Point) =>
-		offSegment(station, a, b) <= STATION_REACH_METRES;
-
-	it("start and end at a station of their line", () => {
-		const strays = LINE_SHAPES.filter(({ line, points }) => {
-			const served = STATION_DATA.stations.filter((s) =>
-				s.lines.includes(line)
-			);
-			return [points[0], ...points.slice(-1)].some(
-				(end) => !served.some((s) => near(toPoint(s), end, end))
-			);
-		}).map(({ line }) => line);
-
-		expect(strays).toStrictEqual([]);
-	});
-
-	it("pass every station that lists their line", () => {
-		const missed = STATION_DATA.stations.flatMap((station) =>
-			station.lines
-				.filter(
-					(line) =>
-						!LINE_SHAPES.some(
-							(track) =>
-								track.line === line &&
-								track.points.some(
-									(point, i) =>
-										i > 0 && near(toPoint(station), track.points[i - 1], point)
-								)
-						)
-				)
-				.map((line) => `${line} ${station.name}`)
-		);
-
-		expect(missed).toStrictEqual([]);
-	});
+it("checks the published tracks against every station line and track endpoint", () => {
+	expect(() => validateTracks(STATION_DATA, LINE_SHAPES)).not.toThrow();
 });
