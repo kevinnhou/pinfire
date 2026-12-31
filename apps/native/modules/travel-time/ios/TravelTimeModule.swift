@@ -2,8 +2,8 @@ import ExpoModulesCore
 import MapKit
 
 struct Place: Record {
-  @Field var lat: Double = 0
-  @Field var lon: Double = 0
+  @Field(.required) var lat: Double = 0
+  @Field(.required) var lon: Double = 0
 
   var mapItem: MKMapItem {
     let coordinate = CLLocationCoordinate2D(latitude: lat, longitude: lon)

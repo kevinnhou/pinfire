@@ -13,7 +13,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "PINFIRE uses your location to show the stations nearest you. It's sent to Apple Maps to work out how long you take to reach your station.",
+          "locationWhenInUsePermission": "PINFIRE uses your location to show the stations nearest you. When it works out how long you take to reach your station, it sends your location to Apple Maps.",
           "locationAlwaysAndWhenInUsePermission": false,
           "locationAlwaysPermission": false,
           "locationFullAccuracyPermission": false,
