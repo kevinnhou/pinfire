@@ -85,7 +85,6 @@ function Bubble({
 	letters: readonly string[];
 	pitch: number;
 }) {
-	const surface = useThemeColor("surface");
 	const bubble = useAnimatedStyle(() => ({
 		opacity: active.get() === null ? 0 : 1,
 		transform: [{ translateY: (active.get() ?? 0) * pitch }],
@@ -101,8 +100,6 @@ function Bubble({
 			pointerEvents="none"
 			style={[
 				{
-					// Sets it apart from Nearby, which is the same colour.
-					boxShadow: `0 0 0 2px ${surface}`,
 					height: BUBBLE_SIZE,
 					top: (pitch - BUBBLE_SIZE) / 2,
 					width: BUBBLE_SIZE,

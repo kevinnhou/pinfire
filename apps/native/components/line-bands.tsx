@@ -4,11 +4,19 @@ import { Image, Text, View } from "react-native";
 import { STATION_DATA } from "@/data/stations.gen";
 import type { Station } from "@/lib/stations";
 
-const DITHER = require("../assets/images/line-dither.png");
-const SOFT_DITHER = require("../assets/images/line-dither-soft.png");
-/** Must match scripts/generate-dither.ts. */
-const DITHER_SIZE = { dot: 2, height: 352, width: 156 };
-const TAG_WIDTH = 30;
+/** These must match scripts/generate-dither.ts. */
+const DOT = 2;
+const LIST_DITHER = {
+	height: 352,
+	source: require("../assets/images/line-dither.png"),
+	width: 156,
+};
+const NEARBY_DITHER = {
+	height: 240,
+	source: require("../assets/images/line-dither-nearby.png"),
+	width: 234,
+};
+export const TAG_WIDTH = 30;
 /** A band shorter than this has no room for its line's code. */
 const MIN_CODE_HEIGHT = 10;
 
@@ -25,8 +33,11 @@ const WAVE_STARTS = new Map(
 interface Props {
 	/** Of all the bands together. */
 	height: number;
-	/** Fades the dots out as they thin. */
-	isSoft?: boolean;
+	/**
+	 * Puts the codes on the left, with longer dots running rightwards and fading
+	 * as they go. Nearby is drawn this way.
+	 */
+	isMirrored?: boolean;
 	/** Magnifies the dots. */
 	scale?: number;
 	station: Station;
@@ -34,17 +45,18 @@ interface Props {
 
 export function LineBands({
 	height,
-	isSoft = false,
+	isMirrored = false,
 	scale = 1,
 	station: { id: stationId, lines },
 }: Props) {
 	const band = height / lines.length;
+	const image = isMirrored ? NEARBY_DITHER : LIST_DITHER;
 	const dither = {
-		height: DITHER_SIZE.height * scale,
-		width: DITHER_SIZE.width * scale,
+		height: image.height * scale,
+		width: image.width * scale,
 	};
 	// Whole dots, so none are cut at the card's top edge.
-	const dot = DITHER_SIZE.dot * scale;
+	const dot = DOT * scale;
 	const waveTop =
 		Math.floor(
 			((WAVE_STARTS.get(stationId) ?? 0) * (dither.height - height)) / dot
@@ -52,7 +64,7 @@ export function LineBands({
 
 	return (
 		<View
-			className="absolute top-0 right-0"
+			className={`absolute top-0 ${isMirrored ? "left-0" : "right-0"}`}
 			style={{ width: TAG_WIDTH + dither.width }}
 		>
 			{lines.map((id, index) => {
@@ -61,17 +73,21 @@ export function LineBands({
 					throw new Error(`Unknown line ${id}`);
 				}
 				return (
-					<View className="flex-row" key={id} style={{ height: band }}>
+					<View
+						className={isMirrored ? "flex-row-reverse" : "flex-row"}
+						key={id}
+						style={{ height: band }}
+					>
 						<View className="flex-1 overflow-hidden">
 							<Image
-								source={isSoft ? SOFT_DITHER : DITHER}
+								source={image.source}
 								style={[
 									dither,
 									{
 										position: "absolute",
 										// Lines the dots up from one band to the next.
 										top: -waveTop - index * band,
-										transform: [{ scaleX: -1 }],
+										transform: [{ scaleX: isMirrored ? 1 : -1 }],
 									},
 								]}
 								tintColor={line.colour}
