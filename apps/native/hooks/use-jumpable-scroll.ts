@@ -48,4 +48,9 @@ const useJumpableScroll: ScrollEventsHandlersHookType = (list, offset) => {
  * Props for a sheet's list. Spread them, as React Compiler skips a component
  * that names a hook without calling it.
  */
-export const JUMPABLE = { scrollEventsHandlersHook: useJumpableScroll };
+export const JUMPABLE = {
+	scrollEventsHandlersHook: useJumpableScroll,
+	// A low sheet keeps its list at full height, so the bottom of it is off the
+	// screen. iOS would stop a jump there, with the last letter out of sight.
+	scrollToOverflowEnabled: true,
+};
