@@ -26,16 +26,16 @@ const track: LineShape = {
 let output: string;
 let scratch: string;
 let stations: string;
-let shapes: string;
+let network: string;
 
 beforeEach(async () => {
 	output = await mkdtemp(join(tmpdir(), "pinfire-output-"));
 	scratch = join(output, "staging");
 	stations = join(output, "stations.gen.ts");
-	shapes = join(output, "shapes.gen.ts");
+	network = join(output, "network.gen.ts");
 	await mkdir(scratch);
 	await writeFile(stations, "old stations");
-	await writeFile(shapes, "old shapes");
+	await writeFile(network, "old network");
 });
 
 afterEach(async () => {
@@ -47,7 +47,7 @@ it("replaces both files after checking the tracks", async () => {
 	expect(await readFile(stations, "utf8")).toContain(
 		JSON.stringify(data.stations[0])
 	);
-	expect(await readFile(shapes, "utf8")).toContain(JSON.stringify(track));
+	expect(await readFile(network, "utf8")).toContain('"line":"T7"');
 });
 
 it("rejects a track that misses a listed station before replacing either file", async () => {
@@ -56,7 +56,7 @@ it("rejects a track that misses a listed station before replacing either file", 
 		writeStationFiles(scratch, output, data, [loop])
 	).rejects.toThrow("Lidcombe");
 	expect(await readFile(stations, "utf8")).toBe("old stations");
-	expect(await readFile(shapes, "utf8")).toBe("old shapes");
+	expect(await readFile(network, "utf8")).toBe("old network");
 });
 
 it("rejects a stray endpoint even when the track serves both stations", async () => {
@@ -68,21 +68,21 @@ it("rejects a stray endpoint even when the track serves both stations", async ()
 		writeStationFiles(scratch, output, data, [stray])
 	).rejects.toThrow("ends away");
 	expect(await readFile(stations, "utf8")).toBe("old stations");
-	expect(await readFile(shapes, "utf8")).toBe("old shapes");
+	expect(await readFile(network, "utf8")).toBe("old network");
 });
 
 it("keeps the previous pair when staging the second file fails", async () => {
-	await mkdir(join(scratch, "shapes.gen.ts"));
+	await mkdir(join(scratch, "network.gen.ts"));
 	await expect(
 		writeStationFiles(scratch, output, data, [track])
 	).rejects.toThrow();
 	expect(await readFile(stations, "utf8")).toBe("old stations");
-	expect(await readFile(shapes, "utf8")).toBe("old shapes");
+	expect(await readFile(network, "utf8")).toBe("old network");
 });
 
 it("restores the previous stations if the second rename fails", async () => {
-	await rm(shapes);
-	await mkdir(shapes);
+	await rm(network);
+	await mkdir(network);
 	await expect(
 		writeStationFiles(scratch, output, data, [track])
 	).rejects.toThrow();

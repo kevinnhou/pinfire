@@ -1,14 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { LINE_SHAPES } from "../data/shapes.gen";
-import { STATION_DATA } from "../data/stations.gen";
 import type { Point } from "./shapes";
-import {
-	coveringShapes,
-	simplify,
-	trimToStations,
-	validateTracks,
-} from "./shapes";
+import { coveringShapes, trimToStations } from "./shapes";
 
 const shape = (id: string, trips: number, ...stations: string[]) => ({
 	id,
@@ -36,32 +29,6 @@ describe("coveringShapes", () => {
 	});
 });
 
-describe("simplify", () => {
-	it("drops points on a straight run and keeps corners", () => {
-		const points: Point[] = [
-			[-33.9, 151],
-			[-33.9, 151.001],
-			[-33.9, 151.002],
-			[-33.89, 151.002],
-		];
-
-		expect(simplify(points, 10)).toStrictEqual([
-			points[0],
-			points[2],
-			points[3],
-		]);
-	});
-
-	it("leaves a two-point line alone", () => {
-		const points: Point[] = [
-			[-33.9, 151],
-			[-33.8, 151],
-		];
-
-		expect(simplify(points, 10)).toStrictEqual(points);
-	});
-});
-
 describe("trimToStations", () => {
 	const at = (lon: number): Point => [-33.9, lon];
 	const station = (lon: number) => ({ lat: -33.9, lon });
@@ -82,8 +49,4 @@ describe("trimToStations", () => {
 			trimToStations(points, [station(151.01), station(151.03)])
 		).toStrictEqual(loop);
 	});
-});
-
-it("checks the published tracks against every station line and track endpoint", () => {
-	expect(() => validateTracks(STATION_DATA, LINE_SHAPES)).not.toThrow();
 });

@@ -1,4 +1,4 @@
-/** Picks, trims and thins the timetable's track geometry, for the map's lines. */
+/** Picks and trims the timetable's track geometry, for the map's lines. */
 
 import type { LineShape, Position, StationData } from "../lib/stations";
 import { metresBetween } from "../lib/stations";
@@ -53,32 +53,6 @@ export const offSegment = (p: Point, a: Point, b: Point): number => {
 	return Math.hypot(x(p) - along * x(b), y(p) - along * y(b));
 };
 
-/** Douglas-Peucker: drops points that move the line less than the tolerance. */
-export const simplify = (
-	points: readonly Point[],
-	toleranceMetres: number
-): Point[] => {
-	const keep = new Set([0, points.length - 1]);
-	const spans = [[0, points.length - 1]];
-	for (let span = spans.pop(); span; span = spans.pop()) {
-		const [first, last] = span;
-		let furthest = 0;
-		let distance = toleranceMetres;
-		for (let i = first + 1; i < last; i += 1) {
-			const off = offSegment(points[i], points[first], points[last]);
-			if (off > distance) {
-				furthest = i;
-				distance = off;
-			}
-		}
-		if (furthest) {
-			keep.add(furthest);
-			spans.push([first, furthest], [furthest, last]);
-		}
-	}
-	return points.filter((_, i) => keep.has(i));
-};
-
 /** A station's mark can sit this far from the track through it. */
 export const STATION_REACH_METRES = 300;
 
@@ -109,7 +83,7 @@ export const trimToStations = (
 
 const toPoint = ({ lat, lon }: Position): Point => [lat, lon];
 
-/** Validate the rounded, simplified geometry the map will actually draw. */
+/** Checks each line's track reaches its stations, and starts and ends at one. */
 export function validateTracks(
 	{ stations, lines }: StationData,
 	tracks: readonly LineShape[]

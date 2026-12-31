@@ -1,6 +1,6 @@
 /// <reference types="node" />
 /**
- * Rebuilds `data/stations.gen.ts` and `data/shapes.gen.ts` from Transport for
+ * Rebuilds `data/stations.gen.ts` and `data/network.gen.ts` from Transport for
  * NSW timetables.
  * Run with `bun run generate:stations`, then review the diff.
  *
@@ -22,7 +22,7 @@ import { STATION_DATA as LAST_DATA } from "../data/stations.gen";
 import type { Line, LineShape, Mode, Station } from "../lib/stations";
 import { applyLineOverrides, isRegularService, toDateKey } from "./line-rule";
 import type { Point, ShapeUse } from "./shapes";
-import { coveringShapes, simplify, trimToStations } from "./shapes";
+import { coveringShapes, trimToStations } from "./shapes";
 import { writeStationFiles } from "./station-output";
 
 const API = "https://api.transport.nsw.gov.au";
@@ -36,8 +36,6 @@ const FEEDS = [
 ] as const satisfies readonly { agency: string; mode: Mode; path: string }[];
 
 const WINDOW_DAYS = 28;
-/** Small enough to follow the track when zoomed to a few streets. */
-const SHAPE_TOLERANCE_METRES = 12;
 const DAY_MS = 86_400_000;
 const WEEKDAYS = [
 	"sunday",
@@ -231,7 +229,7 @@ const readFeed = async (
 	return { calls, lines, shapes: [...shapes.values()], stops };
 };
 
-/** The drawn track for each line of one feed. */
+/** The full track for each line of one feed. */
 const lineShapes = async (
 	zip: string,
 	{ lines, shapes }: Awaited<ReturnType<typeof readFeed>>,
@@ -268,14 +266,11 @@ const lineShapes = async (
 		const ordered = track
 			.sort((a, b) => a.order - b.order)
 			.map(({ point }) => point);
-		const trimmed = trimToStations(
-			ordered,
-			stations.filter((s) => s.lines.includes(line))
-		);
 		return {
 			line,
-			points: simplify(trimmed, SHAPE_TOLERANCE_METRES).map<Point>(
-				([lat, lon]) => [Number(lat.toFixed(5)), Number(lon.toFixed(5))]
+			points: trimToStations(
+				ordered,
+				stations.filter((s) => s.lines.includes(line))
 			),
 		};
 	});

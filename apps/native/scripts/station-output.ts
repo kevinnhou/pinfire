@@ -2,6 +2,7 @@ import { copyFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import type { LineShape, StationData } from "../lib/stations";
+import { buildNetwork } from "./network/build";
 import { validateTracks } from "./shapes";
 
 const HEADER =
@@ -14,6 +15,7 @@ export async function writeStationFiles(
 	tracks: readonly LineShape[]
 ): Promise<void> {
 	validateTracks(data, tracks);
+	const network = buildNetwork(data, tracks);
 
 	// One entry per line of the file, so a regeneration reads well as a diff.
 	const list = (entries: readonly object[]) =>
@@ -30,23 +32,28 @@ ${list(data.stations)}
 \t],
 };
 `;
-	const trackSource = `${HEADER}
-import type { LineShape } from "../lib/stations";
+	const networkSource = `${HEADER}
+import type { RailNetwork } from "../lib/network";
 
-export const LINE_SHAPES: LineShape[] = [
-${tracks.map((track) => `\t${JSON.stringify(track)},`).join("\n")}
-];
+export const NETWORK: RailNetwork = {
+\tpaths: [
+${list(network.paths)}
+\t],
+\tstations: [
+${list(network.stations)}
+\t],
+};
 `;
 
 	const stations = join(output, "stations.gen.ts");
-	const shapes = join(output, "shapes.gen.ts");
+	const networkFile = join(output, "network.gen.ts");
 	const nextStations = join(scratch, "stations.gen.ts");
-	const nextShapes = join(scratch, "shapes.gen.ts");
+	const nextNetwork = join(scratch, "network.gen.ts");
 	const previous = join(scratch, "previous-stations.gen.ts");
 	// Finish all staging operations before the caller cleans up the directory.
 	const staged = await Promise.allSettled([
 		writeFile(nextStations, stationSource),
-		writeFile(nextShapes, trackSource),
+		writeFile(nextNetwork, networkSource),
 		copyFile(stations, previous),
 	]);
 
@@ -59,7 +66,7 @@ ${tracks.map((track) => `\t${JSON.stringify(track)},`).join("\n")}
 	// Each rename is atomic. Restore the imported station list if the second fails.
 	await rename(nextStations, stations);
 	try {
-		await rename(nextShapes, shapes);
+		await rename(nextNetwork, networkFile);
 	} catch (error) {
 		await rename(previous, stations);
 		throw error;

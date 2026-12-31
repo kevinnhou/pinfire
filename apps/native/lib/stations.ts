@@ -19,7 +19,7 @@ export interface Station extends Position {
 	name: string;
 }
 
-/** One stretch of a line's track. */
+/** One stretch of a line's track, as the timetable gives it. */
 export interface LineShape {
 	line: string;
 	points: [lat: number, lon: number][];
