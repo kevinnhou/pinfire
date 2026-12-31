@@ -215,6 +215,9 @@ export default function SearchIndex() {
 							);
 						}}
 						sections={sections}
+						// It would start partway down the screen at the sheet's lower stops.
+						// The letter rail shows the way instead.
+						showsVerticalScrollIndicator={false}
 						stickySectionHeadersEnabled={false}
 						windowSize={5}
 					/>
