@@ -1,10 +1,5 @@
-import { Text } from "react-native";
-import { Container } from "@/components/container";
+import { EmptyTab } from "@/components/empty-tab";
 
 export default function PulseScreen() {
-	return (
-		<Container>
-			<Text className="text-foreground p-4 font-semibold">Pulse</Text>
-		</Container>
-	);
+	return <EmptyTab note="No trips yet" title="Pulse" />;
 }

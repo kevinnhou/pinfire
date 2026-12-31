@@ -4,12 +4,17 @@ import { Stack } from "expo-router";
 import { HeroUINativeProvider } from "heroui-native";
 import type { ReactNode } from "react";
 import { useEffect } from "react";
+import { LogBox } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { useUniwind } from "uniwind";
 
 import { FONTS } from "@/lib/fonts";
 import { useAppThemeStore } from "@/stores/theme-store";
+
+// Harmless noise from the bottom sheet on Reanimated 4.6 and later:
+// https://github.com/gorhom/react-native-bottom-sheet/issues/2785
+LogBox.ignoreLogs(["[Reanimated] Dependencies should only be used on the web"]);
 
 export const unstable_settings = {
 	anchor: "(tabs)",
