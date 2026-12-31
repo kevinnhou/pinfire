@@ -40,3 +40,24 @@
 		}
 	}
 }
+
+/*
+ * Nearby's fade: clear to 75% of the card, eased at both ends. iOS draws it from
+ * these stops, so there's no image to stretch. Each colour needs its own
+ * variable: Uniwind leaves color-mix unread inside a gradient.
+ */
+@utility name-fade {
+	--name-fade-0: color-mix(in srgb, var(--surface-secondary) 0%, transparent);
+	--name-fade-1: color-mix(in srgb, var(--surface-secondary) 12%, transparent);
+	--name-fade-2: color-mix(in srgb, var(--surface-secondary) 38%, transparent);
+	--name-fade-3: color-mix(in srgb, var(--surface-secondary) 63%, transparent);
+	--name-fade-4: color-mix(in srgb, var(--surface-secondary) 75%, transparent);
+	background-image: linear-gradient(
+		to right,
+		var(--name-fade-0),
+		var(--name-fade-1) 25%,
+		var(--name-fade-2) 50%,
+		var(--name-fade-3) 75%,
+		var(--name-fade-4) 100%
+	);
+}

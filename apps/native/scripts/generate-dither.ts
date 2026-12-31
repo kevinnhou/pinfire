@@ -3,7 +3,7 @@
  * an ordered dither that thins out to the right with a wavy front, in white so
  * the app can tint it. line-bands.tsx mirrors it to fade leftwards on list
  * cards, and starts each station somewhere else on the wave, so it's much
- * taller than a card. Also draws the ramp that Nearby fades its dots out with.
+ * taller than a card.
  *
  *   bun run generate:dither
  */
@@ -167,11 +167,3 @@ for (const [name, dither] of Object.entries(DITHERS)) {
 		return isDot ? dither.opacity(x / width) : 0;
 	});
 }
-
-// Clear on the left to solid on the right, eased at both ends. It's stretched to
-// fit, so it needs little detail.
-const RAMP_WIDTH = 64;
-writePng("name-fade.png", RAMP_WIDTH, 4, (x) => {
-	const across = x / (RAMP_WIDTH - 1);
-	return across * across * (3 - 2 * across);
-});

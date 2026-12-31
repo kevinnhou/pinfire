@@ -25,6 +25,7 @@ import {
 	StationRow,
 } from "@/components/station-row";
 import { STATION_DATA } from "@/data/stations.gen";
+import { allowJump, JUMPABLE } from "@/hooks/use-jumpable-scroll";
 import type { Section } from "@/lib/station-sections";
 import {
 	LETTERS,
@@ -41,6 +42,11 @@ import { byDistance, formatDistance } from "@/lib/stations";
  * at stays put, unless they're at the top, where it slides into view.
  */
 const KEEP_PLACE = { autoscrollToTopThreshold: 0, minIndexForVisible: 0 };
+/**
+ * The least time between two jumps. A fast slide passes letters quicker than
+ * their cards can be drawn, and trying to draw them all makes the rail stutter.
+ */
+const JUMP_GAP_MS = 100;
 
 function NoMatches() {
 	const muted = useThemeColor("muted");
@@ -63,8 +69,14 @@ export default function SearchIndex() {
 	const insets = useSafeAreaInsets();
 	const { fontScale } = useWindowDimensions();
 	const { current: location, refresh } = useTabLocation();
-	const [query, setQuery] = useState("");
-	const [isFull, setIsFull] = useState(false);
+	const [typed, setTyped] = useState("");
+	/**
+	 * Set from the first touch on the rail until the finger lifts. The field
+	 * keeps its text meanwhile, so the keyboard and the rail stay where they are,
+	 * and the list follows the finger as it does with nothing typed.
+	 */
+	const [isSliding, setIsSliding] = useState(false);
+	const query = isSliding ? "" : typed;
 
 	const position = location.status === "found" ? location.position : undefined;
 	const nearestFirst = useMemo(
@@ -106,25 +118,36 @@ export default function SearchIndex() {
 		);
 	}, [sections, fontScale, letterHeight, stationHeight]);
 
-	/** The section to jump to, once it's listed and the sheet is up. */
+	/** The section to jump to, once it's listed. */
 	const [goal, setGoal] = useState<string | null>(null);
+	const lastJump = useRef(0);
 	useEffect(() => {
 		const sectionIndex = sections.findIndex(({ key }) => key === goal);
-		if (isFull && sectionIndex >= 0) {
+		if (sectionIndex < 0) {
+			return;
+		}
+		const jump = () => {
+			lastJump.current = Date.now();
+			allowJump();
 			list.current?.scrollToLocation({
 				animated: false,
 				itemIndex: 0,
 				sectionIndex,
 			});
 			setGoal(null);
-		}
-	}, [goal, isFull, sections]);
+		};
+		const wait = lastJump.current + JUMP_GAP_MS - Date.now();
+		const timer = setTimeout(jump, Math.max(0, wait));
+		return () => clearTimeout(timer);
+	}, [goal, sections]);
 
 	const hideKeyboard = () => searchBar.current?.blur();
 	const goTo = (key: string) => {
 		hideKeyboard();
 		searchBar.current?.clearText();
-		setQuery("");
+		setTyped("");
+		// The text is gone, so the list is the same one the slide showed.
+		setIsSliding(false);
 		sheet.current?.snapToIndex(SHEET_FULL);
 		setGoal(key);
 	};
@@ -147,94 +170,96 @@ export default function SearchIndex() {
 				// The list stays usable while the field is in use.
 				obscureBackground={false}
 				onCancelButtonPress={() => sheet.current?.snapToIndex(SHEET_MIDDLE)}
-				onChangeText={({ nativeEvent }) => setQuery(nativeEvent.text)}
+				onChangeText={({ nativeEvent }) => {
+					setTyped(nativeEvent.text);
+					// Typing again brings the results back.
+					if (nativeEvent.text.trim() !== "") {
+						setIsSliding(false);
+					}
+				}}
 				// Only the sheet moves. Picking this tab focuses the field, so
 				// redrawing the list here would slow the switch.
 				onFocus={() => sheet.current?.snapToIndex(SHEET_FULL)}
 				onSearchButtonPress={hideKeyboard}
-				placeholder="Station name"
+				// Left out, iOS would fill in "Search".
+				placeholder=" "
 				ref={searchBar}
 				tintColor={ink}
 			/>
-			<MapSheet
-				onChange={(index) => setIsFull(index === SHEET_FULL)}
-				ref={sheet}
-			>
-				<View className="flex-1">
-					<BottomSheetSectionList
-						// Keeps the last results clear of the keyboard.
-						automaticallyAdjustKeyboardInsets
-						contentContainerStyle={{
-							paddingBottom: insets.bottom + TAB_BAR_CLEARANCE,
-							// Keeps the cards clear of the rail.
-							paddingRight: 16,
-						}}
-						getItemLayout={(_: unknown, index: number) => ({
-							...cells[index],
-							index,
-						})}
-						// Only a few screens of cards are kept. By default the list builds
-						// nearly all of them, which made switching to this tab slow.
-						initialNumToRender={8}
-						// Results are a new list, so they start from the top.
-						key={isSearching ? "results" : "stations"}
-						keyboardDismissMode="on-drag"
-						keyboardShouldPersistTaps="handled"
-						keyExtractor={(station: Station) => station.id}
-						ListFooterComponent={isSearching ? undefined : DataCredit}
-						ListHeaderComponent={
-							isSearching && !hasMatches ? NoMatches : undefined
+			<MapSheet ref={sheet}>
+				{/* Straight in the sheet, with no box around them. The sheet has no height at
+				first, and a flex box would keep the list's full height from then on, so
+				the list would draw every station. */}
+				<BottomSheetSectionList
+					// Keeps the last results clear of the keyboard.
+					automaticallyAdjustKeyboardInsets
+					contentContainerStyle={{
+						paddingBottom: insets.bottom + TAB_BAR_CLEARANCE,
+						// Keeps the cards clear of the rail.
+						paddingRight: 16,
+					}}
+					getItemLayout={(_: unknown, index: number) => ({
+						...cells[index],
+						index,
+					})}
+					// Only a few screens of cards are kept. By default the list builds
+					// nearly all of them, which made switching to this tab slow.
+					initialNumToRender={8}
+					// Results are a new list, so they start from the top.
+					key={isSearching ? "results" : "stations"}
+					keyboardDismissMode="on-drag"
+					keyboardShouldPersistTaps="handled"
+					keyExtractor={(station: Station) => station.id}
+					ListFooterComponent={isSearching ? undefined : DataCredit}
+					ListHeaderComponent={
+						isSearching && !hasMatches ? NoMatches : undefined
+					}
+					maintainVisibleContentPosition={isSearching ? undefined : KEEP_PLACE}
+					onScrollBeginDrag={() => setGoal(null)}
+					ref={list}
+					renderItem={({ item }: { item: Station }) => (
+						<StationRow
+							distance={distances.get(item.id)}
+							height={stationHeight}
+							station={item}
+						/>
+					)}
+					renderSectionHeader={({ section }: { section: Section }) => {
+						if (section.key === MATCHES) {
+							return null;
 						}
-						maintainVisibleContentPosition={
-							isSearching ? undefined : KEEP_PLACE
+						if (section.key === NEARBY) {
+							return <Nearby fontScale={fontScale} stations={nearest} />;
 						}
-						onScrollBeginDrag={() => setGoal(null)}
-						ref={list}
-						renderItem={({ item }: { item: Station }) => (
-							<StationRow
-								distance={distances.get(item.id)}
-								height={stationHeight}
-								station={item}
-							/>
-						)}
-						renderSectionHeader={({ section }: { section: Section }) => {
-							if (section.key === MATCHES) {
-								return null;
-							}
-							if (section.key === NEARBY) {
-								return <Nearby fontScale={fontScale} stations={nearest} />;
-							}
-							return (
-								<Text
-									accessibilityRole="header"
-									className="text-muted font-label px-7 pt-2.5 pb-1.5 text-[11px] leading-[14px]"
-									maxFontSizeMultiplier={MAX_FONT_SCALE}
-									style={{ height: letterHeight }}
-								>
-									{section.key}
-								</Text>
-							);
-						}}
-						sections={sections}
-						// It would start partway down the screen at the sheet's lower stops.
-						// The letter rail shows the way instead.
-						showsVerticalScrollIndicator={false}
-						stickySectionHeadersEnabled={false}
-						windowSize={5}
-					/>
-					<LetterRail
-						letters={LETTERS}
-						location={location.status}
-						onArrow={goToNearby}
-						onPick={goTo}
-						onSlide={(letter) => {
-							// Lower down the list can't scroll, so it waits for the finger to lift.
-							if (isFull && !isSearching) {
-								setGoal(letter);
-							}
-						}}
-					/>
-				</View>
+						return (
+							<Text
+								accessibilityRole="header"
+								className="text-muted font-label px-7 pt-2.5 pb-1.5 text-[11px] leading-[14px]"
+								maxFontSizeMultiplier={MAX_FONT_SCALE}
+								style={{ height: letterHeight }}
+							>
+								{section.key}
+							</Text>
+						);
+					}}
+					{...JUMPABLE}
+					sections={sections}
+					// It would start partway down the screen at the sheet's lower stops.
+					// The letter rail shows the way instead.
+					showsVerticalScrollIndicator={false}
+					stickySectionHeadersEnabled={false}
+					windowSize={5}
+				/>
+				<LetterRail
+					letters={LETTERS}
+					location={location.status}
+					onArrow={goToNearby}
+					onPick={goTo}
+					onSlide={(letter) => {
+						setIsSliding(true);
+						setGoal(letter);
+					}}
+				/>
 			</MapSheet>
 		</>
 	);

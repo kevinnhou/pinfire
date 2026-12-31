@@ -4,7 +4,7 @@
  * A to Z list below, so it stands apart from them.
  */
 import { memo } from "react";
-import { Image, Text, View } from "react-native";
+import { Text, View } from "react-native";
 
 import { LineBands, TAG_WIDTH } from "@/components/line-bands";
 import { describeStation, MAX_FONT_SCALE } from "@/components/station-row";
@@ -26,7 +26,6 @@ const STATION_GAP = 2;
 const BOTTOM_GAP = 6;
 /** Longer names wrap or shrink, so they stay clear of the thickest dots. */
 const NAME_WIDTH = 220;
-const NAME_FADE = require("../assets/images/name-fade.png");
 
 const growth = (fontScale: number) => Math.min(fontScale, MAX_FONT_SCALE);
 
@@ -77,13 +76,8 @@ function NearbyCard({
 				className="absolute inset-y-0 right-0 flex-row"
 				style={{ left: TAG_WIDTH }}
 			>
-				<Image
-					// The minimum keeps a long name off the line codes.
-					className="h-full min-w-2.5 flex-1 opacity-75"
-					resizeMode="stretch"
-					source={NAME_FADE}
-					tintColorClassName="accent-surface-secondary"
-				/>
+				{/* The minimum keeps a long name off the line codes. */}
+				<View className="name-fade min-w-2.5 flex-1" />
 				<View className="bg-surface-secondary/75 shrink items-end justify-center pr-4">
 					<Text
 						adjustsFontSizeToFit
