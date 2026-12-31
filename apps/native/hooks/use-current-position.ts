@@ -1,6 +1,6 @@
 import * as Location from "expo-location";
 import { useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { AppState } from "react-native";
 
 import type { Position } from "@/lib/stations";
@@ -16,6 +16,11 @@ const CACHED_MAX_AGE_MS = 5 * 60_000;
 /** Recent enough that asking the GPS again would only cost battery. */
 const FRESH_MS = 60_000;
 
+interface Options {
+	/** Whether to prompt for permission. Without it, only an earlier yes counts. */
+	askPermission?: boolean;
+}
+
 const found = ({ coords }: Location.LocationObject): CurrentPosition => ({
 	position: { lat: coords.latitude, lon: coords.longitude },
 	status: "found",
@@ -30,9 +35,15 @@ const isSame = (a: CurrentPosition, b: CurrentPosition): boolean =>
 			Math.abs(a.position.lon - b.position.lon) < SAME_DEGREES
 		: a.status === b.status;
 
-const locate = async (show: (next: CurrentPosition) => void): Promise<void> => {
+const locate = async (
+	askPermission: boolean,
+	show: (next: CurrentPosition, fixedAt?: number) => void
+): Promise<void> => {
 	let permission = await Location.getForegroundPermissionsAsync();
 	if (permission.status === Location.PermissionStatus.UNDETERMINED) {
+		if (!askPermission) {
+			return;
+		}
 		permission = await Location.requestForegroundPermissionsAsync();
 	}
 	if (!permission.granted) {
@@ -44,34 +55,38 @@ const locate = async (show: (next: CurrentPosition) => void): Promise<void> => {
 		maxAge: CACHED_MAX_AGE_MS,
 	});
 	if (cached) {
-		show(found(cached));
+		show(found(cached), cached.timestamp);
 		if (Date.now() - cached.timestamp < FRESH_MS) {
 			return;
 		}
 	}
-	show(
-		found(
-			await Location.getCurrentPositionAsync({
-				accuracy: Location.Accuracy.Balanced,
-			})
-		)
-	);
+	const fix = await Location.getCurrentPositionAsync({
+		accuracy: Location.Accuracy.Balanced,
+	});
+	show(found(fix), fix.timestamp);
 };
 
 /**
  * One position fix each time the screen is focused or the app returns to it.
  * Never watches the position, so the GPS isn't left running.
  */
-export function useCurrentPosition(): CurrentPosition {
+export function useCurrentPosition({
+	askPermission = false,
+}: Options = {}): CurrentPosition {
 	const [current, setCurrent] = useState<CurrentPosition>({
 		status: "locating",
 	});
+	/** When the latest fix was taken, including ones too close to redraw for. */
+	const fixedAt = useRef(0);
 
 	useFocusEffect(
 		useCallback(() => {
 			let focused = true;
 			let running = false;
-			const show = (next: CurrentPosition) => {
+			const show = (next: CurrentPosition, takenAt?: number) => {
+				if (takenAt) {
+					fixedAt.current = takenAt;
+				}
 				if (focused) {
 					setCurrent((previous) => (isSame(previous, next) ? previous : next));
 				}
@@ -83,12 +98,16 @@ export function useCurrentPosition(): CurrentPosition {
 				}
 				running = true;
 				try {
-					await locate(show);
+					await locate(askPermission, show);
 				} catch {
-					// Location services off or no signal: keep any earlier fix.
+					// Location services off or no signal. A recent fix still stands, but
+					// an older one may be from somewhere since left.
+					const isRecent = Date.now() - fixedAt.current < CACHED_MAX_AGE_MS;
 					if (focused) {
 						setCurrent((previous) =>
-							previous.status === "found" ? previous : { status: "unavailable" }
+							previous.status === "found" && isRecent
+								? previous
+								: { status: "unavailable" }
 						);
 					}
 				} finally {
@@ -107,7 +126,7 @@ export function useCurrentPosition(): CurrentPosition {
 				focused = false;
 				subscription.remove();
 			};
-		}, [])
+		}, [askPermission])
 	);
 
 	return current;

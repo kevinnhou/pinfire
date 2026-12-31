@@ -148,7 +148,8 @@ export default function SearchIndex() {
 	const [query, setQuery] = useState("");
 	const [order, setOrder] = useState<Order>("nearest");
 	const [sheetIndex, setSheetIndex] = useState(SHEET_MIDDLE);
-	const location = useCurrentPosition();
+	// The one place that asks: here it's clear what location is for.
+	const location = useCurrentPosition({ askPermission: true });
 	const position = location.status === "found" ? location.position : undefined;
 
 	const ranked = useMemo(
@@ -165,12 +166,20 @@ export default function SearchIndex() {
 			),
 		[ranked]
 	);
+	// Without a location there's no nearest, so the list goes by name.
+	const isUnlocated =
+		location.status === "denied" || location.status === "unavailable";
+	const shownOrder: Order = isUnlocated ? "name" : order;
 	const sections = useMemo(
-		() => toSections(query, order, ranked),
-		[query, order, ranked]
+		() => toSections(query, shownOrder, ranked),
+		[query, shownOrder, ranked]
 	);
 	const isBrowsing = query.trim() === "";
-	const isByName = isBrowsing && order === "name";
+	const isByName = isBrowsing && shownOrder === "name";
+	// Says why nothing is sorted by distance.
+	const hasNote =
+		isBrowsing && !position && (isUnlocated || order === "nearest");
+	const [noteHeight, setNoteHeight] = useState(0);
 	const isFull = sheetIndex === SHEET_FULL;
 
 	const height = rowHeight(fontScale);
@@ -180,9 +189,10 @@ export default function SearchIndex() {
 			sectionCells(
 				A_TO_Z.map(({ data }) => data.length),
 				letterHeight,
-				height
+				height,
+				hasNote ? noteHeight : 0
 			),
-		[letterHeight, height]
+		[letterHeight, height, hasNote, noteHeight]
 	);
 
 	const scrollTo = useCallback((sectionIndex: number) => {
@@ -216,6 +226,18 @@ export default function SearchIndex() {
 	const [returns, setReturns] = useState(0);
 	// Using the rail is browsing, not typing.
 	const hideKeyboard = () => searchBar.current?.blur();
+	const listHeader = () => {
+		if (sections[0].key === "fallback") {
+			return <NoMatches />;
+		}
+		return hasNote ? (
+			<View
+				onLayout={({ nativeEvent }) => setNoteHeight(nativeEvent.layout.height)}
+			>
+				<LocationNote status={location.status} />
+			</View>
+		) : undefined;
+	};
 	const showNearest = () => {
 		hideKeyboard();
 		wanted.current = null;
@@ -259,14 +281,12 @@ export default function SearchIndex() {
 						// nearly all of them, which made switching to this tab slow.
 						initialNumToRender={8}
 						// A new list for each order, so it starts from the top.
-						key={isBrowsing ? `${order}-${returns}` : "search"}
+						key={isBrowsing ? `${shownOrder}-${returns}` : "search"}
 						keyboardDismissMode="on-drag"
 						keyboardShouldPersistTaps="handled"
 						keyExtractor={(station: Station) => station.id}
 						ListFooterComponent={isBrowsing ? DataCredit : undefined}
-						ListHeaderComponent={
-							sections[0].key === "fallback" ? NoMatches : undefined
-						}
+						ListHeaderComponent={listHeader()}
 						ref={list}
 						renderItem={({ item }: { item: Station }) => (
 							<StationRow
@@ -275,23 +295,18 @@ export default function SearchIndex() {
 								station={item}
 							/>
 						)}
-						renderSectionHeader={({ section }: { section: Section }) => {
-							if (section.letter) {
-								return (
-									<Text
-										accessibilityRole="header"
-										className="text-muted font-label px-7 pt-2.5 pb-1.5 text-[11px] leading-[14px]"
-										maxFontSizeMultiplier={MAX_FONT_SCALE}
-										style={{ height: letterHeight }}
-									>
-										{section.letter}
-									</Text>
-								);
-							}
-							return section.key === "nearest" && section.data.length === 0 ? (
-								<LocationNote status={location.status} />
-							) : null;
-						}}
+						renderSectionHeader={({ section }: { section: Section }) =>
+							section.letter ? (
+								<Text
+									accessibilityRole="header"
+									className="text-muted font-label px-7 pt-2.5 pb-1.5 text-[11px] leading-[14px]"
+									maxFontSizeMultiplier={MAX_FONT_SCALE}
+									style={{ height: letterHeight }}
+								>
+									{section.letter}
+								</Text>
+							) : null
+						}
 						sections={sections}
 						stickySectionHeadersEnabled={false}
 						windowSize={5}
@@ -300,7 +315,7 @@ export default function SearchIndex() {
 						<LetterRail
 							isDisabled={sheetIndex === SHEET_LOW}
 							isLive={isFull}
-							isNearest={order === "nearest"}
+							isNearest={shownOrder === "nearest"}
 							letters={LETTERS}
 							onDone={hideKeyboard}
 							onNearest={showNearest}

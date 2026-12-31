@@ -10,10 +10,11 @@ export interface Cell {
 export const sectionCells = (
 	rowCounts: readonly number[],
 	headerHeight: number,
-	rowHeight: number
+	rowHeight: number,
+	listHeaderHeight = 0
 ): Cell[] => {
 	const cells: Cell[] = [];
-	let offset = 0;
+	let offset = listHeaderHeight;
 	const add = (length: number) => {
 		cells.push({ length, offset });
 		offset += length;
