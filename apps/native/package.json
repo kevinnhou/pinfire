@@ -7,6 +7,7 @@
     "android": "expo run:android",
     "check-types": "expo customize tsconfig.json && tsc --noEmit",
     "dev": "expo start --clear",
+    "generate:dither": "bun scripts/generate-dither.ts",
     "generate:stations": "bun scripts/generate-stations.ts",
     "ios": "expo run:ios",
     "prebuild": "expo prebuild",
