@@ -34,73 +34,56 @@ const journey = v.object({
 	rides: v.array(ride),
 });
 
-/**
- * The operators PINFIRE covers. Trip Planner can't leave out intercity trains
- * or walks between stations, so journeys that use them are dropped here.
- */
-const MODES = new Map<string | undefined, Infer<typeof ride>["mode"]>([
-	["x0001", "train"],
-	["SMNW", "metro"],
-]);
+/** The operators PINFIRE covers. */
+const MODES = { SMNW: "metro", x0001: "train" } as const;
 
 const time = z.iso.datetime().transform((text) => Date.parse(text));
 const station = z.object({ id: z.string() });
 
+/** Any leg, including walks, which have no operator. */
+const legSchema = z.looseObject({
+	transportation: z.looseObject({
+		operator: z.object({ id: z.string() }).optional(),
+	}),
+});
+
 const answerSchema = z.object({
-	journeys: z
-		.array(
-			z.object({
-				legs: z.array(
-					z.looseObject({
-						transportation: z.looseObject({
-							operator: z.object({ id: z.string() }).optional(),
-						}),
-					})
-				),
-			})
-		)
-		.optional(),
+	journeys: z.array(z.object({ legs: z.array(legSchema).min(1) })).optional(),
 	systemMessages: z
 		.array(z.object({ text: z.string(), type: z.string() }))
 		.default([]),
 });
 
-/** A leg on a service, as opposed to a walk. */
-const serviceSchema = z.object({
-	destination: z.object({ arrivalTimePlanned: time, parent: station }),
-	origin: z.object({
-		departureTimePlanned: time,
-		parent: station,
-		properties: z.object({ platformName: z.string() }),
-	}),
-	transportation: z.object({
-		destination: z.object({ name: z.string() }),
-		disassembledName: z.string(),
-	}),
-});
+/** A leg with one of the operators PINFIRE covers. */
+const rideSchema = z
+	.object({
+		destination: z.object({ arrivalTimePlanned: time, parent: station }),
+		origin: z.object({
+			departureTimePlanned: time,
+			parent: station,
+			properties: z.object({ platformName: z.string() }),
+		}),
+		transportation: z.object({
+			destination: z.object({ name: z.string() }),
+			disassembledName: z.string(),
+			operator: z.object({ id: z.enum(["SMNW", "x0001"]) }),
+		}),
+	})
+	.transform(
+		({ destination, origin, transportation }): Infer<typeof ride> => ({
+			arrives: destination.arrivalTimePlanned,
+			departs: origin.departureTimePlanned,
+			from: origin.parent.id,
+			line: transportation.disassembledName,
+			mode: MODES[transportation.operator.id],
+			platform: origin.properties.platformName,
+			to: destination.parent.id,
+			towards: transportation.destination.name,
+		})
+	);
 
-type Leg = NonNullable<
-	z.infer<typeof answerSchema>["journeys"]
->[number]["legs"][number];
-
-/** Nothing for a leg on foot or with an operator PINFIRE doesn't cover. */
-const readRide = (leg: Leg): Infer<typeof ride> | undefined => {
-	const mode = MODES.get(leg.transportation.operator?.id);
-	if (!mode) {
-		return;
-	}
-	const { destination, origin, transportation } = serviceSchema.parse(leg);
-	return {
-		arrives: destination.arrivalTimePlanned,
-		departs: origin.departureTimePlanned,
-		from: origin.parent.id,
-		line: transportation.disassembledName,
-		mode,
-		platform: origin.properties.platformName,
-		to: destination.parent.id,
-		towards: transportation.destination.name,
-	};
-};
+const isCovered = ({ transportation }: z.infer<typeof legSchema>) =>
+	Object.hasOwn(MODES, transportation.operator?.id ?? "");
 
 /** Reads a Trip Planner answer. Throws if it's an error or has changed shape. */
 const readJourneys = (answer: unknown): Infer<typeof journey>[] => {
@@ -110,14 +93,17 @@ const readJourneys = (answer: unknown): Infer<typeof journey>[] => {
 		throw new Error(`Trip Planner gave no journeys: ${reasons}`);
 	}
 
-	return journeys.flatMap(({ legs }) => {
-		const rides = legs.map(readRide).filter((found) => found !== undefined);
-		const last = rides.at(-1);
-		if (!last || rides.length < legs.length) {
-			return [];
-		}
-		return [{ arrives: last.arrives, departs: rides[0].departs, rides }];
-	});
+	// Trip Planner can't leave out intercity trains or walks between stations.
+	return journeys
+		.filter(({ legs }) => legs.every(isCovered))
+		.map(({ legs }) => {
+			const rides = legs.map((leg) => rideSchema.parse(leg));
+			return {
+				arrives: Math.max(...rides.map(({ arrives }) => arrives)),
+				departs: Math.min(...rides.map(({ departs }) => departs)),
+				rides,
+			};
+		});
 };
 
 /** Timetabled journeys between two stations that suit a trip's goal. */

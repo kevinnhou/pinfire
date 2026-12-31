@@ -67,6 +67,17 @@ describe("finding journeys", () => {
 		expect(await found).toEqual([viaChatswood]);
 	});
 
+	it("doesn't mind what's missing from a journey it drops", async () => {
+		const [viaEpping, ...others] = structuredClone(
+			hornsbyToMartinPlace.journeys
+		);
+		viaEpping.legs[1].origin.properties = {} as { platformName: string };
+		const { found } = findWhen(() =>
+			Response.json({ journeys: [viaEpping, ...others] })
+		);
+		expect(await found).toEqual([viaChatswood]);
+	});
+
 	it("asks in Sydney time and keeps the key out of the address", async () => {
 		const { found, request } = findWhen(() =>
 			Response.json(hornsbyToMartinPlace)
