@@ -9,7 +9,6 @@ import { Linking, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { SearchBarCommands } from "react-native-screens";
 
-import { DataCredit } from "@/components/data-credit";
 import { LetterRail } from "@/components/letter-rail";
 import {
 	MapSheet,
@@ -210,7 +209,6 @@ export default function SearchIndex() {
 					keyboardDismissMode="on-drag"
 					keyboardShouldPersistTaps="handled"
 					keyExtractor={(station: Station) => station.id}
-					ListFooterComponent={isSearching ? undefined : DataCredit}
 					ListHeaderComponent={
 						isSearching && !hasMatches ? NoMatches : undefined
 					}

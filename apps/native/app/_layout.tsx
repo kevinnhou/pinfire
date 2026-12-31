@@ -1,15 +1,17 @@
 import "@/global.css";
 import { useFonts } from "expo-font";
-import { Stack } from "expo-router";
-import { HeroUINativeProvider } from "heroui-native";
+import { Stack, useRouter } from "expo-router";
+import { HeroUINativeProvider, useThemeColor } from "heroui-native";
+import { X } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { useEffect } from "react";
-import { LogBox } from "react-native";
+import { LogBox, Pressable } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
-import { useUniwind } from "uniwind";
+import { Uniwind, useUniwind } from "uniwind";
 
 import { FONTS } from "@/lib/fonts";
+import { useSettings } from "@/stores/settings-store";
 import { useAppThemeStore } from "@/stores/theme-store";
 
 // Harmless noise from the bottom sheet on Reanimated 4.6 and later:
@@ -23,6 +25,11 @@ export const unstable_settings = {
 function AppTheme({ children }: { children: ReactNode }) {
 	const { theme } = useUniwind();
 	const syncTheme = useAppThemeStore((s) => s._syncTheme);
+	const appearance = useSettings((s) => s.appearance);
+
+	useEffect(() => {
+		Uniwind.setTheme(appearance);
+	}, [appearance]);
 
 	useEffect(() => {
 		syncTheme(theme as "light" | "dark");
@@ -31,10 +38,44 @@ function AppTheme({ children }: { children: ReactNode }) {
 	return <>{children}</>;
 }
 
-function StackLayout() {
+function CloseButton() {
+	const router = useRouter();
+	const ink = useThemeColor("foreground");
+
 	return (
-		<Stack screenOptions={{}}>
+		<Pressable
+			accessibilityLabel="Close"
+			accessibilityRole="button"
+			className="size-11 items-center justify-center active:opacity-50"
+			onPress={() => router.dismissTo("/")}
+		>
+			<X color={ink} size={22} strokeWidth={1.5} />
+		</Pressable>
+	);
+}
+
+function StackLayout() {
+	const ink = useThemeColor("foreground");
+	const surface = useThemeColor("surface");
+
+	return (
+		<Stack
+			screenOptions={{
+				headerShadowVisible: false,
+				headerStyle: { backgroundColor: surface },
+				headerTintColor: ink,
+				headerTitleStyle: { fontFamily: "PinfireBody" },
+			}}
+		>
 			<Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+			<Stack.Screen
+				name="settings"
+				options={{
+					headerLeft: CloseButton,
+					presentation: "modal",
+					title: "Settings",
+				}}
+			/>
 		</Stack>
 	);
 }
