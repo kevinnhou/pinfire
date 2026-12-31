@@ -86,13 +86,11 @@ export function MapTabs({ children }: { children: ReactNode }) {
 
 interface Props {
 	children: ReactNode;
-	/** Called with the height the sheet settles at. */
-	onChange?: (index: number) => void;
 	ref?: Ref<BottomSheet>;
 	title?: string;
 }
 
-export function MapSheet({ children, onChange, ref, title }: Props) {
+export function MapSheet({ children, ref, title }: Props) {
 	const insets = useSafeAreaInsets();
 	const surface = useThemeColor("surface");
 	const sheetTop = use(SheetTop);
@@ -134,7 +132,6 @@ export function MapSheet({ children, onChange, ref, title }: Props) {
 				index={SHEET_MIDDLE}
 				keyboardBehavior="extend"
 				keyboardBlurBehavior="restore"
-				onChange={onChange}
 				ref={ref}
 				snapPoints={SNAP_POINTS}
 				style={{
