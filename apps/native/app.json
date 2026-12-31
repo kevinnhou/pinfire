@@ -20,7 +20,10 @@
       "reactCompiler": true
     },
     "ios": {
-      "bundleIdentifier": "com.kevinnhou.pinfire"
+      "bundleIdentifier": "com.kevinnhou.pinfire",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.anonymous.pinfire"

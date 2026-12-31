@@ -8,7 +8,8 @@
   "scripts": {
     "check-types": "tsc --noEmit -p convex/tsconfig.json",
     "dev": "convex dev",
-    "dev:setup": "convex dev --configure --until-success"
+    "dev:setup": "convex dev --configure --until-success",
+    "test": "vitest run"
   },
   "dependencies": {
     "@convex-dev/better-auth": "catalog:",
@@ -19,6 +20,8 @@
   "devDependencies": {
     "@pinfire/config": "workspace:*",
     "@types/node": "catalog:",
-    "typescript": "catalog:"
+    "convex-test": "^0.0.76",
+    "typescript": "catalog:",
+    "vitest": "^5.1.2"
   }
 }
