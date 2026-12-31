@@ -15,10 +15,11 @@ const at = (time: string) => Date.parse(`2027-01-04T${time}+11:00`);
 
 const HORNSBY = "207720";
 const MARTIN_PLACE = "200030";
+const EPPING = "212110";
 const viaChatswood = {
 	arrives: at("08:48:48"),
 	departs: at("08:12:00"),
-	rides: [
+	legs: [
 		{
 			arrives: at("08:35:36"),
 			departs: at("08:12:00"),
@@ -62,20 +63,66 @@ describe("finding journeys", () => {
 		vi.unstubAllGlobals();
 	});
 
-	it("keeps only journeys made entirely by Sydney Trains and Metro", async () => {
+	it("reads trains and Metro", async () => {
 		const { found } = findWhen(() => Response.json(hornsbyToMartinPlace));
-		expect(await found).toEqual([viaChatswood]);
+		expect(await found).toContainEqual(viaChatswood);
+	});
+
+	it("includes intercity trains", async () => {
+		const { found } = findWhen(() => Response.json(hornsbyToMartinPlace));
+		const [viaEpping] = await found;
+		expect(viaEpping.legs[0]).toEqual({
+			arrives: at("08:31:06"),
+			departs: at("08:19:30"),
+			from: HORNSBY,
+			line: "CCN",
+			mode: "intercity",
+			platform: "Platform 3",
+			to: EPPING,
+			towards: "Central via Strathfield",
+		});
+	});
+
+	it("includes a walk to the last station", async () => {
+		const { found } = findWhen(() => Response.json(hornsbyToMartinPlace));
+		const viaWynyard = (await found).at(-1);
+		expect(viaWynyard).toMatchObject({
+			arrives: at("08:50:42"),
+			departs: at("07:57:06"),
+		});
+		expect(viaWynyard?.legs.at(-1)).toEqual({
+			arrives: at("08:50:42"),
+			departs: at("08:39:42"),
+			from: "200080",
+			mode: "walk",
+			to: MARTIN_PLACE,
+		});
+	});
+
+	it("leaves out walking the whole way", async () => {
+		const [journey] = structuredClone(hornsbyToMartinPlace.journeys).slice(-1);
+		journey.legs = journey.legs.slice(-1);
+		const { found } = findWhen(() => Response.json({ journeys: [journey] }));
+		expect(await found).toEqual([]);
+	});
+
+	it("leaves out regional trains", async () => {
+		const journeys = structuredClone(hornsbyToMartinPlace.journeys);
+		journeys[0].legs[0].transportation.operator = { id: "NSWTTLT", name: "" };
+		const { found } = findWhen(() => Response.json({ journeys }));
+		expect(await found).toHaveLength(journeys.length - 1);
 	});
 
 	it("doesn't mind what's missing from a journey it drops", async () => {
 		const [viaEpping, ...others] = structuredClone(
 			hornsbyToMartinPlace.journeys
 		);
+		viaEpping.legs[0].transportation.operator = { id: "NSWTTLT", name: "" };
 		viaEpping.legs[1].origin.properties = {} as { platformName: string };
 		const { found } = findWhen(() =>
 			Response.json({ journeys: [viaEpping, ...others] })
 		);
-		expect(await found).toEqual([viaChatswood]);
+		expect(await found).toHaveLength(others.length);
 	});
 
 	it("asks in Sydney time and keeps the key out of the address", async () => {

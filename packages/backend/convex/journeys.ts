@@ -13,13 +13,22 @@ const MOST_JOURNEYS = "6";
 /** Light rail, buses, coaches, ferries and school buses. */
 const EXCLUDED_MODES = [4, 5, 7, 9, 11];
 
-/** One service, from getting on to getting off. Stations are TfNSW stop IDs. */
+/** From one station to another. Stations are TfNSW stop IDs. */
+const walk = v.object({
+	arrives: v.number(),
+	departs: v.number(),
+	from: v.string(),
+	mode: v.literal("walk"),
+	to: v.string(),
+});
+
+/** One service, from getting on to getting off. */
 const ride = v.object({
 	arrives: v.number(),
 	departs: v.number(),
 	from: v.string(),
 	line: v.string(),
-	mode: v.union(v.literal("train"), v.literal("metro")),
+	mode: v.union(v.literal("intercity"), v.literal("metro"), v.literal("train")),
 	/** Where the rider boards, such as "Platform 3". */
 	platform: v.string(),
 	to: v.string(),
@@ -31,19 +40,37 @@ const ride = v.object({
 const journey = v.object({
 	arrives: v.number(),
 	departs: v.number(),
-	rides: v.array(ride),
+	legs: v.array(v.union(ride, walk)),
 });
 
 /** The operators PINFIRE covers. */
-const MODES = { SMNW: "metro", x0001: "train" } as const;
+const MODES = {
+	SMNW: "metro",
+	X0000: "intercity",
+	x0001: "train",
+} as const;
+
+/** Trip Planner's kinds of walk. */
+const FOOTPATHS = [99, 100];
 
 const time = z.iso.datetime().transform((text) => Date.parse(text));
-const station = z.object({ id: z.string() });
 
-/** Any leg, including walks, which have no operator. */
+/** A platform inside a station, or the station itself at the end of a walk. */
+const stationSchema = z
+	.looseObject({
+		id: z.string(),
+		parent: z.object({ id: z.string() }).optional(),
+		type: z.string(),
+	})
+	.transform((place) =>
+		place.type === "platform" && place.parent ? place.parent.id : place.id
+	);
+
+/** Any leg. Walks have no operator. */
 const legSchema = z.looseObject({
 	transportation: z.looseObject({
 		operator: z.object({ id: z.string() }).optional(),
+		product: z.object({ class: z.number() }).optional(),
 	}),
 });
 
@@ -54,36 +81,51 @@ const answerSchema = z.object({
 		.default([]),
 });
 
-/** A leg with one of the operators PINFIRE covers. */
-const rideSchema = z
+const endsSchema = z
 	.object({
-		destination: z.object({ arrivalTimePlanned: time, parent: station }),
+		destination: z.looseObject({ arrivalTimePlanned: time }),
+		origin: z.looseObject({ departureTimePlanned: time }),
+	})
+	.transform(({ destination, origin }) => ({
+		arrives: destination.arrivalTimePlanned,
+		departs: origin.departureTimePlanned,
+		from: stationSchema.parse(origin),
+		to: stationSchema.parse(destination),
+	}));
+
+/** A leg with one of the operators PINFIRE covers. */
+const serviceSchema = z
+	.object({
 		origin: z.object({
-			departureTimePlanned: time,
-			parent: station,
 			properties: z.object({ platformName: z.string() }),
 		}),
 		transportation: z.object({
 			destination: z.object({ name: z.string() }),
 			disassembledName: z.string(),
-			operator: z.object({ id: z.enum(["SMNW", "x0001"]) }),
+			operator: z.object({ id: z.enum(["SMNW", "X0000", "x0001"]) }),
 		}),
 	})
-	.transform(
-		({ destination, origin, transportation }): Infer<typeof ride> => ({
-			arrives: destination.arrivalTimePlanned,
-			departs: origin.departureTimePlanned,
-			from: origin.parent.id,
-			line: transportation.disassembledName,
-			mode: MODES[transportation.operator.id],
-			platform: origin.properties.platformName,
-			to: destination.parent.id,
-			towards: transportation.destination.name,
-		})
-	);
+	.transform(({ origin, transportation }) => ({
+		line: transportation.disassembledName,
+		mode: MODES[transportation.operator.id],
+		platform: origin.properties.platformName,
+		towards: transportation.destination.name,
+	}));
 
-const isCovered = ({ transportation }: z.infer<typeof legSchema>) =>
+type Leg = z.infer<typeof legSchema>;
+
+const isRide = ({ transportation }: Leg) =>
 	Object.hasOwn(MODES, transportation.operator?.id ?? "");
+
+const isWalk = ({ transportation }: Leg) =>
+	FOOTPATHS.includes(transportation.product?.class ?? 0);
+
+const readLeg = (leg: Leg): Infer<typeof ride> | Infer<typeof walk> => {
+	const ends = endsSchema.parse(leg);
+	return isWalk(leg)
+		? { ...ends, mode: "walk" }
+		: { ...ends, ...serviceSchema.parse(leg) };
+};
 
 /** Reads a Trip Planner answer. Throws if it's an error or has changed shape. */
 const readJourneys = (answer: unknown): Infer<typeof journey>[] => {
@@ -93,15 +135,18 @@ const readJourneys = (answer: unknown): Infer<typeof journey>[] => {
 		throw new Error(`Trip Planner gave no journeys: ${reasons}`);
 	}
 
-	// Trip Planner can't leave out intercity trains or walks between stations.
+	// Trip Planner can't leave out regional trains, or walking the whole way.
 	return journeys
-		.filter(({ legs }) => legs.every(isCovered))
-		.map(({ legs }) => {
-			const rides = legs.map((leg) => rideSchema.parse(leg));
+		.filter(
+			({ legs }) =>
+				legs.some(isRide) && legs.every((leg) => isRide(leg) || isWalk(leg))
+		)
+		.map((found) => {
+			const legs = found.legs.map(readLeg);
 			return {
-				arrives: Math.max(...rides.map(({ arrives }) => arrives)),
-				departs: Math.min(...rides.map(({ departs }) => departs)),
-				rides,
+				arrives: Math.max(...legs.map(({ arrives }) => arrives)),
+				departs: Math.min(...legs.map(({ departs }) => departs)),
+				legs,
 			};
 		});
 };
