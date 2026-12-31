@@ -15,6 +15,9 @@ Pod::Spec.new do |s|
 
   s.source_files = '**/*.swift'
   s.pod_target_xcconfig = {
-    'DEFINES_MODULE' => 'YES'
+    'DEFINES_MODULE' => 'YES',
+    # Working out every zoom takes seconds without this, which development
+    # builds leave off.
+    'SWIFT_OPTIMIZATION_LEVEL' => '-O'
   }
 end
