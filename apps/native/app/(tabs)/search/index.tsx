@@ -8,7 +8,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
 	ActivityIndicator,
 	Linking,
-	Pressable,
 	Text,
 	useWindowDimensions,
 	View,
@@ -31,7 +30,6 @@ import {
 	StationRow,
 } from "@/components/station-row";
 import { STATION_DATA } from "@/data/stations.gen";
-import type { CurrentPosition } from "@/hooks/use-current-position";
 import { useCurrentPosition } from "@/hooks/use-current-position";
 import { sectionCells } from "@/lib/section-layout";
 import type { Station, StationDistance } from "@/lib/stations";
@@ -96,31 +94,12 @@ const toSections = (
 		: [{ data: nearestFirst ?? [], key: "nearest" }];
 };
 
-/** Why there's nothing sorted by distance yet. */
-function LocationNote({ status }: { status: CurrentPosition["status"] }) {
-	if (status === "denied") {
-		return (
-			<Pressable
-				accessibilityRole="button"
-				className="px-7 py-3 active:opacity-50"
-				onPress={() => Linking.openSettings()}
-			>
-				<Text className="text-muted font-body text-[16px]">
-					Location is off, so nearby stations can't be shown.
-				</Text>
-				<Text className="text-foreground font-body mt-2 text-[16px] underline">
-					Open Settings
-				</Text>
-			</Pressable>
-		);
-	}
-
+/** Shown in the empty list while the first fix is on its way. */
+function Locating() {
 	return (
 		<View className="flex-row items-center gap-3 px-7 py-3">
-			{status === "locating" ? <ActivityIndicator /> : null}
-			<Text className="text-muted font-body text-[16px]">
-				{status === "locating" ? "Locating…" : "Can't get your location."}
-			</Text>
+			<ActivityIndicator />
+			<Text className="text-muted font-body text-[16px]">Locating…</Text>
 		</View>
 	);
 }
@@ -167,19 +146,15 @@ export default function SearchIndex() {
 		[ranked]
 	);
 	// Without a location there's no nearest, so the list goes by name.
-	const isUnlocated =
-		location.status === "denied" || location.status === "unavailable";
-	const shownOrder: Order = isUnlocated ? "name" : order;
+	const isDenied = location.status === "denied";
+	const shownOrder: Order =
+		isDenied || location.status === "unavailable" ? "name" : order;
 	const sections = useMemo(
 		() => toSections(query, shownOrder, ranked),
 		[query, shownOrder, ranked]
 	);
 	const isBrowsing = query.trim() === "";
 	const isByName = isBrowsing && shownOrder === "name";
-	// Says why nothing is sorted by distance.
-	const hasNote =
-		isBrowsing && !position && (isUnlocated || order === "nearest");
-	const [noteHeight, setNoteHeight] = useState(0);
 	const isFull = sheetIndex === SHEET_FULL;
 
 	const height = rowHeight(fontScale);
@@ -189,10 +164,9 @@ export default function SearchIndex() {
 			sectionCells(
 				A_TO_Z.map(({ data }) => data.length),
 				letterHeight,
-				height,
-				hasNote ? noteHeight : 0
+				height
 			),
-		[letterHeight, height, hasNote, noteHeight]
+		[letterHeight, height]
 	);
 
 	const scrollTo = useCallback((sectionIndex: number) => {
@@ -226,23 +200,17 @@ export default function SearchIndex() {
 	const [returns, setReturns] = useState(0);
 	// Using the rail is browsing, not typing.
 	const hideKeyboard = () => searchBar.current?.blur();
-	const listHeader = () => {
-		if (sections[0].key === "fallback") {
-			return <NoMatches />;
-		}
-		return hasNote ? (
-			<View
-				onLayout={({ nativeEvent }) => setNoteHeight(nativeEvent.layout.height)}
-			>
-				<LocationNote status={location.status} />
-			</View>
-		) : undefined;
-	};
 	const showNearest = () => {
 		hideKeyboard();
 		wanted.current = null;
 		setOrder("nearest");
 		setReturns((count) => count + 1);
+	};
+	// Without permission the arrow is the way to Settings. Nearest was asked for,
+	// so it's what shows on the way back.
+	const openSettings = () => {
+		setOrder("nearest");
+		Linking.openSettings();
 	};
 
 	return (
@@ -286,7 +254,9 @@ export default function SearchIndex() {
 						keyboardShouldPersistTaps="handled"
 						keyExtractor={(station: Station) => station.id}
 						ListFooterComponent={isBrowsing ? DataCredit : undefined}
-						ListHeaderComponent={listHeader()}
+						ListHeaderComponent={
+							sections[0].key === "fallback" ? NoMatches : undefined
+						}
 						ref={list}
 						renderItem={({ item }: { item: Station }) => (
 							<StationRow
@@ -295,18 +265,23 @@ export default function SearchIndex() {
 								station={item}
 							/>
 						)}
-						renderSectionHeader={({ section }: { section: Section }) =>
-							section.letter ? (
-								<Text
-									accessibilityRole="header"
-									className="text-muted font-label px-7 pt-2.5 pb-1.5 text-[11px] leading-[14px]"
-									maxFontSizeMultiplier={MAX_FONT_SCALE}
-									style={{ height: letterHeight }}
-								>
-									{section.letter}
-								</Text>
-							) : null
-						}
+						renderSectionHeader={({ section }: { section: Section }) => {
+							if (section.letter) {
+								return (
+									<Text
+										accessibilityRole="header"
+										className="text-muted font-label px-7 pt-2.5 pb-1.5 text-[11px] leading-[14px]"
+										maxFontSizeMultiplier={MAX_FONT_SCALE}
+										style={{ height: letterHeight }}
+									>
+										{section.letter}
+									</Text>
+								);
+							}
+							return section.key === "nearest" && section.data.length === 0 ? (
+								<Locating />
+							) : null;
+						}}
 						sections={sections}
 						stickySectionHeadersEnabled={false}
 						windowSize={5}
@@ -315,10 +290,11 @@ export default function SearchIndex() {
 						<LetterRail
 							isDisabled={sheetIndex === SHEET_LOW}
 							isLive={isFull}
+							isLocationOff={isDenied}
 							isNearest={shownOrder === "nearest"}
 							letters={LETTERS}
 							onDone={hideKeyboard}
-							onNearest={showNearest}
+							onNearest={isDenied ? openSettings : showNearest}
 							onPick={showLetter}
 						/>
 					) : null}

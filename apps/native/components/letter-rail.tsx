@@ -35,6 +35,8 @@ interface Props {
 	isDisabled: boolean;
 	/** False while the list can't scroll: a pick then waits for the finger to lift. */
 	isLive: boolean;
+	/** Location isn't allowed, so the arrow leads to Settings. */
+	isLocationOff: boolean;
 	isNearest: boolean;
 	letters: readonly string[];
 	/** A finger has left the dots. */
@@ -46,6 +48,7 @@ interface Props {
 export function LetterRail({
 	isDisabled,
 	isLive,
+	isLocationOff,
 	isNearest,
 	letters,
 	onDone,
@@ -144,8 +147,10 @@ export function LetterRail({
 					style={follow}
 				>
 					<Pressable
-						accessibilityLabel="Nearest first"
-						accessibilityRole="button"
+						accessibilityLabel={
+							isLocationOff ? "Turn on location in Settings" : "Nearest first"
+						}
+						accessibilityRole={isLocationOff ? "link" : "button"}
 						accessibilityState={{ selected: isNearest }}
 						className="items-center justify-center pl-2 active:opacity-50"
 						onPress={() => {
