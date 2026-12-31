@@ -45,7 +45,7 @@ function Row({ distance, height, station }: Props) {
 				className="bg-surface-secondary overflow-hidden rounded-2xl"
 				style={{ borderCurve: "continuous", height: height - GAP }}
 			>
-				<LineBands height={height - GAP} lines={station.lines} />
+				<LineBands height={height - GAP} station={station} />
 				<View className="absolute inset-y-0 left-4 w-[200px] items-start justify-center">
 					<Text
 						className="text-foreground font-body text-[24px] leading-[26px] tracking-[-0.5px]"

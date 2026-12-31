@@ -59,8 +59,8 @@ function NearbyStations({ fontScale, stations }: Props) {
 							<LineBands
 								height={height}
 								isSoft
-								lines={station.lines}
 								scale={depth.dots}
+								station={station}
 							/>
 							<View className="absolute inset-y-0 right-10 left-4 items-start justify-center">
 								<Text
