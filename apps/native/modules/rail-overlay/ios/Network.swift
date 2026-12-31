@@ -1,0 +1,91 @@
+import Foundation
+
+/// Metres east and north of the network's origin.
+typealias Vec = SIMD2<Double>
+
+/// The merged network, as `lib/network.ts` describes it.
+struct Network: Decodable {
+  struct Origin: Decodable {
+    let lat: Double
+    let lon: Double
+  }
+
+  struct Path: Decodable {
+    let draw: [Double]
+    let line: String
+    let points: [Double]
+  }
+
+  struct Call: Decodable {
+    let at: Double
+    let facing: Double
+    let path: Int
+  }
+
+  struct Station: Decodable {
+    let bundles: [[Call]]
+    let lines: [String]
+    let name: String
+  }
+
+  let origin: Origin
+  let paths: [Path]
+  let stations: [Station]
+}
+
+/// A value that changes with zoom, as `[zoom, value]` pairs in order. It holds
+/// steady outside them.
+struct ZoomStops: Decodable {
+  private let stops: [[Double]]
+
+  init(from decoder: Decoder) throws {
+    stops = try decoder.singleValueContainer().decode([[Double]].self)
+    guard !stops.isEmpty, stops.allSatisfy({ $0.count == 2 }) else {
+      throw DecodingError.dataCorrupted(
+        .init(codingPath: decoder.codingPath, debugDescription: "Expected [zoom, value] pairs")
+      )
+    }
+  }
+
+  func at(_ zoom: Double) -> Double {
+    guard let after = stops.firstIndex(where: { $0[0] >= zoom }) else {
+      return stops[stops.count - 1][1]
+    }
+    guard after > 0 else {
+      return stops[0][1]
+    }
+    let (from, to) = (stops[after - 1], stops[after])
+    return from[1] + (to[1] - from[1]) * (zoom - from[0]) / (to[0] - from[0])
+  }
+}
+
+/// Sizes in points and how they change with zoom. Set from JavaScript, so they
+/// can be tuned without a new build.
+struct Metrics: Decodable {
+  struct NameBand: Decodable {
+    /// Leaves out names that would cover another station.
+    let clearOfDots: Bool
+    let gapAcross: Double
+    let gapDown: Double
+    /// Only stations with this many lines get a name.
+    let minLines: Int
+    let zoom: Double
+  }
+
+  let dot: ZoomStops
+  let gap: ZoomStops
+  /// How long the last level stays up while the next one draws over it.
+  let lingerSeconds: Double
+  /// How much zoom passes before the lines are laid out again.
+  let levelStep: Double
+  let line: ZoomStops
+  let maxZoom: Double
+  let minZoom: Double
+  /// In order of zoom.
+  let names: [NameBand]
+  let nameFontSize: Double
+  let nameMaxFontSize: Double
+  let ring: ZoomStops
+  /// The least time between two changes of level.
+  let switchSeconds: Double
+}

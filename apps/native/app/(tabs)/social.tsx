@@ -1,10 +1,5 @@
-import { Text } from "react-native";
-import { Container } from "@/components/container";
+import { EmptyTab } from "@/components/empty-tab";
 
 export default function SocialScreen() {
-	return (
-		<Container>
-			<Text className="text-foreground p-4 font-semibold">Social</Text>
-		</Container>
-	);
+	return <EmptyTab title="Social" />;
 }

@@ -2,6 +2,8 @@ import { NativeTabs } from "expo-router/unstable-native-tabs";
 import { useThemeColor } from "heroui-native";
 import type { ImageSourcePropType } from "react-native";
 
+import { MapTabs } from "@/components/map-sheet";
+
 interface TabImageIcon {
 	label: string;
 	name: string;
@@ -41,47 +43,53 @@ const APP_TABS = [
 	},
 ] as const satisfies readonly (TabImageIcon | TabSymbolIcon)[];
 
+// NativeTabs forwards its backgroundColor to the full-screen iOS tab.
+// Keep both the native screen and its content clear of the shared map.
+const transparent = { backgroundColor: "transparent" } as const;
+
 export default function TabsLayout() {
 	const themeColourAccent = useThemeColor("accent");
 	const themeColourForeground = useThemeColor("foreground");
-	const themeColourBackground = useThemeColor("background");
 
 	return (
-		<NativeTabs
-			backgroundColor={themeColourBackground}
-			iconColor={{
-				default: themeColourForeground,
-				selected: themeColourAccent,
-			}}
-			labelStyle={{
-				default: { color: themeColourForeground },
-				selected: { color: themeColourAccent },
-			}}
-			tintColor={themeColourAccent}
-		>
-			{APP_TABS.map((tab) => (
-				<NativeTabs.Trigger
-					key={tab.name}
-					name={tab.name}
-					{...("role" in tab ? { role: tab.role } : {})}
-				>
-					{/* biome-ignore lint/a11y/noLabelWithoutControl: native tab title, not an HTML label */}
-					<NativeTabs.Trigger.Label>{tab.label}</NativeTabs.Trigger.Label>
-					{"src" in tab ? (
-						<NativeTabs.Trigger.Icon
-							renderingMode="template"
-							selectedColor={themeColourAccent}
-							src={tab.src}
-						/>
-					) : (
-						<NativeTabs.Trigger.Icon
-							md={tab.md}
-							selectedColor={themeColourAccent}
-							sf={tab.sf}
-						/>
-					)}
-				</NativeTabs.Trigger>
-			))}
-		</NativeTabs>
+		<MapTabs>
+			<NativeTabs
+				iconColor={{
+					default: themeColourForeground,
+					selected: themeColourAccent,
+				}}
+				tintColor={themeColourAccent}
+				unstable_nativeProps={{ nativeContainerStyle: transparent }}
+			>
+				{APP_TABS.map((tab) => (
+					<NativeTabs.Trigger
+						contentStyle={transparent}
+						key={tab.name}
+						name={tab.name}
+						unstable_nativeProps={{ animation: "none", style: transparent }}
+						{...("role" in tab ? { role: tab.role } : {})}
+					>
+						{/* Icons only. The hidden label still names the tab for VoiceOver. */}
+						{/* biome-ignore lint/a11y/noLabelWithoutControl: native tab title, not an HTML label */}
+						<NativeTabs.Trigger.Label hidden>
+							{tab.label}
+						</NativeTabs.Trigger.Label>
+						{"src" in tab ? (
+							<NativeTabs.Trigger.Icon
+								renderingMode="template"
+								selectedColor={themeColourAccent}
+								src={tab.src}
+							/>
+						) : (
+							<NativeTabs.Trigger.Icon
+								md={tab.md}
+								selectedColor={themeColourAccent}
+								sf={tab.sf}
+							/>
+						)}
+					</NativeTabs.Trigger>
+				))}
+			</NativeTabs>
+		</MapTabs>
 	);
 }

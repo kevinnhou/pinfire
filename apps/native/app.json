@@ -2,7 +2,7 @@
   "expo": {
     "scheme": "pinfire",
     "userInterfaceStyle": "automatic",
-    "orientation": "default",
+    "orientation": "portrait",
     "web": {
       "bundler": "metro"
     },
@@ -10,6 +10,16 @@
     "slug": "pinfire",
     "plugins": [
       "expo-font",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "PINFIRE uses your location to show the stations nearest you. It stays on your phone.",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false,
+          "locationFullAccuracyPermission": false,
+          "motionUsagePermission": false
+        }
+      ],
       "expo-router",
       "expo-secure-store",
       "expo-status-bar",

@@ -14,6 +14,8 @@
       "!**/dev-dist",
       "!**/.vscode",
       "!**/routeTree.gen.ts",
+      "!**/stations.gen.ts",
+      "!**/network.gen.ts",
       "!**/.expo",
       "!**/.source",
       "!**/convex/_generated",

@@ -5,3 +5,6 @@
 /.agents/**/*.md
 /apps/*/*.md
 /packages/*/*.md
+
+# Licensed fonts, which git ignores.
+/apps/native/assets/fonts/licensed/*.woff2
