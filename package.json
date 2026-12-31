@@ -36,7 +36,8 @@
     "dev:setup": "turbo -F @pinfire/backend dev:setup",
     "dev:web": "turbo -F @pinfire/web dev",
     "fix": "ultracite fix",
-    "prepare": "husky && sh scripts/link-local-docs.sh"
+    "prepare": "husky && sh scripts/link-local-docs.sh",
+    "test": "turbo run test"
   },
   "lint-staged": {
     "*.{js,jsx,ts,tsx,json,jsonc,css,scss}": [
