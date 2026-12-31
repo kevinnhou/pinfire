@@ -1,12 +1,13 @@
 /** Sydney on Apple Maps, with every train and Metro line and station on it. */
 import { useThemeColor } from "heroui-native";
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useReducer, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import type { EdgePadding, Region } from "react-native-maps";
 import MapView, { Marker, Polyline } from "react-native-maps";
 
 import { LINE_SHAPES } from "@/data/shapes.gen";
 import { STATION_DATA } from "@/data/stations.gen";
+import { stationLabels } from "@/lib/station-labels";
 import type { Position, Station } from "@/lib/stations";
 
 const SYDNEY: Region = {
@@ -17,8 +18,7 @@ const SYDNEY: Region = {
 };
 /** About the few stations around the rider. */
 const NEARBY_DELTA = 0.035;
-/** Station names appear once zoomed in this far; any wider and they collide. */
-const NAMES_BELOW_DELTA = 0.07;
+const LABEL_HEIGHT = 16;
 
 const COLOURS = new Map(
 	STATION_DATA.lines.map((line) => [line.id, line.colour])
@@ -29,40 +29,57 @@ const TRACKS = LINE_SHAPES.map(({ line, points }, index) => ({
 	key: `${line}-${index}`,
 }));
 
-function Dot({ named, station }: { named: boolean; station: Station }) {
-	const halo = useThemeColor("background");
+const dotSize = (station: Station) => (station.lines.length > 1 ? 14 : 12);
+
+/**
+ * Apple Maps can shift an annotation when its height changes. Keep the dot
+ * a fixed size and put the name in its own annotation below it.
+ */
+function StationDot({ station }: { station: Station }) {
 	const interchange = station.lines.length > 1;
+	const size = dotSize(station);
 
 	return (
 		<Marker
+			accessibilityLabel={station.name}
 			coordinate={{ latitude: station.lat, longitude: station.lon }}
 			tracksViewChanges={false}
 		>
-			<View className="items-center">
-				{/* Balances the name below, so the dot stays on the coordinate. */}
-				{named ? <View className="h-4" /> : null}
-				<View
-					className={`rounded-full bg-white ${interchange ? "size-3.5 border-[3px]" : "size-3 border-[2.5px]"}`}
-					style={{
-						borderColor: interchange
-							? "#1c1c1e"
-							: COLOURS.get(station.lines[0]),
-					}}
-				/>
-				{named ? (
-					<Text
-						className="text-foreground h-4 text-[11px] font-semibold"
-						style={{ textShadowColor: halo, textShadowRadius: 3 }}
-					>
-						{station.name}
-					</Text>
-				) : null}
-			</View>
+			<View
+				className="rounded-full bg-white"
+				style={{
+					borderColor: interchange ? "#1c1c1e" : COLOURS.get(station.lines[0]),
+					borderWidth: interchange ? 3 : 2.5,
+					height: size,
+					width: size,
+				}}
+			/>
 		</Marker>
 	);
 }
 
-const StationMarker = memo(Dot);
+function StationName({ station }: { station: Station }) {
+	const halo = useThemeColor("background");
+	return (
+		<Marker
+			accessible={false}
+			centerOffset={{ x: 0, y: (dotSize(station) + LABEL_HEIGHT) / 2 }}
+			coordinate={{ latitude: station.lat, longitude: station.lon }}
+			tracksViewChanges={false}
+		>
+			<Text
+				className="text-foreground text-[11px] font-semibold"
+				style={{
+					height: LABEL_HEIGHT,
+					textShadowColor: halo,
+					textShadowRadius: 3,
+				}}
+			>
+				{station.name}
+			</Text>
+		</Marker>
+	);
+}
 
 export interface RailMapProps {
 	/** The part of the map covered by other things, so it centres clear of them. */
@@ -75,7 +92,7 @@ function SydneyMap({ padding, position }: RailMapProps) {
 	const map = useRef<MapView>(null);
 	const hasCentred = useRef(false);
 	const [isReady, setIsReady] = useState(false);
-	const [region, setRegion] = useState(SYDNEY);
+	const [labels, updateLabels] = useReducer(stationLabels, []);
 
 	useEffect(() => {
 		if (isReady && position && !hasCentred.current) {
@@ -92,19 +109,13 @@ function SydneyMap({ padding, position }: RailMapProps) {
 		}
 	}, [isReady, position]);
 
-	// Names only for what's on screen: 185 labels at once would be unreadable.
-	const isNamed = ({ lat, lon }: Station) =>
-		region.latitudeDelta < NAMES_BELOW_DELTA &&
-		Math.abs(lat - region.latitude) < region.latitudeDelta &&
-		Math.abs(lon - region.longitude) < region.longitudeDelta;
-
 	return (
 		<MapView
 			initialRegion={SYDNEY}
 			mapPadding={padding}
 			mapType="mutedStandard"
 			onMapReady={() => setIsReady(true)}
-			onRegionChangeComplete={setRegion}
+			onRegionChangeComplete={updateLabels}
 			pitchEnabled={false}
 			ref={map}
 			rotateEnabled={false}
@@ -123,17 +134,12 @@ function SydneyMap({ padding, position }: RailMapProps) {
 					strokeWidth={4}
 				/>
 			))}
-			{STATION_DATA.stations.map((station) => {
-				const named = isNamed(station);
-				return (
-					// A new key redraws the marker, which otherwise keeps its first look.
-					<StationMarker
-						key={`${station.id}-${named}`}
-						named={named}
-						station={station}
-					/>
-				);
-			})}
+			{STATION_DATA.stations.map((station) => (
+				<StationDot key={station.id} station={station} />
+			))}
+			{labels.map((station) => (
+				<StationName key={`name-${station.id}`} station={station} />
+			))}
 		</MapView>
 	);
 }
