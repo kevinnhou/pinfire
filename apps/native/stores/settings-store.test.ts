@@ -5,7 +5,11 @@ const { alert, getItem, setItem } = vi.hoisted(() => ({
 	getItem: vi.fn<() => string | null>(),
 	setItem: vi.fn(),
 }));
-vi.mock("expo-secure-store", () => ({ getItem, setItem }));
+vi.mock("expo-secure-store", () => ({
+	AFTER_FIRST_UNLOCK: 0,
+	getItem,
+	setItem,
+}));
 vi.mock("react-native", () => ({ Alert: { alert } }));
 
 const fail = () => {

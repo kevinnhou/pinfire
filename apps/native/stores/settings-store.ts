@@ -2,8 +2,8 @@ import * as SecureStore from "expo-secure-store";
 import { Alert } from "react-native";
 import { create } from "zustand";
 
-import type { Settings } from "@/lib/settings";
-import { readSettings } from "@/lib/settings";
+import type { Settings } from "../lib/settings";
+import { readSettings } from "../lib/settings";
 
 interface SettingsState extends Settings {
 	change: (settings: Partial<Settings>) => void;
