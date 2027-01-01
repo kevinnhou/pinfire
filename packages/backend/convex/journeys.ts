@@ -19,7 +19,16 @@ const walk = v.object({
 	departs: v.number(),
 	from: v.string(),
 	mode: v.literal("walk"),
+	/** The way there, for drawing it on a map. */
+	path: v.array(v.object({ lat: v.number(), lon: v.number() })),
 	to: v.string(),
+});
+
+/** Where a service stops. At either end of a ride, both times are the same. */
+const stopTime = v.object({
+	arrives: v.number(),
+	departs: v.number(),
+	station: v.string(),
 });
 
 /** One service, from getting on to getting off. */
@@ -31,6 +40,8 @@ const ride = v.object({
 	mode: v.union(v.literal("intercity"), v.literal("metro"), v.literal("train")),
 	/** Where the rider boards, such as "Platform 3". */
 	platform: v.string(),
+	/** Everywhere it stops on the way, with both ends. */
+	stops: v.array(stopTime),
 	to: v.string(),
 	/** Where the service is headed, as its signs say. */
 	towards: v.string(),
@@ -109,30 +120,67 @@ const endsSchema = z
 		to: stationId.parse(destination),
 	}));
 
+/** A place on a service's way. The ones it only passes have no times. */
+const placeSchema = z
+	.looseObject({
+		arrivalTimePlanned: time.optional(),
+		departureTimePlanned: time.optional(),
+	})
+	.transform((place): Infer<typeof stopTime>[] => {
+		const { arrivalTimePlanned: arrives, departureTimePlanned: departs } =
+			place;
+		const either = arrives ?? departs;
+		return either === undefined
+			? []
+			: [
+					{
+						arrives: arrives ?? either,
+						departs: departs ?? either,
+						station: stationId.parse(place),
+					},
+				];
+	});
+
 const serviceSchema = z
 	.object({
 		origin: z.object({
 			properties: z.object({ platformName: z.string() }),
 		}),
+		stopSequence: z.array(placeSchema),
 		transportation: z.object({
 			destination: z.object({ name: z.string() }),
 			disassembledName: z.string(),
 		}),
 	})
-	.transform(({ origin, transportation }) => ({
+	.transform(({ origin, stopSequence, transportation }) => ({
 		line: transportation.disassembledName,
 		platform: origin.properties.platformName,
+		stops: stopSequence.flat(),
 		towards: transportation.destination.name,
 	}));
+
+const pathSchema = z
+	.object({ coords: z.array(z.tuple([z.number(), z.number()])).min(2) })
+	.transform(({ coords }) => coords.map(([lat, lon]) => ({ lat, lon })));
 
 const readLeg = (
 	leg: unknown,
 	mode: Infer<typeof ride>["mode"] | "walk"
 ): Infer<typeof ride> | Infer<typeof walk> => {
 	const ends = endsSchema.parse(leg);
-	return mode === "walk"
-		? { ...ends, mode }
-		: { ...ends, ...serviceSchema.parse(leg), mode };
+	if (mode === "walk") {
+		return { ...ends, mode, path: pathSchema.parse(leg) };
+	}
+	const service = serviceSchema.parse(leg);
+	const { stops } = service;
+	const isWhole =
+		stops.length > 1 &&
+		stops[0].station === ends.from &&
+		stops.at(-1)?.station === ends.to;
+	if (!isWhole) {
+		throw new Error(`Stops don't run from ${ends.from} to ${ends.to}`);
+	}
+	return { ...ends, ...service, mode };
 };
 
 /** Reads a Trip Planner answer. Throws if it's an error or has changed shape. */

@@ -16,6 +16,11 @@ const at = (time: string) => Date.parse(`2027-01-04T${time}+11:00`);
 const HORNSBY = "207720";
 const MARTIN_PLACE = "200030";
 const EPPING = "212110";
+const stopAt = (station: string, arrives: string, departs = arrives) => ({
+	arrives: at(arrives),
+	departs: at(departs),
+	station,
+});
 const viaChatswood = {
 	arrives: at("08:48:48"),
 	departs: at("08:12:00"),
@@ -27,6 +32,7 @@ const viaChatswood = {
 			line: "T9",
 			mode: "train",
 			platform: "Platform 1",
+			stops: expect.any(Array),
 			to: "206710",
 			towards: "Central via Gordon",
 		},
@@ -37,6 +43,13 @@ const viaChatswood = {
 			line: "M1",
 			mode: "metro",
 			platform: "Platform 2",
+			stops: [
+				stopAt("206710", "08:38:06"),
+				stopAt("206516", "08:41:06", "08:41:42"),
+				stopAt("206044", "08:43:18", "08:44:00"),
+				stopAt("200046", "08:46:30", "08:47:06"),
+				stopAt(MARTIN_PLACE, "08:48:48"),
+			],
 			to: MARTIN_PLACE,
 			towards: "Bankstown",
 		},
@@ -63,7 +76,7 @@ describe("finding journeys", () => {
 		vi.unstubAllGlobals();
 	});
 
-	it("reads trains and Metro", async () => {
+	it("reads trains and Metro, and where they stop", async () => {
 		const { found } = findWhen(() => Response.json(hornsbyToMartinPlace));
 		expect(await found).toContainEqual(viaChatswood);
 	});
@@ -78,6 +91,8 @@ describe("finding journeys", () => {
 			line: "CCN",
 			mode: "intercity",
 			platform: "Platform 3",
+			// Without the stations it runs through.
+			stops: [stopAt(HORNSBY, "08:19:30"), stopAt(EPPING, "08:31:06")],
 			to: EPPING,
 			towards: "Central via Strathfield",
 		});
@@ -95,6 +110,7 @@ describe("finding journeys", () => {
 			departs: at("08:39:42"),
 			from: "200080",
 			mode: "walk",
+			path: expect.arrayContaining([{ lat: -33.865_884, lon: 151.205_746 }]),
 			to: MARTIN_PLACE,
 		});
 	});
@@ -165,10 +181,27 @@ describe("finding journeys", () => {
 		await expect(found).rejects.toThrow("parent");
 	});
 
+	it.each([
+		["none", 0, 0],
+		["only the first", 0, 1],
+		["no last one", 0, -1],
+		["no first one", 1, undefined],
+	])(
+		"fails when a service's stops don't cover the ride: %s",
+		async (_, first, end) => {
+			const changed = structuredClone(hornsbyToMartinPlace);
+			const [leg] = changed.journeys[1].legs;
+			const stops: unknown[] = leg.stopSequence ?? [];
+			Object.assign(leg, { stopSequence: stops.slice(first, end) });
+			const { found } = findWhen(() => Response.json(changed));
+			await expect(found).rejects.toThrow("Stops don't run from");
+		}
+	);
+
 	it("fails when a service has lost its time, instead of hiding it", async () => {
 		const changed = structuredClone(hornsbyToMartinPlace);
-		for (const { origin } of changed.journeys.flatMap(({ legs }) => legs)) {
-			origin.departureTimePlanned = "";
+		for (const { legs } of changed.journeys) {
+			legs[0].origin.departureTimePlanned = "";
 		}
 		const { found } = findWhen(() => Response.json(changed));
 		await expect(found).rejects.toThrow("departureTimePlanned");
