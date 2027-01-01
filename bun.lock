@@ -137,6 +137,7 @@
       "version": "1.0.0",
       "dependencies": {
         "@convex-dev/better-auth": "catalog:",
+        "@pinfire/trips": "workspace:*",
         "better-auth": "catalog:",
         "convex": "catalog:",
         "zod": "catalog:",
@@ -164,6 +165,16 @@
         "@pinfire/config": "workspace:*",
         "@types/node": "catalog:",
         "typescript": "catalog:",
+      },
+    },
+    "packages/trips": {
+      "name": "@pinfire/trips",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@pinfire/config": "workspace:*",
+        "@types/node": "catalog:",
+        "typescript": "catalog:",
+        "vitest": "^5.1.2",
       },
     },
     "packages/ui": {
@@ -739,6 +750,8 @@
     "@pinfire/env": ["@pinfire/env@workspace:packages/env"],
 
     "@pinfire/native": ["@pinfire/native@workspace:apps/native"],
+
+    "@pinfire/trips": ["@pinfire/trips@workspace:packages/trips"],
 
     "@pinfire/ui": ["@pinfire/ui@workspace:packages/ui"],
 
