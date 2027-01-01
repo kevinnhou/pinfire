@@ -3,7 +3,7 @@ import { tightChanges } from "@pinfire/trips/limits";
 import { MINUTE_MS, toSydney } from "@pinfire/trips/sydney-time";
 import type { Goal, Trip, Weekday, When } from "@pinfire/trips/trip";
 
-import { clockTime, minutesBetween, timeOfDay } from "../clock";
+import { clockTime, minutesBetween, pickedTime, timeOfDay } from "../clock";
 import type { Journey, Ride } from "../journey";
 import { ridesOf } from "../journey";
 import { stationName } from "../playback/stations";
@@ -74,10 +74,6 @@ export const daysWords = (days: readonly Weekday[]): string => {
 		? `${inOrder.length} days a week`
 		: inOrder.map((day) => DAY_NAMES[day].slice(0, 3)).join(", ");
 };
-
-/** With am or pm, for when the rider picks a time. */
-export const pickedTime = (minutes: number): string =>
-	unbroken(`${timeOfDay(minutes)} ${minutes < 12 * HOUR ? "am" : "pm"}`);
 
 export const stationsWords = ({ from, to }: Pick<Trip, "from" | "to">) =>
 	`${stationName(from)} to ${stationName(to)}`;

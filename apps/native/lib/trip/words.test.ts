@@ -17,7 +17,6 @@ import {
 	daysWords,
 	duration,
 	missWords,
-	pickedTime,
 	pickWords,
 	planWords,
 	rideWords,
@@ -204,17 +203,11 @@ it("says when a trip is for, in full", () => {
 	).toBe("Weekdays, 9:00 am");
 });
 
-it("writes times and lengths of time", () => {
+it("writes lengths of time", () => {
 	expect([0, 1, 60, 65].map((minutes) => plain(duration(minutes)))).toEqual([
 		"0 min",
 		"1 min",
 		"1 h",
 		"1 h 5 min",
-	]);
-	expect([0, 540, 720, 1050].map((time) => plain(pickedTime(time)))).toEqual([
-		"12:00 am",
-		"9:00 am",
-		"12:00 pm",
-		"5:30 pm",
 	]);
 });
