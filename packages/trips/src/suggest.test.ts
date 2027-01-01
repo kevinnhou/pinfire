@@ -29,7 +29,7 @@ describe("arriving by", () => {
 			lateIfMissed: 0,
 			reason: "has-backup",
 			safe: middle,
-			spare: 0,
+			spare: 2,
 		});
 	});
 
@@ -42,7 +42,7 @@ describe("arriving by", () => {
 			lateIfMissed: 15,
 			reason: "accepted-risk",
 			safe: middle,
-			spare: 0,
+			spare: 2,
 		});
 	});
 
@@ -63,7 +63,7 @@ describe("arriving by", () => {
 		expect(suggest(next("09:20"), "arrive-by", NINE)).toMatchObject({
 			lateIfMissed: 20,
 			reason: "only-one",
-			spare: 0,
+			spare: 2,
 		});
 		expect(suggest(next("09:21"), "arrive-by", NINE)?.spare).toBe(10);
 		expect(
@@ -71,8 +71,31 @@ describe("arriving by", () => {
 		).toBe(15);
 		// Already fine with the rider, so there's nothing to guard against.
 		expect(suggest(next("09:21"), "arrive-by", NINE, { late: 30 })?.spare).toBe(
-			0
+			2
 		);
+	});
+
+	it("keeps to how early the rider likes to be, or more if it's costly", () => {
+		const spare = (options: { earliness: number; extra?: number }) => [
+			suggest(all, "arrive-by", NINE, options)?.spare,
+			suggest([early], "arrive-by", NINE, options)?.spare,
+		];
+		expect(spare({ earliness: 0 })).toEqual([0, 10]);
+		expect(spare({ earliness: 15 })).toEqual([15, 15]);
+		expect(spare({ earliness: 5, extra: 0 })).toEqual([5, 5]);
+	});
+
+	it("doesn't call a train leaving at the same time a backup", () => {
+		const slow = journey("08:00", "08:40");
+		const fast = journey("08:00", "08:30", "09:20");
+		const next = journey("08:20", "09:12");
+		const found = suggest([slow, fast, next], "arrive-by", NINE);
+		expect(found).toMatchObject({ journey: slow, reason: "last-in-time" });
+	});
+
+	it("uses the standard for a preference that's missing", () => {
+		const options = { backup: undefined, late: undefined };
+		expect(suggest(all, "arrive-by", NINE, options)?.journey).toBe(middle);
 	});
 
 	it("says when nothing runs after it", () => {

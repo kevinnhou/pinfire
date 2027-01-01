@@ -26,12 +26,10 @@ export const PREFERENCES = {
 
 export type Preferences = Record<keyof typeof PREFERENCES, number>;
 
-const STANDARD: Preferences = {
-	backup: PREFERENCES.backup.standard,
-	early: PREFERENCES.early.standard,
-	extra: PREFERENCES.extra.standard,
-	late: PREFERENCES.late.standard,
-};
+interface Options extends Partial<Preferences> {
+	/** How long before any train the rider likes to be at the station. */
+	earliness?: number;
+}
 
 /**
  * Why a journey was picked:
@@ -55,10 +53,12 @@ export interface Suggestion<T> {
 	reason: Reason;
 	/** What would be picked if the rider accepted no risk. */
 	safe: T;
-	/** The least time to have at the station, in minutes. */
+	/** How long before it leaves to be at the station, in minutes. */
 	spare: number;
 }
 
+/** How many minutes before a train to be at the station, unless they say. */
+const STANDARD_EARLINESS = 2;
 /** A slower train is left out if one this soon after it arrives first. */
 const OVERTAKEN_WITHIN_MINUTES = 10;
 /** Missing a train that costs more than this is worth extra time to avoid. */
@@ -131,9 +131,14 @@ export const suggest = <T extends Times>(
 	journeys: readonly T[],
 	kind: Goal["kind"],
 	at: number,
-	preferences: Partial<Preferences> = {}
+	{
+		backup = PREFERENCES.backup.standard,
+		earliness = STANDARD_EARLINESS,
+		early = PREFERENCES.early.standard,
+		extra = PREFERENCES.extra.standard,
+		late = PREFERENCES.late.standard,
+	}: Options = {}
 ): Suggestion<T> | undefined => {
-	const { backup, early, extra, late } = { ...STANDARD, ...preferences };
 	const arriveBy = kind === "arrive-by";
 	const allowed = journeys
 		.filter(
@@ -169,6 +174,9 @@ export const suggest = <T extends Times>(
 	const [later] = riskier;
 	const lateIfMissed = costOfMissing(journey, journeys, target);
 
+	// A cost the rider has accepted isn't worth guarding against.
+	const isCostly = lateIfMissed > Math.max(COSTLY_MINUTES, late);
+
 	let reason: Reason = "has-backup";
 	if (accepted) {
 		reason = "accepted-risk";
@@ -176,7 +184,7 @@ export const suggest = <T extends Times>(
 		reason = "closest";
 	} else if (allowed.length === 1) {
 		reason = "only-one";
-	} else if (journey === last) {
+	} else if (journey.departs === last.departs) {
 		reason = "last-in-time";
 	}
 
@@ -187,6 +195,6 @@ export const suggest = <T extends Times>(
 		later: later === journey ? undefined : later,
 		reason,
 		safe,
-		spare: lateIfMissed > Math.max(COSTLY_MINUTES, late) ? extra : 0,
+		spare: isCostly ? Math.max(earliness, extra) : earliness,
 	};
 };
