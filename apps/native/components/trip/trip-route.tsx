@@ -100,7 +100,12 @@ export function TripRoute({ isFull, journey, window }: Props) {
 						entering={APPEAR}
 						exiting={DISAPPEAR}
 						key={key}
-						style={{ left: x, top: y, width }}
+						// Held on the station's side only, as the width is a guess.
+						style={
+							isBefore
+								? { right: window.width - x - width, top: y }
+								: { left: x, top: y }
+						}
 					>
 						<Text
 							className="text-foreground font-body tracking-[-0.7px]"

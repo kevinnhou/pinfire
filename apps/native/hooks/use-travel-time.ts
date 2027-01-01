@@ -51,7 +51,10 @@ export function useTravelTime(
 					setEstimate({ minutes, mode: travel, stationId });
 				}
 			} catch {
-				// No network or no way there. The last one still holds, if any.
+				// No network or no way there. The last one was for another time or place.
+				if (isWanted) {
+					setEstimate(null);
+				}
 			}
 		};
 		ask();

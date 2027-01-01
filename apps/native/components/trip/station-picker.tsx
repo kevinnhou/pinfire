@@ -62,7 +62,9 @@ export function StationPicker({ except, onPick, position, question }: Props) {
 			),
 		[nearestFirst]
 	);
-	const hasMatches = sections.some(({ key }) => key === MATCHES);
+	const hasMatches = sections.some(
+		({ data, key }) => key === MATCHES && data.length > 0
+	);
 
 	return (
 		<>

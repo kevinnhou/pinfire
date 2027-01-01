@@ -3,7 +3,7 @@ const NARROW_LETTER = 0.34;
 const OTHER_LETTER = 0.62;
 const NARROW = /[Ifijlrt-]/u;
 
-/** How wide some text is, as a share of its type size. Never less than it is. */
+/** About how wide some text is, as a share of its type size. */
 export const textWidth = (text: string): number => {
 	let width = 0;
 	for (const letter of text) {

@@ -38,6 +38,7 @@ it("says when this train runs, on track from another one", () => {
 		departs: leg.departs + 600_000,
 	}));
 	const journey = {
+		arrivalsIfMissed: new Map([[later[1], at("08:52")]]),
 		arrives: later[1].arrives,
 		arrivesIfChangeMissed: at("08:52"),
 		departs: later[0].departs,

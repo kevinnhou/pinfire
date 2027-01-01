@@ -121,12 +121,23 @@ it("describes a tight change, checked or not", () => {
 		ride("08:00", "08:20", { to: "206710" }),
 		ride("08:23", "08:40", { from: "206710" }),
 	];
-	const option = { ...journey(...legs), arrivesIfChangeMissed: at("08:52") };
+	const withArrival = (arrives: number) => ({
+		...journey(...legs),
+		arrivalsIfMissed: new Map([[legs[1], arrives]]),
+		arrivesIfChangeMissed: arrives,
+	});
+	const option = withArrival(at("08:52"));
 	expect(changeWords(option, "206710").map(plain)).toEqual([
 		"3 min to change",
 		"Miss it, in at 8:52",
 	]);
-	const unchecked = { ...option, arrivesIfChangeMissed: null };
+	const last = withArrival(Number.POSITIVE_INFINITY);
+	expect(changeWords(last, "206710")[1]).toBe("Nothing after it");
+	const unchecked = {
+		...option,
+		arrivalsIfMissed: new Map(),
+		arrivesIfChangeMissed: null,
+	};
 	expect(changeWords(unchecked, "206710")[1]).toBe("Missing it isn't checked");
 	expect(changeWords(option, HORNSBY)).toEqual([]);
 });

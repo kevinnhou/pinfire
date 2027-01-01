@@ -7,7 +7,7 @@ import {
 } from "@pinfire/trips/limits";
 import type { UsualTrain } from "@pinfire/trips/suggest";
 import { followUsual, suggest } from "@pinfire/trips/suggest";
-import { MINUTE_MS, toSydney } from "@pinfire/trips/sydney-time";
+import { fromSydney, MINUTE_MS, toSydney } from "@pinfire/trips/sydney-time";
 import type { Trip } from "@pinfire/trips/trip";
 
 import { STATION_DATA } from "../../data/stations.gen";
@@ -18,11 +18,16 @@ import type { Find } from "./find-journeys";
 
 /** A journey, and when the rider gets there if they miss a tight change. */
 export interface Option extends Journey {
+	/** The same for each ride after a tight change. Empty until looked up. */
+	arrivalsIfMissed: ReadonlyMap<Ride | Walk, number>;
+	/** At worst, if there's more than one. */
 	arrivesIfChangeMissed: number | null;
 }
 
 /** The train to catch, and what the rider needs to know about it. */
 export interface Plan extends UsualTrain<Option> {
+	/** There's no backup because what leaves after it couldn't be looked up. */
+	backupIsUnchecked: boolean;
 	/**
 	 * - `usual`: the train the rider always catches
 	 * - `safe`: the one the app picked
@@ -51,6 +56,7 @@ const STATIONS = new Set(STATION_DATA.stations.map(({ id }) => id));
 
 const toOption = (journey: Journey): Option => ({
 	...journey,
+	arrivalsIfMissed: new Map(),
 	arrivesIfChangeMissed: null,
 });
 
@@ -61,9 +67,9 @@ const byDeparture = (a: Journey, b: Journey) => a.departs - b.departs;
 const momentOf = (usual: number, run: number) => {
 	const clock = toSydney(run) / MINUTE_MS;
 	const ahead = (((usual - clock) % DAY_MINUTES) + DAY_MINUTES) % DAY_MINUTES;
-	return (
-		run + (ahead > DAY_MINUTES / 2 ? ahead - DAY_MINUTES : ahead) * MINUTE_MS
-	);
+	const closest = ahead > DAY_MINUTES / 2 ? ahead - DAY_MINUTES : ahead;
+	// By the clock, as the night may have an hour more or less.
+	return fromSydney((clock + closest) * MINUTE_MS);
 };
 
 /** Long enough before a deadline to find the first train that misses it. */
@@ -138,6 +144,7 @@ const checkChanges = async (
 		);
 		return {
 			...option,
+			arrivalsIfMissed: arrivals,
 			arrivesIfChangeMissed: arrivalIfChangeMissed(
 				option.legs,
 				(ride) => arrivals.get(ride) ?? Number.POSITIVE_INFINITY
@@ -167,26 +174,48 @@ const searchArrivingBy = async (
 	return [...before, ...after];
 };
 
+/** The rider's usual train and those after it, or null if the search fails. */
+const searchFromUsual = async (
+	{ from, to, usual }: PlannedTrip,
+	run: number,
+	find: Find
+): Promise<Journey[] | null> => {
+	if (usual === undefined) {
+		return [];
+	}
+	try {
+		const at = momentOf(usual, run);
+		return await find({ at, from, kind: "depart-around", to });
+	} catch {
+		return null;
+	}
+};
+
 /**
  * Searches as often as the trip needs: again just after the last train in time,
- * to see what missing it costs, and from each tight change that matters.
- * Rejects if the timetable can't be reached.
+ * to see what missing it costs, from the rider's usual train, and from each
+ * tight change that matters. Rejects if the timetable can't be reached.
  */
 export const planTrip = async (
-	{ from, goal: { kind }, to, usual }: PlannedTrip,
+	trip: PlannedTrip,
 	run: number,
 	settings: Settings,
 	find: Find
 ): Promise<NoPlan | Plan> => {
+	const { from, goal, to, usual } = trip;
+	const { kind } = goal;
 	const isArriving = kind === "arrive-by";
 	const deadline = isArriving ? run - settings.arriveEarly * MINUTE_MS : run;
 	const isUsable = ({ legs }: Journey) =>
 		isKnown(legs, STATIONS) && isWithin(legs, settings);
 	const timetable = { find, isUsable, to };
 
-	const found = isArriving
-		? await searchArrivingBy(deadline, from, timetable)
-		: await find({ at: run - settings.early * MINUTE_MS, from, kind, to });
+	const [found, fromUsual] = await Promise.all([
+		isArriving
+			? searchArrivingBy(deadline, from, timetable)
+			: find({ at: run - settings.early * MINUTE_MS, from, kind, to }),
+		searchFromUsual(trip, run, find),
+	]);
 	// Only the ones in time can be picked as the safe one.
 	const options = await Promise.all(
 		found
@@ -206,33 +235,29 @@ export const planTrip = async (
 			suggest(options, kind, run, settings)
 		)?.journey;
 
-	const findUsual = async () => {
+	const findUsual = (): Option | undefined => {
 		if (usual === undefined) {
 			return;
 		}
-		const at = momentOf(usual, run);
-		const leavesThen = ({ departs }: Journey) =>
-			minuteOf(departs) === minuteOf(at);
+		const minute = minuteOf(momentOf(usual, run));
+		const leavesThen = ({ departs }: Journey) => minuteOf(departs) === minute;
 		const listed = [...options].sort(byArrival).find(leavesThen);
 		if (listed) {
-			return { near: options, train: listed };
+			return listed;
 		}
 		// The rider's own train may go past their settings, or leave at a time far
 		// from the one they set.
-		const known = [
-			...found,
-			...(await find({ at, from, kind: "depart-around", to })),
-		].filter(({ legs }) => isKnown(legs, STATIONS));
-		const train = known.sort(byArrival).find(leavesThen);
-		return (
-			train && {
-				near: [...options, ...known.filter(isUsable).map(toOption)],
-				train: toOption(train),
-			}
-		);
+		const train = [...found, ...(fromUsual ?? [])]
+			.filter(({ legs }) => isKnown(legs, STATIONS))
+			.sort(byArrival)
+			.find(leavesThen);
+		if (!(train || fromUsual)) {
+			throw new Error("The usual train couldn't be looked up");
+		}
+		return train && toOption(train);
 	};
 
-	const theirs = await findUsual();
+	const theirs = findUsual();
 	let safe: Option | undefined;
 	try {
 		safe = pickSafe();
@@ -244,7 +269,7 @@ export const planTrip = async (
 	}
 
 	const [first] = [...options].sort(byArrival);
-	const picked = theirs?.train ?? safe ?? first;
+	const picked = theirs ?? safe ?? first;
 	if (!picked) {
 		return {
 			pick: "none",
@@ -257,8 +282,13 @@ export const planTrip = async (
 	if (theirs) {
 		pick = "usual";
 	}
+	const near = theirs
+		? [...options, ...(fromUsual ?? []).filter(isUsable).map(toOption)]
+		: options;
+	const outlook = followUsual(followed, near, kind, run, settings);
 	return {
-		...followUsual(followed, theirs?.near ?? options, kind, run, settings),
+		...outlook,
+		backupIsUnchecked: fromUsual === null && !outlook.backup,
 		pick,
 		trains: listAround(options, safe ?? first ?? followed, followed),
 		usualIsMissing: usual !== undefined && !theirs,

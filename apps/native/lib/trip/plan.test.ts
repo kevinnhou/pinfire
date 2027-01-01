@@ -159,6 +159,25 @@ describe("a tight change", () => {
 		expect(planned.lateIfChangeMissed).toBe(14);
 	});
 
+	it("keeps what missing each one means apart", async () => {
+		const first = ride("08:03", "08:10", { from: "212110", to: CHATSWOOD });
+		const second = ride("08:13", "08:30", { from: CHATSWOOD });
+		const twice = journey(
+			ride("07:40", "08:00", { to: "212110" }),
+			first,
+			second
+		);
+		const later = [
+			journey(ride("08:20", "08:55", { from: "212110" })),
+			journey(ride("08:23", "08:40", { from: CHATSWOOD })),
+		];
+		const planned = await found(BY_NINE, timetable([twice, ...later]));
+		const { arrivalsIfMissed, arrivesIfChangeMissed } = planned.journey;
+		expect(arrivalsIfMissed.get(first)).toBe(at("08:55"));
+		expect(arrivalsIfMissed.get(second)).toBe(at("08:40"));
+		expect(arrivesIfChangeMissed).toBe(at("08:55"));
+	});
+
 	it("only stops a suggestion when it can't be looked up", async () => {
 		const timetabled = timetable([...trains, ...metros]);
 		const find: typeof timetabled = (search) =>
@@ -205,6 +224,52 @@ describe("with a usual train", () => {
 		);
 		expect(planned.journey.departs).toBe(at("08:05"));
 		expect(planned.breaks).toEqual(["intercity"]);
+	});
+
+	it("knows what leaves after it, however many trains come before", async () => {
+		const often = [15, 20, 25, 30, 35, 40, 45].map((minute) =>
+			journey(ride(`08:${minute}`, `09:${minute}`))
+		);
+		const planned = await found(
+			{ ...AROUND_EIGHT, usual: 8 * 60 + 40 },
+			timetable(often)
+		);
+		expect(planned.journey.departs).toBe(at("08:40"));
+		expect(planned.backup?.departs).toBe(at("08:45"));
+	});
+
+	it("follows it when what leaves after it can't be looked up", async () => {
+		const intercity = journey(ride("08:35", "09:05", { mode: "intercity" }));
+		const timetabled = timetable([...QUARTER_HOURLY.slice(0, 5), intercity]);
+		const usual = 8 * 60 + 35;
+		const find: typeof timetabled = (search) =>
+			search.at === at("08:35")
+				? Promise.reject(new Error("Offline"))
+				: timetabled(search);
+		const settings = { intercity: false };
+		const planned = await found({ ...BY_NINE, usual }, find, settings);
+		expect(planned.journey.departs).toBe(at("08:35"));
+		expect(planned.backupIsUnchecked).toBe(true);
+		// It can't say the train isn't running when it hasn't been able to look.
+		const gone = { ...BY_NINE, usual: 5 * 60 };
+		const failing: typeof timetabled = (search) =>
+			search.at === at("05:00")
+				? Promise.reject(new Error("Offline"))
+				: timetabled(search);
+		await expect(plan(gone, failing)).rejects.toThrow();
+	});
+
+	it("is looked for by the clock on the night clocks change", async () => {
+		const find = vi.fn(timetable([]));
+		const trip: PlannedTrip = {
+			...BY_NINE,
+			goal: { kind: "arrive-by", time: 3 * 60 + 30 },
+			usual: 60 + 30,
+		};
+		const run = Date.parse("2027-10-03T03:30:00+11:00");
+		await planTrip(trip, run, readSettings(null), find);
+		const times = find.mock.calls.map(([search]) => search.at);
+		expect(times).toContain(Date.parse("2027-10-03T01:30:00+10:00"));
 	});
 
 	it("says so when it doesn't run that day", async () => {

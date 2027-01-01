@@ -175,12 +175,14 @@ export const arrivalWords = (
 
 /** What missing the train costs. */
 export const missWords = (
-	{ backup, lateIfMissed }: Plan,
+	{ backup, backupIsUnchecked, lateIfMissed }: Plan,
 	{ kind }: Goal,
 	run: number
 ): string => {
 	if (!backup) {
-		return "Nothing leaves after it.";
+		return backupIsUnchecked
+			? "Couldn't check what leaves after it."
+			: "Nothing leaves after it.";
 	}
 	const start = `Miss it and the ${trainTime(backup)} gets you in`;
 	if (kind === "arrive-by" && lateIfMissed > 0) {
@@ -204,18 +206,19 @@ export const breaksWords = ({ breaks }: Plan): string =>
 
 /** About the change at a station, if it's tight. */
 export const changeWords = (
-	{ arrivesIfChangeMissed, legs }: Option,
+	{ arrivalsIfMissed, legs }: Option,
 	station: string
 ): string[] => {
 	const change = tightChanges(legs).find(({ ride }) => ride.from === station);
 	if (!change) {
 		return [];
 	}
-	let miss = `Miss it, in at ${clockTime(arrivesIfChangeMissed ?? 0)}`;
-	if (arrivesIfChangeMissed === null) {
+	const arrives = arrivalsIfMissed.get(change.ride);
+	let miss = "Nothing after it";
+	if (arrives === undefined) {
 		miss = "Missing it isn't checked";
-	} else if (!Number.isFinite(arrivesIfChangeMissed)) {
-		miss = "Nothing after it";
+	} else if (Number.isFinite(arrives)) {
+		miss = `Miss it, in at ${clockTime(arrives)}`;
 	}
 	return [`${duration(change.spare)} to change`, miss];
 };
