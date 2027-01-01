@@ -13,27 +13,27 @@ import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller
 import type { SharedValue } from "react-native-reanimated";
 import Animated, {
 	useAnimatedStyle,
+	useDerivedValue,
 	useSharedValue,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
 
 import {
-	SHEET_HANDLE_HEIGHT,
-	SHEET_LOW_SHARE,
+	GRABBER_HEIGHT,
+	SEARCH_FIELD_CLEARANCE,
 	TAB_BAR_CLEARANCE,
-} from "@/components/map-sheet";
+} from "@/components/drawer";
 import type { CurrentPosition } from "@/lib/current-position";
 
 const ARROW_HEIGHT = 28;
-/** Height given to each letter. Never so little that the rail disappears. */
-const MIN_PITCH = 4;
-const MAX_PITCH = 11;
+/** Height given to each letter when there's room for all of them. */
+const PITCH = 11;
+/** The smallest the dots get, so the rail never disappears. */
+const SMALLEST = 0.35;
 /** Dot sizes as a share of the pitch: under the finger, beside it, the rest. */
 const DOT_SHARES = [1.1, 0.8, 0.55];
 const BUBBLE_SIZE = 52;
-/** The search field iOS puts on top of the keyboard. */
-const SEARCH_FIELD_CLEARANCE = 70;
 
 const ARROW_LABELS = {
 	denied: "Turn on location in Settings",
@@ -44,18 +44,10 @@ const ARROW_LABELS = {
 /** The letter under the finger, if there is one. */
 type Active = SharedValue<number | null>;
 
-function Dot({
-	active,
-	index,
-	pitch,
-}: {
-	active: Active;
-	index: number;
-	pitch: number;
-}) {
+function Dot({ active, index }: { active: Active; index: number }) {
 	const ink = useThemeColor("foreground");
 	const muted = useThemeColor("muted");
-	const size = pitch * DOT_SHARES[0];
+	const size = PITCH * DOT_SHARES[0];
 	const style = useAnimatedStyle(() => {
 		const letter = active.get();
 		const away = letter === null ? 2 : Math.min(2, Math.abs(index - letter));
@@ -67,7 +59,7 @@ function Dot({
 	});
 
 	return (
-		<View className="items-center justify-center" style={{ height: pitch }}>
+		<View className="items-center justify-center" style={{ height: PITCH }}>
 			<Animated.View
 				style={[{ borderRadius: size / 2, height: size, width: size }, style]}
 			/>
@@ -75,19 +67,18 @@ function Dot({
 	);
 }
 
-/** The letter beside the finger. All of them are drawn, and slide into view. */
-function Bubble({
-	active,
-	letters,
-	pitch,
-}: {
+interface BubbleProps {
 	active: Active;
 	letters: readonly string[];
-	pitch: number;
-}) {
+	/** How much smaller the dots are than with room for all of them. */
+	share: SharedValue<number>;
+}
+
+/** The letter beside the finger. All of them are drawn, and slide into view. */
+function Bubble({ active, letters, share }: BubbleProps) {
 	const bubble = useAnimatedStyle(() => ({
 		opacity: active.get() === null ? 0 : 1,
-		transform: [{ translateY: (active.get() ?? 0) * pitch }],
+		transform: [{ translateY: (active.get() ?? 0) * PITCH * share.get() }],
 	}));
 	const strip = useAnimatedStyle(() => ({
 		transform: [{ translateY: -(active.get() ?? 0) * BUBBLE_SIZE }],
@@ -101,7 +92,7 @@ function Bubble({
 			style={[
 				{
 					height: BUBBLE_SIZE,
-					top: (pitch - BUBBLE_SIZE) / 2,
+					top: (PITCH - BUBBLE_SIZE) / 2,
 					width: BUBBLE_SIZE,
 				},
 				bubble,
@@ -128,6 +119,8 @@ function Bubble({
 }
 
 interface Props {
+	/** Above the list, under the grabber. */
+	headerHeight: number;
 	letters: readonly string[];
 	location: CurrentPosition["status"];
 	onArrow: () => void;
@@ -138,6 +131,7 @@ interface Props {
 }
 
 export function LetterRail({
+	headerHeight,
 	letters,
 	location,
 	onArrow,
@@ -154,32 +148,36 @@ export function LetterRail({
 	/** Where VoiceOver is up to. */
 	const [spoken, setSpoken] = useState(0);
 
-	// Worked out from the screen, not measured. The sheet's content shrinks while
-	// the keyboard is up, which is as soon as this tab is picked.
-	const sheetHeight = height - insets.top;
-	// Spaced to fit at the lowest height, where there's least room.
-	const room =
-		sheetHeight * SHEET_LOW_SHARE -
-		SHEET_HANDLE_HEIGHT -
-		TAB_BAR_CLEARANCE -
-		ARROW_HEIGHT;
-	const pitch = Math.max(MIN_PITCH, Math.min(MAX_PITCH, room / letters.length));
-	const railHeight = ARROW_HEIGHT + pitch * letters.length;
+	// Worked out from the screen, not measured. The drawer's content shrinks while
+	// the keyboard is up, which is as soon as Search is picked.
+	const drawerHeight = height - insets.top;
+	const covered = GRABBER_HEIGHT + headerHeight;
+	const dotsHeight = PITCH * letters.length;
 
-	// Stays centred in what can be seen, above the tab bar or the keyboard, as
-	// the sheet moves.
-	const follow = useAnimatedStyle(() => {
+	/** What can be seen of the list, above the tab bar or the keyboard. */
+	const visible = useDerivedValue(() => {
 		// The keyboard's height arrives as a negative offset.
-		const covered = Math.max(
+		const below = Math.max(
 			TAB_BAR_CLEARANCE,
 			SEARCH_FIELD_CLEARANCE - keyboard.height.get()
 		);
-		const visible =
-			sheetHeight - animatedPosition.get() - SHEET_HANDLE_HEIGHT - covered;
+		return drawerHeight - animatedPosition.get() - covered - below;
+	});
+	const share = useDerivedValue(() =>
+		Math.max(SMALLEST, Math.min(1, (visible.get() - ARROW_HEIGHT) / dotsHeight))
+	);
+	// Stays centred in what can be seen, and all of it in view, as the drawer moves.
+	const follow = useAnimatedStyle(() => {
+		const railHeight = ARROW_HEIGHT + dotsHeight * share.get();
 		return {
-			transform: [{ translateY: Math.max(0, (visible - railHeight) / 2) }],
+			transform: [
+				{ translateY: Math.max(0, (visible.get() - railHeight) / 2) },
+			],
 		};
 	});
+	const shrink = useAnimatedStyle(() => ({
+		transform: [{ scale: share.get() }],
+	}));
 
 	const slide = useMemo(() => {
 		const pass = (index: number) => {
@@ -189,14 +187,14 @@ export function LetterRail({
 		const lift = (index: number) => onPick(letters[index]);
 		const track = ({ y }: { y: number }) => {
 			"worklet";
-			const index = Math.floor(y / pitch);
+			const index = Math.floor(y / PITCH);
 			const letter = Math.max(0, Math.min(letters.length - 1, index));
 			if (letter !== active.get()) {
 				active.set(letter);
 				scheduleOnRN(pass, letter);
 			}
 		};
-		// Takes the touch at once, so sliding here never drags the sheet.
+		// Takes the touch at once, so sliding here never drags the drawer.
 		return Gesture.Pan()
 			.minDistance(0)
 			.shouldCancelWhenOutside(false)
@@ -210,7 +208,7 @@ export function LetterRail({
 					scheduleOnRN(lift, letter);
 				}
 			});
-	}, [active, letters, onPick, onSlide, pitch]);
+	}, [active, letters, onPick, onSlide]);
 
 	return (
 		// A little wider than the gap beside the cards, so it's easy to hit. The
@@ -234,9 +232,9 @@ export function LetterRail({
 					/>
 				</Pressable>
 				<View>
-					<Bubble active={active} letters={letters} pitch={pitch} />
+					<Bubble active={active} letters={letters} share={share} />
 					<GestureDetector gesture={slide}>
-						<View
+						<Animated.View
 							accessibilityActions={[
 								{ name: "increment" },
 								{ name: "decrement" },
@@ -255,11 +253,12 @@ export function LetterRail({
 								setSpoken(next);
 								onPick(letters[next]);
 							}}
+							style={[{ transformOrigin: "top" }, shrink]}
 						>
 							{letters.map((letter, index) => (
-								<Dot active={active} index={index} key={letter} pitch={pitch} />
+								<Dot active={active} index={index} key={letter} />
 							))}
-						</View>
+						</Animated.View>
 					</GestureDetector>
 				</View>
 			</Animated.View>

@@ -1,7 +1,7 @@
 /** What the app says about a trip. */
 import { tightChanges } from "@pinfire/trips/limits";
 import { MINUTE_MS, toSydney } from "@pinfire/trips/sydney-time";
-import type { Goal, Trip, Weekday } from "@pinfire/trips/trip";
+import type { Goal, Trip, Weekday, When } from "@pinfire/trips/trip";
 
 import { clockTime, minutesBetween, timeOfDay } from "../clock";
 import type { Journey, Ride } from "../journey";
@@ -49,6 +49,11 @@ export const DAY_NAMES = [
 	"Saturday",
 ] as const;
 
+export const GOAL_NAMES: Record<Goal["kind"], string> = {
+	"arrive-by": "Be there by",
+	"depart-around": "Leave around",
+};
+
 const DAY_SETS: Record<string, string> = {
 	"0123456": "Every day",
 	"12345": "Weekdays",
@@ -61,6 +66,9 @@ export const daysWords = (days: readonly Weekday[]): string => {
 	const set = DAY_SETS[inOrder.join("")] ?? DAY_SETS[[...days].sort().join("")];
 	if (set) {
 		return set;
+	}
+	if (inOrder.length === 1) {
+		return `${DAY_NAMES[inOrder[0]]}s`;
 	}
 	return inOrder.length > MOST_DAYS_NAMED
 		? `${inOrder.length} days a week`
@@ -75,7 +83,24 @@ export const stationsWords = ({ from, to }: Pick<Trip, "from" | "to">) =>
 	`${stationName(from)} to ${stationName(to)}`;
 
 const DAY_MS = 24 * HOUR * MINUTE_MS;
+const WEEK_DAYS = 7;
+const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
 const dayOf = (at: number) => Math.floor(toSydney(at) / DAY_MS);
+
+/** Such as "Tomorrow", "Saturday" or "Sat 16 Jan". */
+const dayWords = (at: number, now: number): string => {
+	const ahead = dayOf(at) - dayOf(now);
+	const date = new Date(toSydney(at));
+	const name = DAY_NAMES[date.getUTCDay()];
+	if (ahead >= WEEK_DAYS) {
+		return `${name.slice(0, 3)} ${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`;
+	}
+	return ["Today", "Tomorrow"][ahead] ?? name;
+};
+
+/** Such as "Tomorrow, 9:00 am", or "Weekdays, 9:00 am" for one that repeats. */
+export const whenWords = (when: When, run: number, now: number): string =>
+	`${"days" in when ? daysWords(when.days) : dayWords(run, now)}, ${pickedTime(when.goal.time)}`;
 
 /** Such as "Tomorrow, Martin Place by 9:00". */
 export const tripWords = (
@@ -84,13 +109,7 @@ export const tripWords = (
 	now: number
 ): string => {
 	const words = `${stationName(to)} ${goal.kind === "arrive-by" ? "by" : "around"} ${timeOfDay(goal.time)}`;
-	const ahead = dayOf(run) - dayOf(now);
-	if (ahead === 0) {
-		return words;
-	}
-	const day =
-		ahead === 1 ? "Tomorrow" : DAY_NAMES[new Date(toSydney(run)).getUTCDay()];
-	return `${day}, ${words}`;
+	return dayOf(run) === dayOf(now) ? words : `${dayWords(run, now)}, ${words}`;
 };
 
 /** Such as "platform 3", for the middle of a sentence. */
@@ -108,19 +127,19 @@ export const trainTime = ({ legs }: Pick<Journey, "legs">): string =>
 	clockTime(ridesOf(legs)[0].departs);
 
 const landing = (arrives: number, { kind }: Goal, run: number): Words[] => {
-	const time = clockTime(arrives);
+	const time = strong(clockTime(arrives));
 	if (kind !== "arrive-by") {
-		return [plain("In at "), strong(time), plain(".")];
+		return [plain("In at "), time];
 	}
 	const early = minutesBetween(arrives, run);
 	if (early === 0) {
-		return [plain("In right on "), strong(time), plain(".")];
+		return [plain("In right on "), time];
 	}
 	return [
 		plain("In at "),
-		strong(time),
+		time,
 		plain(
-			`, ${duration(Math.abs(early))}\u00A0${early > 0 ? "early" : "late"}.`
+			`, ${duration(Math.abs(early))}\u00A0${early > 0 ? "early" : "late"}`
 		),
 	];
 };
@@ -151,26 +170,34 @@ export const planWords = (
 		strong(trainTime(journey)),
 		plain(` from ${platform}. `),
 		...landing(arrives, goal, run),
+		plain("."),
 	];
 };
 
-export const pickWords = ({ journey, pick }: Plan): string => {
-	const time = trainTime(journey);
-	return {
-		safe: `The ${time}, the safe one`,
-		"too-late": `The ${time}`,
-		usual: `Your ${time}`,
-	}[pick];
-};
+/** Such as "The 8:12, suggested". */
+export const pickWords = ({ journey, pick }: Plan): string =>
+	`The ${trainTime(journey)}${pick === "safe" ? ", suggested" : ""}`;
 
 /** When a listed train gets in, next to the rider's time. */
 export const arrivalWords = (
 	{ arrives }: Option,
-	{ kind }: Goal,
+	goal: Goal,
 	run: number
-): string => {
-	const late = kind === "arrive-by" ? minutesBetween(run, arrives) : 0;
-	return late > 0 ? `${duration(late)}\u00A0late` : `In ${clockTime(arrives)}`;
+): string =>
+	landing(arrives, goal, run)
+		.map(({ text }) => text)
+		.join("");
+
+/** Such as "39 min, change at Central". */
+export const rideWords = ({ arrives, departs, legs }: Option): string => {
+	const [, ...changes] = ridesOf(legs);
+	const length = duration(minutesBetween(departs, arrives));
+	if (changes.length === 0) {
+		return `${length}, no changes`;
+	}
+	return changes.length === 1
+		? `${length}, change at ${stationName(changes[0].from)}`
+		: `${length}, ${changes.length} changes`;
 };
 
 /** What missing the train costs. */

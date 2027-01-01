@@ -3,6 +3,7 @@ import { assert, describe, expect, it } from "vitest";
 import { readSettings } from "../settings";
 import {
 	at,
+	changing,
 	HORNSBY,
 	journey,
 	MARTIN_PLACE,
@@ -19,7 +20,9 @@ import {
 	pickedTime,
 	pickWords,
 	planWords,
+	rideWords,
 	tripWords,
+	whenWords,
 } from "./words";
 
 const BY_NINE = { kind: "arrive-by", time: 540 } as const;
@@ -60,7 +63,7 @@ describe("a plan in words", () => {
 		expect(words).toBe(
 			"For the 8:04 from platform 3. In at 8:44, 16 min early."
 		);
-		expect(pick).toBe("The 8:04, the safe one");
+		expect(pick).toBe("The 8:04, suggested");
 		expect(miss).toBe("Miss it and the 8:12 gets you in at 8:48.");
 	});
 
@@ -94,7 +97,7 @@ describe("a plan in words", () => {
 			["08:30", "10:05"],
 		] as const;
 		const late = await planned(trains, 8 * 60 + 30);
-		expect(late.pick).toBe("Your 8:30");
+		expect(late.pick).toBe("The 8:30");
 		expect(late.words).toBe(
 			"For the 8:30 from platform 3. In at 10:05, 1 h 5 min late."
 		);
@@ -108,10 +111,14 @@ describe("a plan in words", () => {
 			["08:30", "09:10"],
 		]);
 		const [early, late] = plan.trains;
-		expect(plain(arrivalWords(early, BY_NINE, NINE))).toBe("In 8:50");
-		expect(plain(arrivalWords(late, BY_NINE, NINE))).toBe("10 min late");
+		expect(plain(arrivalWords(early, BY_NINE, NINE))).toBe(
+			"In at 8:50, 10 min early"
+		);
+		expect(plain(arrivalWords(late, BY_NINE, NINE))).toBe(
+			"In at 9:10, 10 min late"
+		);
 		expect(plain(arrivalWords(late, AROUND_EIGHT, at("08:00")))).toBe(
-			"In 9:10"
+			"In at 9:10"
 		);
 	});
 });
@@ -142,10 +149,29 @@ it("describes a tight change, checked or not", () => {
 	expect(changeWords(option, HORNSBY)).toEqual([]);
 });
 
+it("says how long a ride is and where it changes", () => {
+	const words = (trip: ReturnType<typeof journey>) =>
+		plain(
+			rideWords({
+				...trip,
+				arrivalsIfMissed: new Map(),
+				arrivesIfChangeMissed: null,
+			})
+		);
+	expect(words(journey(ride("08:00", "08:40")))).toBe("40 min, no changes");
+	const [first, second] = changing("08:00", "08:20", "08:25", "08:40").legs;
+	assert(first.mode !== "walk" && second.mode !== "walk");
+	expect(words(journey(first, second))).toBe("40 min, change at Chatswood");
+	expect(words(journey(first, second, ride("08:45", "09:02")))).toBe(
+		"1 h 2 min, 2 changes"
+	);
+});
+
 it("names the days", () => {
 	expect(daysWords([5, 1, 2, 3, 4])).toBe("Weekdays");
 	expect(daysWords([0, 6])).toBe("Weekends");
 	expect(daysWords([0, 1, 2, 3, 4, 5, 6])).toBe("Every day");
+	expect(daysWords([6])).toBe("Saturdays");
 	expect(daysWords([0, 2, 1])).toBe("Mon, Tue, Sun");
 	expect(daysWords([1, 2, 3, 0])).toBe("4 days a week");
 });
@@ -159,6 +185,23 @@ it("says which day a trip is for", () => {
 	expect(tripWords(trip, NINE, at("07:00") - 3 * 86_400_000)).toBe(
 		"Monday, Martin Place by 9:00"
 	);
+});
+
+it("says when a trip is for, in full", () => {
+	const DAY = 86_400_000;
+	const once = { date: "2027-01-04", goal: BY_NINE };
+	const said = (daysAhead: number) =>
+		plain(whenWords(once, NINE, at("07:00") - daysAhead * DAY));
+	expect([0, 1, 2, 7].map(said)).toEqual([
+		"Today, 9:00 am",
+		"Tomorrow, 9:00 am",
+		"Monday, 9:00 am",
+		"Mon 4 Jan, 9:00 am",
+	]);
+	const weekly = { days: [1, 2, 3, 4, 5] as const, goal: BY_NINE };
+	expect(
+		plain(whenWords({ ...weekly, days: [...weekly.days] }, NINE, at("07:00")))
+	).toBe("Weekdays, 9:00 am");
 });
 
 it("writes times and lengths of time", () => {

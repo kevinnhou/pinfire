@@ -2,7 +2,9 @@ import { NativeTabs } from "expo-router/unstable-native-tabs";
 import { useThemeColor } from "heroui-native";
 import type { ImageSourcePropType } from "react-native";
 
-import { MapTabs } from "@/components/map-sheet";
+import { MapTabs } from "@/components/map-tabs";
+import { missingStation } from "@/lib/draft";
+import { useDraft } from "@/stores/draft-store";
 
 interface TabImageIcon {
 	label: string;
@@ -50,10 +52,15 @@ const transparent = { backgroundColor: "transparent" } as const;
 export default function TabsLayout() {
 	const themeColourAccent = useThemeColor("accent");
 	const themeColourForeground = useThemeColor("foreground");
+	// The panel for putting a trip together goes where the tab bar was.
+	const isPlanning = useDraft(
+		({ draft }) => draft !== null && missingStation(draft) === null
+	);
 
 	return (
 		<MapTabs>
 			<NativeTabs
+				hidden={isPlanning}
 				iconColor={{
 					default: themeColourForeground,
 					selected: themeColourAccent,

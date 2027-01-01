@@ -8,22 +8,9 @@ import type { Spot } from "../playback/map-space";
 import { toSpot } from "../playback/map-space";
 import { stationName } from "../playback/stations";
 import type { TracedRide } from "../playback/traced";
+import type { Projection, Window } from "./map-view";
 import type { Option } from "./plan";
 import { changeWords, platformName } from "./words";
-
-/** How spots on the flat map land on the screen, in points. */
-export interface Projection {
-	scale: number;
-	x: number;
-	y: number;
-}
-
-/** The part of the screen that's clear of words and controls. */
-export interface Window {
-	bottom: number;
-	top: number;
-	width: number;
-}
 
 export interface RouteLabel {
 	at: Spot;
@@ -65,54 +52,27 @@ export const routeSpots = (rides: readonly TracedRide[]): Spot[] =>
 			.map(toSpot);
 	});
 
-/** The corners of a box around a route. */
-export const cornersOf = (spots: readonly Spot[]): [Spot, Spot] => {
-	const xs = spots.map(([x]) => x);
-	const ys = spots.map(([, y]) => y);
-	return [
-		[Math.min(...xs), Math.min(...ys)],
-		[Math.max(...xs), Math.max(...ys)],
-	];
-};
-
-/** From where the map shows two spots. */
-export const projectionOf = (
-	[a, b]: readonly [Spot, Spot],
-	[onA, onB]: readonly [{ x: number; y: number }, { x: number; y: number }]
-): Projection => {
-	const scale =
-		Math.hypot(onB.x - onA.x, onB.y - onA.y) /
-		Math.hypot(b[0] - a[0], b[1] - a[1]);
-	return { scale, x: onA.x - a[0] * scale, y: onA.y - a[1] * scale };
-};
-
 /**
- * Where the rider gets on, changes and gets off, in that order. `isFull` adds
- * platforms, and what missing a tight change means. `tracks` has the way each
- * ride goes, which may come from another train on the same route.
+ * Where the rider gets on, changes and gets off, in that order, with what
+ * missing a tight change means. `tracks` has the way each ride goes, which may
+ * come from another train on the same route.
  */
 export const routeLabels = (
 	journey: Option,
-	tracks: readonly TracedRide[],
-	isFull: boolean
+	tracks: readonly TracedRide[]
 ): RouteLabel[] => {
 	const spotAt = ({ route: { points, spacing } }: TracedRide, at: number) =>
 		toSpot(points[Math.round(at / spacing)]);
 	const last = lastOf(tracks);
 	return [
-		...ridesOf(journey.legs).map((ride, index) => {
-			const name = stationName(ride.from);
-			return {
-				at: spotAt(tracks[index], tracks[index].route.stops[0]),
-				lines: isFull
-					? [
-							`${name}, ${platformName(ride)}`,
-							...(index > 0 ? changeWords(journey, ride.from) : []),
-						]
-					: [name],
-				time: clockTime(ride.departs),
-			};
-		}),
+		...ridesOf(journey.legs).map((ride, index) => ({
+			at: spotAt(tracks[index], tracks[index].route.stops[0]),
+			lines: [
+				`${stationName(ride.from)}, ${platformName(ride)}`,
+				...(index > 0 ? changeWords(journey, ride.from) : []),
+			],
+			time: clockTime(ride.departs),
+		})),
 		{
 			at: spotAt(last, lastOf(last.route.stops)),
 			lines: [stationName(lastOf(journey.legs).to)],
@@ -149,6 +109,9 @@ const pastEdges = (
 	Math.max(0, top - y) +
 	Math.max(0, y + height - bottom);
 
+const isInView = ({ x, y }: Box, { bottom, top, width }: Window): boolean =>
+	x >= 0 && x <= width && y >= top && y <= bottom;
+
 /** Every place beside a station that a label could go. */
 const placesFor = (
 	{ lines, time }: RouteLabel,
@@ -173,7 +136,8 @@ const placesFor = (
 
 /**
  * Puts each label beside its station, where it covers the least of the route and
- * the other labels. Changes come last, and are left out if there's no room.
+ * the other labels. Changes come last, and are left out if there's no room. So
+ * is any station the rider has moved out of view.
  */
 export const placeLabels = (
 	labels: readonly RouteLabel[],
@@ -202,7 +166,11 @@ export const placeLabels = (
 	const ends = [numbered[0], lastOf(numbered)];
 	for (const { index, label } of [...ends, ...numbered.slice(1, -1)]) {
 		const isEnd = index === 0 || index === labels.length - 1;
-		const [best] = placesFor(label, onScreen(label.at))
+		const spot = onScreen(label.at);
+		if (!isInView(spot, window)) {
+			continue;
+		}
+		const [best] = placesFor(label, spot)
 			.map((box) => ({ box, cost: costOf(box) }))
 			.sort((a, b) => a.cost - b.cost);
 		if (isEnd || best.cost < COSTS.off) {

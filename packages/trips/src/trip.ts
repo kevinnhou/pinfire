@@ -12,12 +12,24 @@ export interface Goal {
 	time: number;
 }
 
-export interface Trip {
+/** A trip on a single day. */
+export interface Once {
+	/** The day the goal's time falls on in Sydney, such as 2027-01-04. */
+	date: string;
+}
+
+/** A trip that comes round every week. */
+export interface Weekly {
 	/** The days the goal's time falls on. */
 	days: Weekday[];
+}
+
+/** When a trip is for. */
+export type When = { goal: Goal } & (Once | Weekly);
+
+export type Trip = When & {
 	/** TfNSW stop ID. */
 	from: string;
-	goal: Goal;
 	/** TfNSW stop ID. */
 	to: string;
 	/**
@@ -25,21 +37,23 @@ export interface Trip {
 	 * Sydney. Without one, they get a suggestion.
 	 */
 	usual?: number;
-}
+};
 
-/** The next moment a trip's goal comes round, if it has any days. */
-export const nextRun = (
-	{ days, goal }: Pick<Trip, "days" | "goal">,
-	now: number
-): number | undefined => {
+/** The next moment a trip's goal comes round, unless that was the last. */
+export const nextRun = (when: When, now: number): number | undefined => {
+	const time = when.goal.time * MINUTE_MS;
+	if ("date" in when) {
+		const at = fromSydney(Date.parse(when.date) + time);
+		return at > now ? at : undefined;
+	}
 	const clock = toSydney(now);
 	const midnight = clock - (clock % DAY_MS);
 
 	// Up to 7, as a weekly trip that has just run is next due this day next week.
 	for (let ahead = 0; ahead <= 7; ahead += 1) {
-		const run = midnight + ahead * DAY_MS + goal.time * MINUTE_MS;
+		const run = midnight + ahead * DAY_MS + time;
 		const at = fromSydney(run);
-		if (at > now && days.includes(new Date(run).getUTCDay() as Weekday)) {
+		if (at > now && when.days.includes(new Date(run).getUTCDay() as Weekday)) {
 			return at;
 		}
 	}

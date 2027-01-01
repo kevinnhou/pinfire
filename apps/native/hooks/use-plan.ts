@@ -16,56 +16,64 @@ export interface Planned {
 export interface PlanSearch {
 	hasFailed: boolean;
 	isSearching: boolean;
-	/** The last one found, which stays until there's another. */
+	/** The last one found, which stays until the next search is over. */
 	planned?: Planned;
 	retry: () => void;
 }
 
-/** Keeps a trip's plan up to date as the trip or the rider's settings change. */
+const isSameWay = (a: PlannedTrip, b: PlannedTrip) =>
+	a.from === b.from && a.to === b.to;
+
+/**
+ * Keeps a plan up to date as the trip, the `run` it's for or the rider's
+ * settings change. Trains before `earliest` have gone, so it's left out for a
+ * train they may be on already.
+ */
 export function usePlan(
-	{ from, goal, to, usual }: PlannedTrip,
-	run: number
+	trip: PlannedTrip | undefined,
+	run: number | undefined,
+	earliest?: number
 ): PlanSearch {
 	const settings = useSettings();
 	const [attempt, setAttempt] = useState(0);
-	const { kind, time } = goal;
 	const request = useMemo(
-		() => ({
-			attempt,
-			run,
-			settings,
-			trip: { from, goal: { kind, time }, to, usual },
-		}),
-		[attempt, from, kind, run, settings, time, to, usual]
+		() =>
+			trip && run !== undefined
+				? { attempt, earliest, run, settings, trip }
+				: null,
+		[attempt, earliest, run, settings, trip]
 	);
 	const [answer, setAnswer] = useState<{
 		hasFailed: boolean;
 		planned?: Planned;
-		request: typeof request;
+		request: NonNullable<typeof request>;
 	} | null>(null);
 
 	useEffect(() => {
+		if (!request) {
+			return;
+		}
 		let isWanted = true;
 		const search = async () => {
-			const { trip } = request;
 			try {
 				const plan = await planTrip(
-					trip,
+					request.trip,
 					request.run,
 					request.settings,
-					findJourneys
+					findJourneys,
+					request.earliest
 				);
 				if (isWanted) {
-					const planned = { goal: trip.goal, plan, run: request.run };
-					setAnswer({ hasFailed: false, planned, request });
+					const { goal } = request.trip;
+					setAnswer({
+						hasFailed: false,
+						planned: { goal, plan, run: request.run },
+						request,
+					});
 				}
 			} catch {
 				if (isWanted) {
-					setAnswer((last) => ({
-						hasFailed: true,
-						planned: last?.planned,
-						request,
-					}));
+					setAnswer({ hasFailed: true, request });
 				}
 			}
 		};
@@ -75,11 +83,16 @@ export function usePlan(
 		};
 	}, [request]);
 
-	const isSearching = answer?.request !== request;
+	const isSearching = request !== null && answer?.request !== request;
+	// The last answer stands in for the next, unless it was for another way.
+	const last =
+		answer && request && isSameWay(answer.request.trip, request.trip)
+			? answer
+			: null;
 	return {
-		hasFailed: !isSearching && answer.hasFailed,
+		hasFailed: !isSearching && last?.hasFailed === true,
 		isSearching,
-		planned: answer?.planned,
-		retry: () => setAttempt((last) => last + 1),
+		planned: last?.planned,
+		retry: () => setAttempt((made) => made + 1),
 	};
 }

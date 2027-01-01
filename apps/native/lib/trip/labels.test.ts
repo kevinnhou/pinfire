@@ -4,14 +4,10 @@ import { TIGHT_CHANGE } from "../playback/fixtures";
 import type { Spot } from "../playback/map-space";
 import { traceLegs } from "../playback/traced";
 import { at } from "./fixtures";
-import type { RouteLabel, Window } from "./labels";
-import {
-	cornersOf,
-	placeLabels,
-	projectionOf,
-	routeLabels,
-	routeSpots,
-} from "./labels";
+import type { RouteLabel } from "./labels";
+import { placeLabels, routeLabels, routeSpots } from "./labels";
+import type { Window } from "./map-view";
+import { cornersOf } from "./map-view";
 
 const AS_IS = { scale: 1, x: 0, y: 0 };
 const SCREEN: Window = { bottom: 600, top: 300, width: 400 };
@@ -45,12 +41,11 @@ it("says when this train runs, on track from another one", () => {
 		legs: later,
 	};
 
-	const labels = routeLabels(journey, tracks, true);
+	const labels = routeLabels(journey, tracks);
 	expect(labels.map(({ time }) => time)).toEqual(["7:59", "8:40", "8:42"]);
 	expect(labels[1].lines.map((text) => text.replaceAll("\u00A0", " "))).toEqual(
 		["Central, platform 16", "3 min to change", "Miss it, in at 8:52"]
 	);
-	expect(routeLabels(journey, tracks, false)[1].lines).toEqual(["Central"]);
 
 	const spots = routeSpots(tracks);
 	const [[left, top], [right, bottom]] = cornersOf(spots);
@@ -60,21 +55,6 @@ it("says when this train runs, on track from another one", () => {
 		expect(spot[1]).toBeGreaterThanOrEqual(top - 0.001);
 		expect(spot[1]).toBeLessThanOrEqual(bottom + 0.001);
 	}
-});
-
-it("works out where the map puts everything from two places", () => {
-	expect(
-		projectionOf(
-			[
-				[0, 0],
-				[3, 4],
-			],
-			[
-				{ x: 10, y: 20 },
-				{ x: 40, y: 60 },
-			]
-		)
-	).toEqual({ scale: 10, x: 10, y: 20 });
 });
 
 it("keeps labels off the line, each other and the edges", () => {
@@ -135,4 +115,16 @@ it("leaves out a change with no room, but never an end", () => {
 	expect(shown).toContain("Station 0");
 	expect(shown).toContain("Station 4");
 	expect(placed.length).toBeLessThan(5);
+});
+
+it("leaves out a station the rider has moved out of view", () => {
+	const route = line([100, 340], [300, 560]);
+	const labels = [label([100, 340], "Hornsby"), label([300, 560], "Central")];
+	const shown = (projection: typeof AS_IS) =>
+		placeLabels(labels, route, projection, SCREEN).map(
+			({ lines: [name] }) => name
+		);
+	expect(shown(AS_IS)).toEqual(["Hornsby", "Central"]);
+	expect(shown({ scale: 1, x: 0, y: -60 })).toEqual(["Central"]);
+	expect(shown({ scale: 1, x: 150, y: 0 })).toEqual(["Hornsby"]);
 });

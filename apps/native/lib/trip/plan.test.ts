@@ -40,11 +40,12 @@ const AROUND_EIGHT: PlannedTrip = {
 const plan = async (
 	trip: PlannedTrip,
 	find = timetable(QUARTER_HOURLY),
-	saved: object = {}
+	saved: object = {},
+	earliest?: number
 ) => {
 	const hour = `${String(trip.goal.time / 60).padStart(2, "0")}:00`;
 	const settings = readSettings(JSON.stringify(saved));
-	const planned = await planTrip(trip, at(hour), settings, find);
+	const planned = await planTrip(trip, at(hour), settings, find, earliest);
 	return planned;
 };
 
@@ -63,6 +64,24 @@ describe("without a usual train", () => {
 		expect(planned.journey.departs).toBe(at("08:00"));
 		expect(planned.backup?.departs).toBe(at("08:15"));
 		expect(planned.lateIfMissed).toBe(0);
+	});
+
+	it("never suggests or lists a train that has left", async () => {
+		const now = at("08:05");
+		const late = await found(BY_NINE, undefined, {}, now);
+		expect(late.journey.departs).toBe(at("08:15"));
+		expect(timesOf(late.trains)).toEqual(["8:15", "8:30", "8:45", "9:00"]);
+		const around = await found(AROUND_EIGHT, undefined, {}, now);
+		expect(around.journey.departs).toBeGreaterThan(now);
+	});
+
+	it("says which one it suggests, even when they pick another", async () => {
+		const { journey: theirs, suggested } = await found({
+			...BY_NINE,
+			usual: 7 * 60 + 45,
+		});
+		expect(theirs.departs).toBe(at("07:45"));
+		expect(suggested?.departs).toBe(at("08:00"));
 	});
 
 	it("lists the trains around it, late ones too", async () => {

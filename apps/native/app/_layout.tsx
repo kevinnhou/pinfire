@@ -29,22 +29,12 @@ function CloseButton() {
 			accessibilityLabel="Close"
 			accessibilityRole="button"
 			className="size-11 items-center justify-center active:opacity-50"
-			onPress={() => router.dismissTo("/")}
+			onPress={() => router.dismissTo("/search")}
 		>
 			<X color={ink} size={22} strokeWidth={1.5} />
 		</Pressable>
 	);
 }
-
-const TRIP_SCREENS = ["trip/to", "trip/from", "trip/plan"] as const;
-
-/** They draw right up to the top, under the way back. */
-const tripScreen = {
-	headerBackButtonDisplayMode: "minimal",
-	headerStyle: { backgroundColor: "transparent" },
-	headerTransparent: true,
-	title: "",
-} as const;
 
 function StackLayout() {
 	const ink = useThemeColor("foreground");
@@ -73,9 +63,6 @@ function StackLayout() {
 					title: "Settings",
 				}}
 			/>
-			{TRIP_SCREENS.map((name) => (
-				<Stack.Screen key={name} name={name} options={tripScreen} />
-			))}
 		</Stack>
 	);
 }

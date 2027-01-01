@@ -34,6 +34,8 @@ export interface Plan extends UsualTrain<Option> {
 	 * - `too-late`: the first there is, as none gets in on time
 	 */
 	pick: "safe" | "too-late" | "usual";
+	/** The one they'd get without picking any. */
+	suggested?: Option;
 	/** The ones around it, one a minute, in order. */
 	trains: Option[];
 	/** The rider's usual train doesn't run on this day. */
@@ -94,6 +96,8 @@ const searchAfter = (
 
 /** Where the answers come from, and which of them the rider would take. */
 interface Timetable {
+	/** Trains before this have gone. */
+	earliest: number;
 	find: Find;
 	isUsable: (journey: Journey) => boolean;
 	to: string;
@@ -165,7 +169,7 @@ interface Results {
 const searchArrivingBy = async (
 	deadline: number,
 	from: string,
-	{ find, isUsable, to }: Timetable,
+	{ earliest, find, isUsable, to }: Timetable,
 	check: (found: Journey[]) => Promise<Option[]>
 ): Promise<Results> => {
 	const before = await find({ at: deadline, from, kind: "arrive-by", to });
@@ -173,7 +177,7 @@ const searchArrivingBy = async (
 		(journey) => journey.arrives <= deadline && isUsable(journey)
 	);
 	const searchLater = async () => {
-		const at = searchAfter(inTime, before, deadline);
+		const at = Math.max(earliest, searchAfter(inTime, before, deadline));
 		const after = await find({ at, from, kind: "depart-around", to });
 		return { after, options: await check(after) };
 	};
@@ -218,21 +222,23 @@ const searchFromUsual = async (
 /**
  * Searches as often as the trip needs: again just after the last train in time,
  * to see what missing it costs, from the rider's usual train, and from each
- * tight change that matters. Rejects if the timetable can't be reached.
+ * tight change that matters. Rejects if the timetable can't be reached. It
+ * never suggests a train that left before `earliest`.
  */
 export const planTrip = async (
 	trip: PlannedTrip,
 	run: number,
 	settings: Settings,
-	find: Find
+	find: Find,
+	earliest = 0
 ): Promise<NoPlan | Plan> => {
 	const { from, goal, to, usual } = trip;
 	const { kind } = goal;
 	const isArriving = kind === "arrive-by";
 	const deadline = isArriving ? run - settings.arriveEarly * MINUTE_MS : run;
-	const isUsable = ({ legs }: Journey) =>
-		isKnown(legs, STATIONS) && isWithin(legs, settings);
-	const timetable = { find, isUsable, to };
+	const isUsable = ({ departs, legs }: Journey) =>
+		departs >= earliest && isKnown(legs, STATIONS) && isWithin(legs, settings);
+	const timetable = { earliest, find, isUsable, to };
 
 	// Only the ones in time can be picked as the safe one.
 	const check = (journeys: Journey[]) =>
@@ -247,7 +253,7 @@ export const planTrip = async (
 				)
 		);
 	const searchAround = async (): Promise<Results> => {
-		const at = run - settings.early * MINUTE_MS;
+		const at = Math.max(earliest, run - settings.early * MINUTE_MS);
 		const around = await find({ at, from, kind, to });
 		return { found: around, options: await check(around) };
 	};
@@ -318,6 +324,7 @@ export const planTrip = async (
 		...outlook,
 		backupIsUnchecked: fromUsual === null && !outlook.backup,
 		pick,
+		suggested: safe ?? first,
 		trains: listAround(options, safe ?? first ?? followed, followed),
 		usualIsMissing: usual !== undefined && !theirs,
 	};

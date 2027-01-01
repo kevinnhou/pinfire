@@ -20,7 +20,7 @@ export interface TravelTime {
 
 /** How long the rider takes to get to a station, to be there by a moment. */
 export function useTravelTime(
-	stationId: string,
+	stationId: string | undefined,
 	arriveAt: number | undefined,
 	position: Position | undefined
 ): TravelTime {
@@ -33,7 +33,7 @@ export function useTravelTime(
 	} | null>(null);
 
 	useEffect(() => {
-		const station = STATIONS.get(stationId);
+		const station = stationId && STATIONS.get(stationId);
 		if (travel === "set" || !(position && station) || arriveAt === undefined) {
 			return;
 		}

@@ -2,13 +2,13 @@ import { STATION_DATA } from "../data/stations.gen";
 import type { Station, StationDistance } from "./stations";
 import { searchStations } from "./stations";
 
-/** Draws the nearest stations in its header, so it has no rows of its own. */
-export const NEARBY = "nearby";
+/** The ones to offer first. Drawn in its header, so it has no rows of its own. */
+export const TOP = "top";
 export const MATCHES = "matches";
 
 export interface Section {
 	data: Station[];
-	/** `NEARBY`, `MATCHES` or a letter. */
+	/** `TOP`, `MATCHES` or a letter. */
 	key: string;
 }
 
@@ -30,23 +30,35 @@ const byLetter = (stations: readonly Station[]): Section[] => {
 const A_TO_Z = byLetter(STATION_DATA.stations);
 export const LETTERS = A_TO_Z.map(({ key }) => key);
 
+interface Choices {
+	/** A station to leave out, by its TfNSW stop ID. */
+	except?: string;
+	/** Whether there are any to offer first. */
+	hasTop: boolean;
+	nearestFirst?: readonly StationDistance[];
+}
+
 /**
- * Every station from A to Z, or the ones that match what's typed. Nearby goes
- * on top of A to Z once it's known, and stands in when nothing matches.
+ * Every station from A to Z, or the ones that match what's typed. The ones to
+ * offer first go on top of A to Z, and stand in when nothing matches.
  */
 export const stationSections = (
 	query: string,
-	nearestFirst: readonly StationDistance[] | undefined
+	{ except, hasTop, nearestFirst }: Choices
 ): Section[] => {
-	const nearby = nearestFirst ? [{ data: [], key: NEARBY }] : [];
+	const isListed = ({ id }: Station) => id !== except;
+	const top = hasTop ? [{ data: [], key: TOP }] : [];
 	if (!query.trim()) {
-		return [...nearby, ...A_TO_Z];
+		const letters = except
+			? byLetter(STATION_DATA.stations.filter(isListed))
+			: A_TO_Z;
+		return [...top, ...letters];
 	}
 	// Searching in distance order puts the closest of equal matches first.
 	const stations =
 		nearestFirst?.map(({ station }) => station) ?? STATION_DATA.stations;
-	const matches = searchStations(stations, query);
-	return matches.length > 0 ? [{ data: matches, key: MATCHES }] : nearby;
+	const matches = searchStations(stations, query).filter(isListed);
+	return matches.length > 0 ? [{ data: matches, key: MATCHES }] : top;
 };
 
 interface Cell {
