@@ -1,28 +1,72 @@
 import { Link } from "expo-router";
 import { useThemeColor } from "heroui-native";
 import { Settings } from "lucide-react-native";
-import { Pressable } from "react-native";
+import type { ReactNode } from "react";
+import { Pressable, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { EmptyTab } from "@/components/empty-tab";
+import { PlainTab } from "@/components/map-sheet";
+import { CurrentTrip } from "@/components/trip/current-trip";
+import { FirstTrip } from "@/components/trip/first-trip";
+import { useMinute } from "@/hooks/use-minute";
+import { upNext } from "@/lib/trips";
+import { useTrips } from "@/stores/trips-store";
 
-function SettingsLink() {
+function Header({ children }: { children: ReactNode }) {
 	const ink = useThemeColor("foreground");
+	const insets = useSafeAreaInsets();
 
 	return (
-		<Link asChild href="/settings">
-			<Pressable
-				accessibilityLabel="Settings"
-				accessibilityRole="button"
-				className="-mr-2.5 size-11 items-center justify-center active:opacity-50"
-			>
-				<Settings color={ink} size={22} strokeWidth={1.5} />
-			</Pressable>
-		</Link>
+		<View
+			className="flex-row items-center justify-between gap-3 pr-3 pl-6"
+			style={{ paddingTop: insets.top }}
+		>
+			{children}
+			<Link asChild href="/settings">
+				<Pressable
+					accessibilityLabel="Settings"
+					accessibilityRole="button"
+					className="size-11 items-center justify-center active:opacity-50"
+				>
+					<Settings color={ink} size={22} strokeWidth={1.5} />
+				</Pressable>
+			</Link>
+		</View>
 	);
 }
 
-const settingsLink = <SettingsLink />;
+const header = (title: ReactNode) => <Header>{title}</Header>;
 
 export default function PulseScreen() {
-	return <EmptyTab action={settingsLink} title="Pulse" />;
+	const now = useMinute();
+	const next = upNext(
+		useTrips((s) => s.trips),
+		now
+	);
+
+	return (
+		<PlainTab>
+			{next ? (
+				<CurrentTrip
+					header={header}
+					// Another trip starts from nothing, not from the last one's train.
+					key={next.trip.id}
+					now={now}
+					run={next.run}
+					trip={next.trip}
+				/>
+			) : (
+				<FirstTrip
+					header={header(
+						<Text
+							className="text-foreground/70 font-body text-[17px]"
+							maxFontSizeMultiplier={1.3}
+						>
+							Pulse
+						</Text>
+					)}
+				/>
+			)}
+		</PlainTab>
+	);
 }

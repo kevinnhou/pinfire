@@ -1,0 +1,137 @@
+import { assert, expect, it } from "vitest";
+
+import { TIGHT_CHANGE } from "../playback/fixtures";
+import type { Spot } from "../playback/map-space";
+import { traceLegs } from "../playback/traced";
+import { at } from "./fixtures";
+import type { RouteLabel, Window } from "./labels";
+import {
+	cornersOf,
+	placeLabels,
+	projectionOf,
+	routeLabels,
+	routeSpots,
+} from "./labels";
+
+const AS_IS = { scale: 1, x: 0, y: 0 };
+const SCREEN: Window = { bottom: 600, top: 300, width: 400 };
+
+const label = (spot: Spot, ...lines: string[]): RouteLabel => ({
+	at: spot,
+	lines,
+	time: "8:04",
+});
+const line = (from: Spot, to: Spot): Spot[] =>
+	Array.from({ length: 50 }, (_, i) => [
+		from[0] + ((to[0] - from[0]) * i) / 49,
+		from[1] + ((to[1] - from[1]) * i) / 49,
+	]);
+
+it("says when this train runs, on track from another one", () => {
+	const tracks = traceLegs(TIGHT_CHANGE.legs)?.filter(
+		(leg) => leg.mode !== "walk"
+	);
+	assert.isDefined(tracks);
+	const later = TIGHT_CHANGE.legs.map((leg) => ({
+		...leg,
+		arrives: leg.arrives + 600_000,
+		departs: leg.departs + 600_000,
+	}));
+	const journey = {
+		arrives: later[1].arrives,
+		arrivesIfChangeMissed: at("08:52"),
+		departs: later[0].departs,
+		legs: later,
+	};
+
+	const labels = routeLabels(journey, tracks, true);
+	expect(labels.map(({ time }) => time)).toEqual(["7:59", "8:40", "8:42"]);
+	expect(labels[1].lines.map((text) => text.replaceAll("\u00A0", " "))).toEqual(
+		["Central, platform 16", "3 min to change", "Miss it, in at 8:52"]
+	);
+	expect(routeLabels(journey, tracks, false)[1].lines).toEqual(["Central"]);
+
+	const spots = routeSpots(tracks);
+	const [[left, top], [right, bottom]] = cornersOf(spots);
+	for (const { at: spot } of labels) {
+		expect(spot[0]).toBeGreaterThanOrEqual(left - 0.001);
+		expect(spot[0]).toBeLessThanOrEqual(right + 0.001);
+		expect(spot[1]).toBeGreaterThanOrEqual(top - 0.001);
+		expect(spot[1]).toBeLessThanOrEqual(bottom + 0.001);
+	}
+});
+
+it("works out where the map puts everything from two places", () => {
+	expect(
+		projectionOf(
+			[
+				[0, 0],
+				[3, 4],
+			],
+			[
+				{ x: 10, y: 20 },
+				{ x: 40, y: 60 },
+			]
+		)
+	).toEqual({ scale: 10, x: 10, y: 20 });
+});
+
+it("keeps labels off the line, each other and the edges", () => {
+	const route = line([100, 340], [300, 560]);
+	const placed = placeLabels(
+		[
+			label([100, 340], "Hornsby"),
+			label([200, 450], "Chatswood"),
+			label([300, 560], "Martin Place"),
+		],
+		route,
+		AS_IS,
+		SCREEN
+	);
+	expect(placed).toHaveLength(3);
+	for (const box of placed) {
+		expect(box.x).toBeGreaterThanOrEqual(0);
+		expect(box.x + box.width).toBeLessThanOrEqual(SCREEN.width);
+		expect(box.y).toBeGreaterThanOrEqual(SCREEN.top);
+		expect(box.y + box.height).toBeLessThanOrEqual(SCREEN.bottom);
+		const covered = route.filter(
+			([x, y]) =>
+				x > box.x &&
+				x < box.x + box.width &&
+				y > box.y &&
+				y < box.y + box.height
+		);
+		expect(covered).toHaveLength(0);
+		for (const other of placed) {
+			const isClear =
+				other === box ||
+				other.x >= box.x + box.width ||
+				box.x >= other.x + other.width ||
+				other.y >= box.y + box.height ||
+				box.y >= other.y + other.height;
+			expect(isClear).toBe(true);
+		}
+	}
+});
+
+it("leaves out a change with no room, but never an end", () => {
+	const crowded: Spot[] = [
+		[200, 440],
+		[201, 441],
+		[202, 442],
+		[203, 443],
+		[204, 444],
+	];
+	const placed = placeLabels(
+		crowded.map((spot, index) =>
+			label(spot, `Station ${index}`, "4 min to change", "Miss it, in at 8:52")
+		),
+		crowded,
+		AS_IS,
+		SCREEN
+	);
+	const shown = placed.map(({ lines: [name] }) => name);
+	expect(shown).toContain("Station 0");
+	expect(shown).toContain("Station 4");
+	expect(placed.length).toBeLessThan(5);
+});

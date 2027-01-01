@@ -3,6 +3,7 @@ import { memo } from "react";
 import { Text, View } from "react-native";
 
 import { LineBands } from "@/components/line-bands";
+import { StationCard } from "@/components/station-card";
 import type { Station } from "@/lib/stations";
 
 const GAP = 6;
@@ -20,26 +21,21 @@ export const rowHeight = (fontScale: number): number =>
  */
 const MAX_NAME_SCALE = 1.05;
 
-/** What VoiceOver reads for a station. */
-export const describeStation = (
-	{ lines, name }: Station,
-	distance?: string
-): string =>
-	`${name}, lines ${lines.join(", ")}${distance ? `, ${distance} away` : ""}`;
-
 interface Props {
 	distance?: string;
 	height: number;
+	/** Makes the card a button. */
+	onPress?: (station: Station) => void;
 	station: Station;
 }
 
-function Row({ distance, height, station }: Props) {
+function Row({ distance, height, onPress, station }: Props) {
 	return (
-		<View
-			accessibilityLabel={describeStation(station, distance)}
-			accessible
-			className="px-3"
-			style={{ height }}
+		<StationCard
+			distance={distance}
+			onPress={onPress}
+			station={station}
+			style={{ height, paddingHorizontal: 12 }}
 		>
 			<View
 				className="bg-surface-secondary overflow-hidden rounded-2xl"
@@ -64,7 +60,7 @@ function Row({ distance, height, station }: Props) {
 					) : null}
 				</View>
 			</View>
-		</View>
+		</StationCard>
 	);
 }
 

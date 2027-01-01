@@ -10,9 +10,17 @@ export const minuteOf = (at: number): number => {
 export const minutesBetween = (from: number, to: number): number =>
 	minuteOf(to) - minuteOf(from);
 
-/** What Sydney's clocks show, such as 7:50. */
-export const clockTime = (at: number): string => {
-	const clock = new Date(toSydney(minuteOf(at) * MINUTE_MS));
-	const hour = (clock.getUTCHours() + 11) % 12;
-	return `${hour + 1}:${String(clock.getUTCMinutes()).padStart(2, "0")}`;
+/** Minutes after midnight as a clock shows them, such as 7:50. */
+export const timeOfDay = (minutes: number): string => {
+	const hour = (Math.floor(minutes / 60) + 11) % 12;
+	return `${hour + 1}:${String(minutes % 60).padStart(2, "0")}`;
 };
+
+/** How many minutes after midnight it is in Sydney. */
+export const minuteOfDay = (at: number): number => {
+	const clock = new Date(toSydney(minuteOf(at) * MINUTE_MS));
+	return clock.getUTCHours() * 60 + clock.getUTCMinutes();
+};
+
+/** What Sydney's clocks show, such as 7:50. */
+export const clockTime = (at: number): string => timeOfDay(minuteOfDay(at));

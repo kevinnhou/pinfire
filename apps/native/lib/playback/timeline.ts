@@ -7,15 +7,14 @@
  */
 
 import { MINUTE_MS } from "@pinfire/trips/sydney-time";
+import type { Ride, Walk } from "../journey";
 import { lastOf } from "../last-of";
-
 import { toVec } from "../track";
 import type { Spot } from "./map-space";
 import { toSpot } from "./map-space";
 import type { MapTrack } from "./map-track";
 import { mapTrackOf } from "./map-track";
 import { clamp, mix } from "./maths";
-import type { Ride, Walk } from "./morning";
 import { RUN_ON_METRES } from "./route";
 import type { TracedMorning, TracedRide } from "./traced";
 

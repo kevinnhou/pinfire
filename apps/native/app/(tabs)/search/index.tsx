@@ -3,9 +3,8 @@ import type { BottomSheetSectionListMethods } from "@gorhom/bottom-sheet";
 import { BottomSheetSectionList } from "@gorhom/bottom-sheet";
 import { Stack } from "expo-router";
 import { useThemeColor } from "heroui-native";
-import { SearchX } from "lucide-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Linking, Text, useWindowDimensions, View } from "react-native";
+import { Linking, Text, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { SearchBarCommands } from "react-native-screens";
 
@@ -18,6 +17,7 @@ import {
 	useTabLocation,
 } from "@/components/map-sheet";
 import { NEARBY_COUNT, Nearby, nearbyHeight } from "@/components/nearby";
+import { NoMatches } from "@/components/no-matches";
 import {
 	MAX_FONT_SCALE,
 	rowHeight,
@@ -46,19 +46,6 @@ const KEEP_PLACE = { autoscrollToTopThreshold: 0, minIndexForVisible: 0 };
  * their cards can be drawn, and trying to draw them all makes the rail stutter.
  */
 const JUMP_GAP_MS = 100;
-
-function NoMatches() {
-	const muted = useThemeColor("muted");
-
-	return (
-		<View className="items-center gap-3 py-8">
-			<SearchX color={muted} size={36} strokeWidth={1.5} />
-			<Text className="text-foreground font-body text-[20px]">
-				No stations found
-			</Text>
-		</View>
-	);
-}
 
 export default function SearchIndex() {
 	const sheet = useRef<BottomSheet>(null);

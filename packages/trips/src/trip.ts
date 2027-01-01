@@ -20,6 +20,11 @@ export interface Trip {
 	goal: Goal;
 	/** TfNSW stop ID. */
 	to: string;
+	/**
+	 * When the train they always catch leaves, in minutes after midnight in
+	 * Sydney. Without one, they get a suggestion.
+	 */
+	usual?: number;
 }
 
 /** The next moment a trip's goal comes round, if it has any days. */

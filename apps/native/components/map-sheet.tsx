@@ -3,7 +3,7 @@ import BottomSheet from "@gorhom/bottom-sheet";
 import { useIsFocused, usePathname } from "expo-router";
 import { useThemeColor } from "heroui-native";
 import type { ReactNode, Ref } from "react";
-import { createContext, use, useCallback, useMemo } from "react";
+import { createContext, use, useCallback, useEffect, useMemo } from "react";
 import type { ViewProps } from "react-native";
 import { Text, useWindowDimensions, View } from "react-native";
 import type { SharedValue } from "react-native-reanimated";
@@ -85,14 +85,12 @@ export function MapTabs({ children }: { children: ReactNode }) {
 }
 
 interface Props {
-	/** Sits at the end of the title's line. */
-	action?: ReactNode;
 	children: ReactNode;
 	ref?: Ref<BottomSheet>;
 	title?: string;
 }
 
-export function MapSheet({ action, children, ref, title }: Props) {
+export function MapSheet({ children, ref, title }: Props) {
 	const insets = useSafeAreaInsets();
 	const surface = useThemeColor("surface");
 	const sheetTop = use(SheetTop);
@@ -108,19 +106,16 @@ export function MapSheet({ action, children, ref, title }: Props) {
 					<View className="bg-separator h-1 w-9 rounded-full" />
 				</View>
 				{title ? (
-					<View className="mt-1 mb-2 flex-row items-center justify-between">
-						<Text
-							accessibilityRole="header"
-							className="text-foreground font-body text-[32px] leading-[38px] tracking-[-0.6px]"
-						>
-							{title}
-						</Text>
-						{action}
-					</View>
+					<Text
+						accessibilityRole="header"
+						className="text-foreground font-body mt-1 mb-2 text-[32px] leading-[38px] tracking-[-0.6px]"
+					>
+						{title}
+					</Text>
 				) : null}
 			</View>
 		),
-		[action, title]
+		[title]
 	);
 
 	return (
@@ -150,4 +145,18 @@ export function MapSheet({ action, children, ref, title }: Props) {
 			</BottomSheet>
 		</View>
 	);
+}
+
+/** A tab without a sheet. It covers the shared map, and takes every touch. */
+export function PlainTab({ children }: { children: ReactNode }) {
+	const sheetTop = use(SheetTop);
+	const isFocused = useIsFocused();
+
+	useEffect(() => {
+		if (isFocused) {
+			sheetTop?.set(0);
+		}
+	}, [isFocused, sheetTop]);
+
+	return <View className="bg-surface flex-1">{children}</View>;
 }

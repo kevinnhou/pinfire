@@ -1,0 +1,215 @@
+import { assert, describe, expect, it, vi } from "vitest";
+
+import { clockTime, minuteOfDay } from "../clock";
+import { readSettings } from "../settings";
+import {
+	at,
+	CHATSWOOD,
+	changing,
+	HORNSBY,
+	journey,
+	MARTIN_PLACE,
+	ride,
+	timetable,
+} from "./fixtures";
+import type { PlannedTrip } from "./plan";
+import { planTrip } from "./plan";
+
+const QUARTER_HOURLY = [
+	["07:15", "07:55"],
+	["07:30", "08:10"],
+	["07:45", "08:25"],
+	["08:00", "08:40"],
+	["08:15", "08:55"],
+	["08:30", "09:10"],
+	["08:45", "09:25"],
+	["09:00", "09:40"],
+	["09:15", "09:55"],
+].map(([departs, arrives]) => journey(ride(departs, arrives)));
+
+const BY_NINE: PlannedTrip = {
+	from: HORNSBY,
+	goal: { kind: "arrive-by", time: 9 * 60 },
+	to: MARTIN_PLACE,
+};
+const AROUND_EIGHT: PlannedTrip = {
+	...BY_NINE,
+	goal: { kind: "depart-around", time: 8 * 60 },
+};
+
+const plan = async (
+	trip: PlannedTrip,
+	find = timetable(QUARTER_HOURLY),
+	saved: object = {}
+) => {
+	const hour = `${String(trip.goal.time / 60).padStart(2, "0")}:00`;
+	const settings = readSettings(JSON.stringify(saved));
+	const planned = await planTrip(trip, at(hour), settings, find);
+	return planned;
+};
+
+const found = async (...args: Parameters<typeof plan>) => {
+	const planned = await plan(...args);
+	assert(planned.pick !== "none");
+	return planned;
+};
+const timesOf = (trains: readonly { departs: number }[]) =>
+	trains.map(({ departs }) => clockTime(departs));
+
+describe("without a usual train", () => {
+	it("picks the one with another in time behind it", async () => {
+		const planned = await found(BY_NINE);
+		expect(planned.pick).toBe("safe");
+		expect(planned.journey.departs).toBe(at("08:00"));
+		expect(planned.backup?.departs).toBe(at("08:15"));
+		expect(planned.lateIfMissed).toBe(0);
+	});
+
+	it("lists the trains around it, late ones too", async () => {
+		const { trains } = await found(BY_NINE);
+		expect(timesOf(trains)).toEqual([
+			"7:30",
+			"7:45",
+			"8:00",
+			"8:15",
+			"8:30",
+			"8:45",
+		]);
+	});
+
+	it("gets there as early as the rider likes, if it can", async () => {
+		const early = { arriveEarly: 10 };
+		const planned = await found(BY_NINE, timetable(QUARTER_HOURLY), early);
+		expect(planned.journey.departs).toBe(at("07:45"));
+
+		const only = timetable([journey(ride("08:15", "08:55"))]);
+		const closest = await found(BY_NINE, only, early);
+		expect(closest.pick).toBe("safe");
+		expect(closest.journey.departs).toBe(at("08:15"));
+	});
+
+	it("gives the first to arrive when none is in time", async () => {
+		const late = timetable([
+			journey(ride("08:30", "09:10")),
+			journey(ride("08:45", "09:25")),
+		]);
+		const planned = await found(BY_NINE, late);
+		expect(planned.pick).toBe("too-late");
+		expect(planned.minutesLate).toBe(10);
+	});
+
+	it("takes the closest around a time, if only just before it", async () => {
+		const planned = await found(AROUND_EIGHT);
+		expect(planned.journey.departs).toBe(at("08:00"));
+	});
+
+	it("says when there's no train, and when the settings rule them out", async () => {
+		expect(await plan(BY_NINE, timetable([]))).toEqual({
+			pick: "none",
+			ruledOut: false,
+		});
+		const intercity = timetable([
+			journey(ride("08:00", "08:40", { mode: "intercity" })),
+		]);
+		expect(await plan(BY_NINE, intercity, { intercity: false })).toEqual({
+			pick: "none",
+			ruledOut: true,
+		});
+	});
+
+	it("fails when the timetable can't be reached", async () => {
+		const offline = () => Promise.reject(new Error("Offline"));
+		await expect(plan(BY_NINE, offline)).rejects.toThrow("Offline");
+	});
+});
+
+describe("a tight change", () => {
+	const metros = ["08:32", "08:42", "08:52", "09:02"].map((departs, index) =>
+		journey(
+			ride(departs, ["08:44", "08:54", "09:04", "09:14"][index], {
+				from: CHATSWOOD,
+				line: "M1",
+				mode: "metro",
+			})
+		)
+	);
+	const trains = [
+		changing("07:55", "08:20", "08:32", "08:44"),
+		changing("08:05", "08:39", "08:42", "08:54"),
+		changing("08:25", "08:49", "08:52", "09:04"),
+	];
+
+	it("is looked up, and counts when missing it makes them late", async () => {
+		const find = vi.fn(timetable([...trains, ...metros]));
+		const planned = await found(BY_NINE, find);
+		expect(planned.journey.departs).toBe(at("07:55"));
+		const fromChange = find.mock.calls.filter(
+			([{ from }]) => from === CHATSWOOD
+		);
+		expect(fromChange).toHaveLength(1);
+	});
+
+	it("is looked up for the train they follow, however late it gets in", async () => {
+		const usual = 8 * 60 + 25;
+		const planned = await found(
+			{ ...BY_NINE, usual },
+			timetable([...trains, ...metros])
+		);
+		expect(planned.journey.arrivesIfChangeMissed).toBe(at("09:14"));
+		expect(planned.lateIfChangeMissed).toBe(14);
+	});
+
+	it("only stops a suggestion when it can't be looked up", async () => {
+		const timetabled = timetable([...trains, ...metros]);
+		const find: typeof timetabled = (search) =>
+			search.from === CHATSWOOD
+				? Promise.reject(new Error("Offline"))
+				: timetabled(search);
+		await expect(plan(BY_NINE, find)).rejects.toThrow();
+
+		const planned = await found({ ...BY_NINE, usual: 8 * 60 + 5 }, find);
+		expect(planned.pick).toBe("usual");
+		expect(planned.lateIfChangeMissed).toBe("unchecked");
+	});
+});
+
+describe("with a usual train", () => {
+	it("follows it, even late, and lists it with the others", async () => {
+		const planned = await found({ ...BY_NINE, usual: 8 * 60 + 30 });
+		expect(planned.pick).toBe("usual");
+		expect(planned.minutesLate).toBe(10);
+		expect(planned.trains).toContain(planned.journey);
+	});
+
+	it("finds one far from the time they set", async () => {
+		const early = [
+			journey(ride("05:30", "06:10")),
+			journey(ride("05:45", "06:25")),
+		];
+		const usual = minuteOfDay(at("05:30"));
+		const planned = await found(
+			{ ...BY_NINE, usual },
+			timetable([...early, ...QUARTER_HOURLY])
+		);
+		expect(planned.journey.departs).toBe(at("05:30"));
+		expect(planned.backup?.departs).toBe(at("05:45"));
+		expect(timesOf(planned.trains)[0]).toBe("5:30");
+	});
+
+	it("warns when it goes past their settings", async () => {
+		const intercity = journey(ride("08:05", "08:42", { mode: "intercity" }));
+		const planned = await found(
+			{ ...BY_NINE, usual: 8 * 60 + 5 },
+			timetable([...QUARTER_HOURLY.slice(0, 4), intercity]),
+			{ intercity: false }
+		);
+		expect(planned.journey.departs).toBe(at("08:05"));
+		expect(planned.breaks).toEqual(["intercity"]);
+	});
+
+	it("says so when it doesn't run that day", async () => {
+		const planned = await found({ ...BY_NINE, usual: 8 * 60 + 7 });
+		expect(planned.usualIsMissing).toBe(true);
+		expect(planned.pick).toBe("safe");
+	});
+});

@@ -7,9 +7,10 @@ import { memo } from "react";
 import { Text, View } from "react-native";
 
 import { LineBands, TAG_WIDTH } from "@/components/line-bands";
-import { describeStation, MAX_FONT_SCALE } from "@/components/station-row";
+import { StationCard } from "@/components/station-card";
+import { MAX_FONT_SCALE } from "@/components/station-row";
 import { wrappedNameSize } from "@/lib/name-size";
-import type { StationDistance } from "@/lib/stations";
+import type { Station, StationDistance } from "@/lib/stations";
 import { formatDistance } from "@/lib/stations";
 
 /** From the closest station to the furthest. */
@@ -39,6 +40,7 @@ interface CardProps extends StationDistance {
 	depth: (typeof DEPTHS)[number];
 	fontScale: number;
 	isClosest: boolean;
+	onPress?: (station: Station) => void;
 }
 
 function NearbyCard({
@@ -46,6 +48,7 @@ function NearbyCard({
 	fontScale,
 	isClosest,
 	metres,
+	onPress,
 	station,
 }: CardProps) {
 	const height = depth.height * growth(fontScale);
@@ -58,9 +61,10 @@ function NearbyCard({
 		: depth.name;
 
 	return (
-		<View
-			accessibilityLabel={describeStation(station, distance)}
-			accessible
+		<StationCard
+			distance={distance}
+			onPress={onPress}
+			station={station}
 			style={{ height }}
 		>
 			<LineBands
@@ -104,16 +108,18 @@ function NearbyCard({
 					</Text>
 				</View>
 			</View>
-		</View>
+		</StationCard>
 	);
 }
 
 interface Props {
 	fontScale: number;
+	/** Makes each card a button. */
+	onPress?: (station: Station) => void;
 	stations: readonly StationDistance[];
 }
 
-function NearbyStations({ fontScale, stations }: Props) {
+function NearbyStations({ fontScale, onPress, stations }: Props) {
 	return (
 		<View className="px-3" style={{ height: nearbyHeight(fontScale) }}>
 			<View
@@ -127,6 +133,7 @@ function NearbyStations({ fontScale, stations }: Props) {
 						isClosest={index === 0}
 						key={station.id}
 						metres={metres}
+						onPress={onPress}
 						station={station}
 					/>
 				))}

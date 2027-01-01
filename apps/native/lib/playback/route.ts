@@ -1,11 +1,11 @@
 /** Finds the track a train runs along, from the stations it stops at. */
 import { NETWORK } from "../../data/network.gen";
 import { STATION_DATA } from "../../data/stations.gen";
+import type { Ride } from "../journey";
 import { lastOf } from "../last-of";
 import type { NetworkPath } from "../network";
 import type { Vec } from "../track";
 import { between, resample } from "../track";
-import type { Ride } from "./morning";
 
 export interface Route {
 	/** Every `SAMPLE_METRES` or so. Runs on past both ends of the ride. */
@@ -147,7 +147,13 @@ const findHops = (): Map<string, Hop[]> => {
 	return hops;
 };
 
-const HOPS = findHops();
+let knownHops: Map<string, Hop[]> | undefined;
+
+/** Slow the first time, so it waits until there's a train to draw. */
+const hopsFrom = (station: string): Hop[] => {
+	knownHops ??= findHops();
+	return knownHops.get(station) ?? [];
+};
 
 const METRO_LINES = new Set(
 	STATION_DATA.lines.filter(({ mode }) => mode === "metro").map(({ id }) => id)
@@ -176,7 +182,7 @@ const hopsBetween = (from: string, to: string, service: Service): Hop[] => {
 			return way.hops;
 		}
 		waiting.delete(way);
-		for (const hop of HOPS.get(way.station) ?? []) {
+		for (const hop of hopsFrom(way.station)) {
 			const metres = Math.abs(hop.to - hop.from);
 			const track = NETWORK.paths[hop.path].line;
 			const cost = way.cost + metres * costPerMetre(track, service);
@@ -266,7 +272,7 @@ const hopAfter = (
 ): Hop | undefined => {
 	const heading = headingOf(points);
 	let best: { hop: Hop; turn: number } | undefined;
-	for (const hop of HOPS.get(station) ?? []) {
+	for (const hop of hopsFrom(station)) {
 		if (hop.path === path && hop.from === to && hop.to !== from) {
 			return hop;
 		}

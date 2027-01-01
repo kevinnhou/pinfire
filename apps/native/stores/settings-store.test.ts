@@ -23,8 +23,8 @@ const fail = () => {
 /** The store as it is after a launch. */
 const launch = async () => {
 	vi.resetModules();
-	const { useSettings } = await import("./settings-store");
-	return useSettings;
+	const { changeSettings, useSettings } = await import("./settings-store");
+	return { change: changeSettings, getState: useSettings.getState };
 };
 
 const lastSaved = () => JSON.parse(setItem.mock.lastCall?.[1]);
@@ -37,7 +37,7 @@ describe("useSettings", () => {
 
 	it("saves a change beside what was there", async () => {
 		const settings = await launch();
-		settings.getState().change({ intercity: false });
+		settings.change({ intercity: false });
 		expect(settings.getState()).toMatchObject({
 			earliness: 7,
 			intercity: false,
@@ -56,7 +56,7 @@ describe("useSettings", () => {
 	it("shows what was saved instead of changing it unseen", async () => {
 		getItem.mockImplementationOnce(fail);
 		const settings = await launch();
-		settings.getState().change({ earliness: 3 });
+		settings.change({ earliness: 3 });
 		expect(settings.getState().earliness).toBe(7);
 		expect(setItem).not.toHaveBeenCalled();
 		expect(alert).toHaveBeenCalledOnce();
@@ -65,7 +65,7 @@ describe("useSettings", () => {
 	it("changes nothing when it still can't read", async () => {
 		getItem.mockImplementation(fail);
 		const settings = await launch();
-		settings.getState().change({ intercity: false });
+		settings.change({ intercity: false });
 		expect(settings.getState().intercity).toBe(true);
 		expect(setItem).not.toHaveBeenCalled();
 		expect(alert).toHaveBeenCalledOnce();
@@ -74,7 +74,7 @@ describe("useSettings", () => {
 	it("doesn't show a change it couldn't save", async () => {
 		setItem.mockImplementation(fail);
 		const settings = await launch();
-		settings.getState().change({ intercity: false });
+		settings.change({ intercity: false });
 		expect(settings.getState().intercity).toBe(true);
 		expect(alert).toHaveBeenCalledOnce();
 	});
