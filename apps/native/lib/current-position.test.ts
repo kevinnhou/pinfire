@@ -85,15 +85,38 @@ it("forgets the rider without asking when Allow Once runs out on another tab", a
 	expect(prompt).not.toHaveBeenCalled();
 });
 
-it("doesn't ask or show anything once the rider has left Search", async () => {
-	const lookup = Promise.withResolvers<Location.LocationPermissionResponse>();
-	check.mockReturnValue(lookup.promise);
+it.each([granted, undetermined])(
+	"stops after leaving Search with permission $status",
+	async (result) => {
+		const lookup = Promise.withResolvers<Location.LocationPermissionResponse>();
+		check.mockReturnValue(lookup.promise);
+		const { controller, done, shown } = read(true);
+		controller.abort();
+		lookup.resolve(result);
+		await done;
+		expect(prompt).not.toHaveBeenCalled();
+		expect(lastKnown).not.toHaveBeenCalled();
+		expect(locate).not.toHaveBeenCalled();
+		expect(shown).toEqual([]);
+	}
+);
+
+it("stops after the permission prompt if Search is no longer open", async () => {
+	check.mockResolvedValue(undetermined);
+	const prompted = Promise.withResolvers<void>();
+	const choice = Promise.withResolvers<Location.LocationPermissionResponse>();
+	prompt.mockImplementationOnce(() => {
+		prompted.resolve();
+		return choice.promise;
+	});
 	const { controller, done, shown } = read(true);
+	await prompted.promise;
 	controller.abort();
-	lookup.resolve(undetermined);
+	choice.resolve(granted);
 	await done;
-	expect(prompt).not.toHaveBeenCalled();
-	expect(shown).toEqual([]);
+	expect(shown).toEqual([{ status: "unknown" }]);
+	expect(lastKnown).not.toHaveBeenCalled();
+	expect(locate).not.toHaveBeenCalled();
 });
 
 it("says when location isn't allowed", async () => {
