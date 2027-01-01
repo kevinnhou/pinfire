@@ -1,0 +1,18 @@
+Pod::Spec.new do |s|
+  s.name           = 'TravelTime'
+  s.version        = '1.0.0'
+  s.summary        = 'Asks Apple Maps how long it takes to get to a station'
+  s.description    = 'Walking and driving times between two places, from Apple Maps'
+  s.author         = 'PINFIRE'
+  s.homepage       = 'https://github.com/kevinnhou/pinfire'
+  s.platforms      = { :ios => '16.4' }
+  s.swift_version  = '5.9'
+  s.source         = { :git => '' }
+  s.static_framework = true
+
+  s.dependency 'ExpoModulesCore'
+  s.frameworks     = 'MapKit'
+
+  s.source_files = '**/*.swift'
+  s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES' }
+end
