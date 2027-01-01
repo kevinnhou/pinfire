@@ -18,7 +18,7 @@ function Words({ detail, label }: RowProps) {
 		<View className="min-w-40 flex-1 gap-0.5">
 			<Text className="text-foreground font-body text-[17px]">{label}</Text>
 			{detail ? (
-				<Text className="text-muted font-body text-[14px] leading-[19px]">
+				<Text className="text-foreground/70 font-body text-[14px] leading-[19px]">
 					{detail}
 				</Text>
 			) : null}
