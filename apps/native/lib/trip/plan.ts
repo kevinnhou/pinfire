@@ -34,7 +34,7 @@ export interface Plan extends UsualTrain<Option> {
 	 * - `too-late`: the first there is, as none gets in on time
 	 */
 	pick: "safe" | "too-late" | "usual";
-	/** The one they'd get without picking any. */
+	/** The one they'd get without picking any. Nothing if a search for it failed. */
 	suggested?: Option;
 	/** The ones around it, one a minute, in order. */
 	trains: Option[];
@@ -162,6 +162,8 @@ const checkChanges = async (
 /** Journeys as they were found, and the ones the rider would take as options. */
 interface Results {
 	found: Journey[];
+	/** Whether every search worked. The app can't pick a train without them all. */
+	isWhole: boolean;
 	options: Option[];
 }
 
@@ -178,14 +180,20 @@ const searchArrivingBy = async (
 	);
 	const searchLater = async () => {
 		const at = Math.max(earliest, searchAfter(inTime, before, deadline));
-		const after = await find({ at, from, kind: "depart-around", to });
-		return { after, options: await check(after) };
+		try {
+			const after = await find({ at, from, kind: "depart-around", to });
+			return { after, options: await check(after) };
+		} catch {
+			// The rider's own train may already be among the others.
+			return null;
+		}
 	};
 	// Each round of searches is a second the rider waits, so these share one.
 	const [early, later] = await Promise.all([check(before), searchLater()]);
 	return {
-		found: [...before, ...later.after],
-		options: [...early, ...later.options],
+		found: [...before, ...(later?.after ?? [])],
+		isWhole: later !== null,
+		options: [...early, ...(later?.options ?? [])],
 	};
 };
 
@@ -236,8 +244,10 @@ export const planTrip = async (
 	const { kind } = goal;
 	const isArriving = kind === "arrive-by";
 	const deadline = isArriving ? run - settings.arriveEarly * MINUTE_MS : run;
-	const isUsable = ({ departs, legs }: Journey) =>
-		departs >= earliest && isKnown(legs, STATIONS) && isWithin(legs, settings);
+	const canCatch = ({ departs, legs }: Journey) =>
+		departs >= earliest && isKnown(legs, STATIONS);
+	const isUsable = (journey: Journey) =>
+		canCatch(journey) && isWithin(journey.legs, settings);
 	const timetable = { earliest, find, isUsable, to };
 
 	// Only the ones in time can be picked as the safe one.
@@ -255,9 +265,9 @@ export const planTrip = async (
 	const searchAround = async (): Promise<Results> => {
 		const at = Math.max(earliest, run - settings.early * MINUTE_MS);
 		const around = await find({ at, from, kind, to });
-		return { found: around, options: await check(around) };
+		return { found: around, isWhole: true, options: await check(around) };
 	};
-	const { found, options } = await (isArriving
+	const { found, isWhole, options } = await (isArriving
 		? searchArrivingBy(deadline, from, timetable, check)
 		: searchAround());
 	const fromUsual = await searchFromUsual(trip, run, options, find);
@@ -292,30 +302,33 @@ export const planTrip = async (
 	};
 
 	const theirs = findUsual();
-	let safe: Option | undefined;
+	const findSuggested = (): Pick<Plan, "pick" | "suggested"> => {
+		if (!isWhole) {
+			throw new Error(
+				"What leaves after the last in time couldn't be looked up"
+			);
+		}
+		const safe = pickSafe();
+		const [first] = [...options].sort(byArrival);
+		return { pick: safe ? "safe" : "too-late", suggested: safe ?? first };
+	};
+	let pick: Plan["pick"] = "usual";
+	let suggested: Option | undefined;
 	try {
-		safe = pickSafe();
+		({ pick, suggested } = findSuggested());
 	} catch (error) {
-		// A tight change couldn't be checked. They still hear about their own train.
+		// They still hear about their own train.
 		if (!theirs) {
 			throw error;
 		}
 	}
 
-	const [first] = [...options].sort(byArrival);
-	const picked = theirs ?? safe ?? first;
+	const picked = theirs ?? suggested;
 	if (!picked) {
-		return {
-			pick: "none",
-			ruledOut: found.some(({ legs }) => isKnown(legs, STATIONS)),
-		};
+		return { pick: "none", ruledOut: found.some(canCatch) };
 	}
 
 	const followed = await checkChanges(picked, timetable);
-	let pick: Plan["pick"] = safe ? "safe" : "too-late";
-	if (theirs) {
-		pick = "usual";
-	}
 	const near = theirs
 		? [...options, ...(fromUsual ?? []).filter(isUsable).map(toOption)]
 		: options;
@@ -323,9 +336,9 @@ export const planTrip = async (
 	return {
 		...outlook,
 		backupIsUnchecked: fromUsual === null && !outlook.backup,
-		pick,
-		suggested: safe ?? first,
-		trains: listAround(options, safe ?? first ?? followed, followed),
+		pick: theirs ? "usual" : pick,
+		suggested,
+		trains: listAround(options, suggested ?? followed, followed),
 		usualIsMissing: usual !== undefined && !theirs,
 	};
 };

@@ -134,6 +134,12 @@ describe("without a usual train", () => {
 			pick: "none",
 			ruledOut: true,
 		});
+		// It has gone, which isn't down to the settings.
+		const gone = timetable([journey(ride("08:00", "08:40"))]);
+		expect(await plan(BY_NINE, gone, {}, at("08:10"))).toEqual({
+			pick: "none",
+			ruledOut: false,
+		});
 	});
 
 	it("fails when the timetable can't be reached", async () => {
@@ -208,6 +214,8 @@ describe("a tight change", () => {
 		const planned = await found({ ...BY_NINE, usual: 8 * 60 + 5 }, find);
 		expect(planned.pick).toBe("usual");
 		expect(planned.lateIfChangeMissed).toBe("unchecked");
+		expect(planned.suggested).toBeUndefined();
+		expect(planned.trains).toContain(planned.journey);
 	});
 });
 
@@ -288,6 +296,22 @@ describe("with a usual train", () => {
 				? Promise.reject(new Error("Offline"))
 				: timetabled(search);
 		await expect(plan(gone, failing)).rejects.toThrow();
+	});
+
+	it("follows it when only the first search works", async () => {
+		const timetabled = timetable(QUARTER_HOURLY);
+		const find: typeof timetabled = (search) =>
+			search.kind === "depart-around"
+				? Promise.reject(new Error("Offline"))
+				: timetabled(search);
+		const planned = await found({ ...BY_NINE, usual: 8 * 60 }, find);
+		expect(planned.journey.departs).toBe(at("08:00"));
+		expect(planned.backup?.departs).toBe(at("08:15"));
+		expect(planned.suggested).toBeUndefined();
+		// The last one found has nothing known after it.
+		const last = await found({ ...BY_NINE, usual: 8 * 60 + 15 }, find);
+		expect(last.backupIsUnchecked).toBe(true);
+		await expect(plan(BY_NINE, find)).rejects.toThrow();
 	});
 
 	it("is looked for by the clock on the night clocks change", async () => {
