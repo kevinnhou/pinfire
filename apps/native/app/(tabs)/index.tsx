@@ -9,8 +9,8 @@ import { PlainTab } from "@/components/map-sheet";
 import { CurrentTrip } from "@/components/trip/current-trip";
 import { FirstTrip } from "@/components/trip/first-trip";
 import { useMinute } from "@/hooks/use-minute";
-import { upNext } from "@/lib/trips";
-import { useTrips } from "@/stores/trips-store";
+import { inOrder, shownTrip } from "@/lib/trips";
+import { usePicked, useTrips } from "@/stores/trips-store";
 
 function Header({ children }: { children: ReactNode }) {
 	const ink = useThemeColor("foreground");
@@ -39,21 +39,25 @@ const header = (title: ReactNode) => <Header>{title}</Header>;
 
 export default function PulseScreen() {
 	const now = useMinute();
-	const next = upNext(
+	const due = inOrder(
 		useTrips((s) => s.trips),
 		now
+	);
+	const shown = shownTrip(
+		due,
+		usePicked((s) => s.picked)
 	);
 
 	return (
 		<PlainTab>
-			{next ? (
+			{shown ? (
 				<CurrentTrip
 					header={header}
 					// Another trip starts from nothing, not from the last one's train.
-					key={next.trip.id}
+					key={shown.trip.id}
 					now={now}
-					run={next.run}
-					trip={next.trip}
+					others={due.filter((trip) => trip !== shown)}
+					shown={shown}
 				/>
 			) : (
 				<FirstTrip

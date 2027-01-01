@@ -62,11 +62,34 @@ export const currentRun = (
 	return run;
 };
 
-/** The trip that comes up first. */
-export const upNext = (
-	trips: readonly SavedTrip[],
-	now: number
-): { run: number; trip: SavedTrip } | undefined =>
+/** A trip and the moment it's next for. */
+export interface DueTrip {
+	run: number;
+	trip: SavedTrip;
+}
+
+/** A trip the rider switched to. */
+export interface PickedTrip {
+	id: string;
+	/** The run that was due first at the time. Once it has passed, so has the pick. */
+	insteadOf: number;
+}
+
+/** Trips in the order they come up. */
+export const inOrder = (trips: readonly SavedTrip[], now: number): DueTrip[] =>
 	trips
 		.map((trip) => ({ run: currentRun(trip, now), trip }))
-		.sort((a, b) => a.run - b.run)[0];
+		.sort((a, b) => a.run - b.run);
+
+/** The trip to show: the one they switched to, or the one that comes up first. */
+export const shownTrip = (
+	due: readonly DueTrip[],
+	picked: PickedTrip | null
+): DueTrip | undefined => {
+	const [first] = due;
+	return (
+		(picked?.insteadOf === first?.run &&
+			due.find(({ trip }) => trip.id === picked?.id)) ||
+		first
+	);
+};

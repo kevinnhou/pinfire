@@ -1,8 +1,8 @@
 import { expect, it } from "vitest";
 
 import { at, HORNSBY, MARTIN_PLACE } from "./trip/fixtures";
-import type { SavedTrip } from "./trips";
-import { currentRun, readTrips, upNext } from "./trips";
+import type { PickedTrip, SavedTrip } from "./trips";
+import { currentRun, inOrder, readTrips, shownTrip } from "./trips";
 
 const TO_WORK: SavedTrip = {
 	days: [1, 2, 3, 4, 5],
@@ -53,10 +53,28 @@ it("moves on once a trip is over", () => {
 	expect(currentRun(HOME, at("18:00"))).toBe(at("17:30") + 86_400_000);
 });
 
+const shownAt = (time: string, picked: PickedTrip | null = null) =>
+	shownTrip(inOrder([TO_WORK, HOME], at(time)), picked)?.trip;
+
 it("shows the trip that comes up first", () => {
-	const trips = [TO_WORK, HOME];
-	expect(upNext(trips, at("07:00"))?.trip).toBe(TO_WORK);
-	expect(upNext(trips, at("10:00"))?.trip).toBe(HOME);
-	expect(upNext(trips, at("20:00"))?.trip).toBe(TO_WORK);
-	expect(upNext([], at("07:00"))).toBeUndefined();
+	expect(shownAt("07:00")).toBe(TO_WORK);
+	expect(shownAt("10:00")).toBe(HOME);
+	expect(shownAt("20:00")).toBe(TO_WORK);
+	expect(shownTrip([], null)).toBeUndefined();
+});
+
+it("keeps to the trip they switched to until the one due has passed", () => {
+	const home = { id: HOME.id, insteadOf: at("09:00") };
+	expect(shownAt("07:00", home)).toBe(HOME);
+	expect(shownAt("09:00", home)).toBe(HOME);
+	expect(shownAt("20:00", home)).toBe(TO_WORK);
+	// Yesterday's pick says nothing about today.
+	const work = { id: TO_WORK.id, insteadOf: at("17:30") - 86_400_000 };
+	expect(shownAt("10:00", work)).toBe(HOME);
+});
+
+it("goes back to the first trip when the one they switched to is deleted", () => {
+	const gone = { id: "gone", insteadOf: at("09:00") };
+	expect(shownAt("07:00", gone)).toBe(TO_WORK);
+	expect(shownTrip([], gone)).toBeUndefined();
 });

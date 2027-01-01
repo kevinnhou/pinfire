@@ -28,7 +28,7 @@ const say = (
 	if (hasFailed) {
 		return {
 			lines: ["Can't get", "the trains"],
-			words: [{ text: "Check your connection, then try again." }],
+			words: [{ text: "Check your network, then try again." }],
 		};
 	}
 	if (!planned) {

@@ -3,31 +3,61 @@ import { useRouter } from "expo-router";
 import { Menu, useThemeColor } from "heroui-native";
 import { ChevronDown } from "lucide-react-native";
 import type { ReactNode } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Alert, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { TAB_BAR_CLEARANCE, useTabLocation } from "@/components/map-sheet";
 import { TripAnswer } from "@/components/trip/trip-answer";
 import { usePlan } from "@/hooks/use-plan";
 import { useTravelTime } from "@/hooks/use-travel-time";
-import { tripWords } from "@/lib/trip/words";
-import type { SavedTrip } from "@/lib/trips";
+import { stationsWords, tripWords } from "@/lib/trip/words";
+import type { DueTrip, SavedTrip } from "@/lib/trips";
+import { deleteTrip, pickTrip } from "@/stores/trips-store";
+
+const askToDelete = (trip: SavedTrip) =>
+	Alert.alert("Delete this trip?", stationsWords(trip), [
+		{ style: "cancel", text: "Cancel" },
+		{
+			onPress: () => deleteTrip(trip.id),
+			style: "destructive",
+			text: "Delete",
+		},
+	]);
 
 interface MenuProps {
-	id: string;
-	/** Such as "Tomorrow, Martin Place by 9:00". */
-	name: string;
+	now: number;
+	others: DueTrip[];
+	shown: DueTrip;
 }
 
-function TripMenu({ id, name }: MenuProps) {
+/** The trip's name, such as "Tomorrow, Martin Place by 9:00", and what to do with it. */
+function TripMenu({ now, others, shown: { run, trip } }: MenuProps) {
 	const router = useRouter();
 	const ink = useThemeColor("foreground");
+	const name = tripWords(trip, run, now);
 	const choices = [
+		...others.map((other) => ({
+			key: other.trip.id,
+			label: tripWords(other.trip, other.run, now),
+			onPress: () => pickTrip(other.trip.id),
+		})),
 		{
+			key: "change",
 			label: "Change this trip",
-			onPress: () => router.push({ params: { id }, pathname: "/trip/plan" }),
+			onPress: () =>
+				router.push({ params: { id: trip.id }, pathname: "/trip/plan" }),
 		},
-		{ label: "Add another trip", onPress: () => router.push("/trip/to") },
+		{
+			key: "add",
+			label: "Add another trip",
+			onPress: () => router.push("/trip/to"),
+		},
+		{
+			key: "delete",
+			label: "Delete this trip",
+			onPress: () => askToDelete(trip),
+			variant: "danger" as const,
+		},
 	];
 
 	return (
@@ -51,8 +81,8 @@ function TripMenu({ id, name }: MenuProps) {
 			<Menu.Portal>
 				<Menu.Overlay />
 				<Menu.Content align="start" placement="bottom" presentation="popover">
-					{choices.map(({ label, onPress }) => (
-						<Menu.Item key={label} onPress={onPress}>
+					{choices.map(({ key, label, ...item }) => (
+						<Menu.Item key={key} {...item}>
 							<Menu.ItemTitle className="font-body text-[18px]">
 								{label}
 							</Menu.ItemTitle>
@@ -68,12 +98,13 @@ interface Props {
 	/** Puts the name of a screen or trip beside the way to Settings. */
 	header: (title: ReactNode) => ReactNode;
 	now: number;
-	/** When it's for. */
-	run: number;
-	trip: SavedTrip;
+	/** The rest of their trips, to switch to. */
+	others: DueTrip[];
+	shown: DueTrip;
 }
 
-export function CurrentTrip({ header, now, run, trip }: Props) {
+export function CurrentTrip({ header, now, others, shown }: Props) {
+	const { run, trip } = shown;
 	const insets = useSafeAreaInsets();
 	const { current } = useTabLocation();
 	const search = usePlan(trip, run);
@@ -87,9 +118,7 @@ export function CurrentTrip({ header, now, run, trip }: Props) {
 	return (
 		<TripAnswer
 			from={trip.from}
-			header={header(
-				<TripMenu id={trip.id} name={tripWords(trip, run, now)} />
-			)}
+			header={header(<TripMenu now={now} others={others} shown={shown} />)}
 			isFull
 			search={search}
 			travel={travel}
