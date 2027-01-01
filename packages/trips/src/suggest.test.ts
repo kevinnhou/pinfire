@@ -224,13 +224,16 @@ describe("a tight change, arriving by", () => {
 		expect(found?.journey).toBe(early);
 	});
 
-	it("is fine when the rider accepts being that late", () => {
+	it("counts towards how late the rider accepts being", () => {
 		const middle = tight("09:05");
+		// Missing this train costs 4 minutes, but missing its change costs 20.
 		const end = { ...last, arrivesIfChangeMissed: at("09:20") };
-		const found = [early, middle, end];
-		expect(suggest(found, "arrive-by", NINE, { late: 5 })?.journey).toBe(
-			middle
-		);
+		const found = [early, middle, end, journey("08:40", "09:04")];
+		const pick = (late: number) =>
+			suggest(found, "arrive-by", NINE, { late })?.journey;
+		expect(pick(0)).toBe(early);
+		expect(pick(5)).toBe(middle);
+		expect(pick(20)).toBe(end);
 	});
 
 	it("is taken over something that would cost more", () => {
