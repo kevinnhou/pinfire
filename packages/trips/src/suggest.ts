@@ -128,25 +128,9 @@ const isOvertaken = (journey: Times, all: readonly Times[]) =>
 		);
 	});
 
-const backupFor = <T extends Times>(journey: T, all: readonly T[]) =>
-	all.filter((other) => leaving(other) > leaving(journey)).sort(soonest)[0];
-
-/** How many minutes past the target the rider arrives if they miss the train. */
-const costOfMissing = (
-	journey: Times,
-	all: readonly Times[],
-	target: number
-) => {
-	const backup = backupFor(journey, all);
-	return backup ? lateBy(backup.arrives, target) : Number.POSITIVE_INFINITY;
-};
-
-/** The same, if they miss the train or a tight change, whichever is worse. */
-const costAtWorst = (journey: Times, all: readonly Times[], target: number) =>
-	Math.max(
-		costOfMissing(journey, all, target),
-		lateBy(journey.arrivesIfChangeMissed ?? target, target)
-	);
+/** How late the rider will be if they have to take the backup. */
+const costOfMissing = (backup: Times | undefined, target: number): number =>
+	backup ? lateBy(backup.arrives, target) : Number.POSITIVE_INFINITY;
 
 /**
  * The best journey for a goal at a given moment, and what the rider needs to
@@ -171,7 +155,7 @@ export const suggest = <T extends Times>(
 	kind: Goal["kind"],
 	at: number,
 	{
-		backup = PREFERENCES.backup.standard,
+		backup: windowMinutes = PREFERENCES.backup.standard,
 		earliness = STANDARD_EARLINESS,
 		early = PREFERENCES.early.standard,
 		extra = PREFERENCES.extra.standard,
@@ -196,10 +180,23 @@ export const suggest = <T extends Times>(
 		return;
 	}
 
+	// A backup can arrive too late to be a suggestion. Rank all arrivals
+	// once, then take the first that leaves after each candidate.
+	const byArrival = [...journeys].sort(soonest);
+	const backupFor = (option: T) =>
+		byArrival.find((other) => leaving(other) > leaving(option));
+	const costAtWorst = (option: T, deadline: number) =>
+		Math.max(
+			costOfMissing(backupFor(option), deadline),
+			lateBy(option.arrivesIfChangeMissed ?? deadline, deadline)
+		);
+
 	const safe = arriveBy
 		? least(
-				allowed.filter((option) => leaving(last) - leaving(option) <= backup),
-				(option) => costAtWorst(option, journeys, at)
+				allowed.filter(
+					(option) => leaving(last) - leaving(option) <= windowMinutes
+				),
+				(option) => costAtWorst(option, at)
 			)
 		: least(allowed, (option) => Math.abs(leaving(option) - at / MINUTE_MS));
 	const target = arriveBy ? at : safe.arrives;
@@ -208,10 +205,11 @@ export const suggest = <T extends Times>(
 	);
 	const accepted =
 		late > 0
-			? riskier.find((option) => costAtWorst(option, journeys, target) <= late)
+			? riskier.find((option) => costAtWorst(option, target) <= late)
 			: undefined;
 	const journey = accepted ?? safe;
-	const lateIfMissed = costOfMissing(journey, journeys, target);
+	const backup = backupFor(journey);
+	const lateIfMissed = costOfMissing(backup, target);
 	// A cost the rider has accepted isn't worth guarding against.
 	const isCostly = lateIfMissed > Math.max(COSTLY_MINUTES, late);
 
@@ -227,7 +225,7 @@ export const suggest = <T extends Times>(
 	}
 
 	return {
-		backup: backupFor(journey, journeys),
+		backup,
 		journey,
 		lateIfMissed,
 		later: riskier.find((option) => leaving(option) > leaving(journey)),
