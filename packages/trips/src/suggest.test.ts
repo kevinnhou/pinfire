@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import mornings from "../fixtures/weekday-mornings.json";
 import type { Preferences } from "./suggest";
@@ -331,6 +331,22 @@ describe("on 42 real trips", () => {
 			)
 		)
 	);
+
+	it("accounts for missing the 8:11's change from Allawah to Central", () => {
+		const trip = trips.find(
+			({ from, to }) => from === "222020" && to === "200060"
+		);
+		assert.isDefined(trip);
+		// Missing the change gets in at 8:41. The backup from Allawah is
+		// still the 8:11, even when the rider needs to be there by 8:39.
+		const by = (minute: number) =>
+			suggest(trip.journeys, "arrive-by", minute * MINUTE_MS);
+		expect(by(519)).toMatchObject({
+			backup: { departs: 491.5 * MINUTE_MS },
+			journey: { departs: 483 * MINUTE_MS },
+		});
+		expect(by(521)?.journey.departs).toBe(491.5 * MINUTE_MS);
+	});
 
 	it("picks the same trains as the agreed mock-up", () => {
 		for (const { around810, arriveBy9, from, journeys, to } of trips) {

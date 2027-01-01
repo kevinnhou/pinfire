@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { STATION_DATA } from "../../data/stations.gen";
 import { lastOf } from "../last-of";
 import { between } from "../track";
-import { INTERCITY, LONG_RIDE, MISSED_TRAIN, TIGHT_CHANGE } from "./fixtures";
+import { MORNINGS } from "./fixtures";
 import type { Ride } from "./morning";
 import type { Route } from "./route";
 import { RUN_ON_METRES, routeOf } from "./route";
@@ -137,8 +137,8 @@ describe("finding a train's track", () => {
 		expect(sharpestTurn(found)).toBeLessThan(15);
 	});
 
-	it("never doubles back on a real train", () => {
-		for (const morning of [INTERCITY, LONG_RIDE, MISSED_TRAIN, TIGHT_CHANGE]) {
+	it("never doubles back on a ride", () => {
+		for (const morning of Object.values(MORNINGS)) {
 			for (const leg of morning.legs) {
 				if (leg.mode !== "walk") {
 					expect(sharpestTurn(leg.route), leg.line).toBeLessThan(90);

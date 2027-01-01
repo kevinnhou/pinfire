@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import { isWithin } from "@pinfire/trips/limits";
 import { convexTest } from "convex-test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -79,6 +80,22 @@ describe("finding journeys", () => {
 	it("reads trains and Metro, and where they stop", async () => {
 		const { found } = findWhen(() => Response.json(hornsbyToMartinPlace));
 		expect(await found).toContainEqual(viaChatswood);
+	});
+
+	it("preserves seconds and walking time when applying journey limits", async () => {
+		const { found } = findWhen(() => Response.json(hornsbyToMartinPlace));
+		const journeys = await found;
+		const departures = (shortestChange: number, longestWalk: number) =>
+			journeys
+				.filter(({ legs }) =>
+					isWithin(legs, { intercity: false, longestWalk, shortestChange })
+				)
+				.map(({ departs }) => departs);
+
+		// The change at Chatswood takes 2 min 30 s. The walk takes 11 min.
+		expect(departures(2, 10)).toEqual([at("08:12:00")]);
+		expect(departures(3, 10)).toEqual([]);
+		expect(departures(3, 11)).toEqual([at("07:57:06")]);
 	});
 
 	it("includes intercity trains", async () => {

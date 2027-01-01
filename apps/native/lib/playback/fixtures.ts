@@ -229,3 +229,27 @@ export const INTERCITY = traced({
 	reaches: at("08:37:00"),
 	travel: "walk",
 });
+
+/** A synthetic connection. The walk starts five minutes after the Metro arrives. */
+export const WALK_TO_CHANGE = traced({
+	...WALK_AT_END,
+	arriveBy: at("09:05:00"),
+	legs: [
+		WALK_AT_END.legs[0],
+		walk("200066", "200070", ["08:55:42", "08:59:42"], TOWN_HALL_WALK),
+		ride("T1", "train", "Platform 2", [
+			["200070", "08:59:42"],
+			["200060", "09:02:42"],
+		]),
+	],
+});
+
+export const MORNINGS = {
+	INTERCITY,
+	LONG_RIDE,
+	MISSED_TRAIN,
+	TIGHT_CHANGE,
+	WALK_AT_END,
+	WALK_AT_START,
+	WALK_TO_CHANGE,
+};
