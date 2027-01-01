@@ -48,7 +48,7 @@ interface Props {
 
 export function TripRoute({ isFull, journey, window }: Props) {
 	const surface = useThemeColor("surface");
-	const [route, setRoute] = useState(() => findRoute(journey));
+	const [lastRoute, setLastRoute] = useState(() => findRoute(journey));
 	const [placed, setPlaced] = useState<{
 		projection: Projection;
 		rides: Route["rides"];
@@ -56,8 +56,10 @@ export function TripRoute({ isFull, journey, window }: Props) {
 	} | null>(null);
 
 	// Another train on the same track keeps the same line on the map.
+	let route = lastRoute;
 	if (route.key !== routeKey(journey)) {
-		setRoute(findRoute(journey));
+		route = findRoute(journey);
+		setLastRoute(route);
 	}
 	const { rides } = route;
 	const onPlaced = useCallback(
