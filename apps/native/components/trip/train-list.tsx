@@ -54,7 +54,7 @@ function TrainRow({
 				.join(", ")}
 			accessibilityRole="button"
 			accessibilityState={{ selected: isPicked }}
-			className={`min-h-[62px] flex-row items-center gap-3.5 overflow-hidden rounded-[18px] py-2.5 pr-3.5 pl-[18px] active:opacity-60 ${isPicked ? "bg-surface-secondary" : ""}`}
+			className={`min-h-[62px] flex-row items-center gap-2.5 overflow-hidden rounded-[18px] py-2.5 pr-3.5 pl-[18px] active:opacity-60 ${isPicked ? "bg-surface-secondary" : ""}`}
 			onPress={onPress}
 			style={{ borderCurve: "continuous" }}
 		>
@@ -73,12 +73,22 @@ function TrainRow({
 					/>
 				))}
 			</View>
-			<Text
-				className="text-foreground font-body min-w-[66px] text-[26px] leading-[30px] tracking-[-1px]"
-				maxFontSizeMultiplier={1.15}
-			>
-				{time}
-			</Text>
+			<View className="min-w-[78px]">
+				<Text
+					className="text-foreground font-body text-[26px] leading-[30px] tracking-[-1px]"
+					maxFontSizeMultiplier={1.15}
+				>
+					{time}
+				</Text>
+				{isSuggested ? (
+					<Text
+						className="text-foreground/70 font-body text-[13px] leading-[16px]"
+						maxFontSizeMultiplier={1.15}
+					>
+						Suggested
+					</Text>
+				) : null}
+			</View>
 			<View className="flex-1">
 				<Text
 					className="text-foreground font-body text-[16px] leading-[21px]"
@@ -90,7 +100,7 @@ function TrainRow({
 					className="text-foreground/70 font-body text-[14px] leading-[19px]"
 					maxFontSizeMultiplier={1.2}
 				>
-					{isSuggested ? `Suggested, ${ride}` : ride}
+					{ride}
 				</Text>
 				{miss ? (
 					<Text

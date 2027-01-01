@@ -206,7 +206,7 @@ export function TripPanel({
 						<Answer answer={answer} />
 					</View>
 					<View
-						className="bg-surface-secondary divide-separator mt-3 divide-y overflow-hidden rounded-[22px]"
+						className="bg-surface-secondary mt-3 overflow-hidden rounded-[22px]"
 						style={{ borderCurve: "continuous" }}
 					>
 						<Row
@@ -214,6 +214,7 @@ export function TripPanel({
 							onPress={() => setOpen("time")}
 							value={whenWords(when, run ?? now, now)}
 						/>
+						<View className="bg-separator h-px" />
 						<Row
 							label="Train"
 							onPress={() => setOpen("train")}

@@ -14,6 +14,8 @@ import { movedTo, swapped, toggleDay, toggleRepeat } from "@/lib/draft";
 import type { Journey } from "@/lib/journey";
 import { DAY_NAMES, GOAL_NAMES, WEEK } from "@/lib/trip/words";
 
+/** As wide as iOS draws it. */
+const WHEEL_WIDTH = 320;
 const KINDS = ["arrive-by", "depart-around"] as const;
 
 interface KindProps {
@@ -25,7 +27,7 @@ function KindSwitch({ kind, onSwap }: KindProps) {
 	return (
 		<View
 			accessibilityRole="radiogroup"
-			className="bg-surface-secondary shrink flex-row rounded-full p-1"
+			className="bg-surface-secondary flex-row rounded-full p-1"
 		>
 			{KINDS.map((option) => {
 				const isPicked = option === kind;
@@ -33,7 +35,7 @@ function KindSwitch({ kind, onSwap }: KindProps) {
 					<Pressable
 						accessibilityRole="radio"
 						accessibilityState={{ checked: isPicked }}
-						className={`min-h-9 shrink items-center justify-center rounded-full px-3.5 ${isPicked ? "bg-accent" : "active:opacity-50"}`}
+						className={`min-h-9 items-center justify-center rounded-full px-3.5 ${isPicked ? "bg-accent" : "active:opacity-50"}`}
 						disabled={isPicked}
 						hitSlop={{ bottom: 4, top: 4 }}
 						key={option}
@@ -41,8 +43,7 @@ function KindSwitch({ kind, onSwap }: KindProps) {
 					>
 						<Text
 							className={`font-body text-[16px] ${isPicked ? "text-accent-foreground" : "text-foreground"}`}
-							maxFontSizeMultiplier={1.2}
-							numberOfLines={1}
+							maxFontSizeMultiplier={1.1}
 						>
 							{GOAL_NAMES[option]}
 						</Text>
@@ -167,6 +168,8 @@ export function TimeEditor({
 				minimumDate={isWeekly ? undefined : new Date(now)}
 				mode={isWeekly ? "time" : "datetime"}
 				onValueChange={(_, date) => change(movedTo(when, date.getTime()))}
+				// It would sit to the left of a wider space.
+				style={{ alignSelf: "center", width: WHEEL_WIDTH }}
 				themeVariant={theme === "dark" ? "dark" : "light"}
 				timeZoneName="Australia/Sydney"
 				value={new Date(moment)}
