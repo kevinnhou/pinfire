@@ -1,4 +1,5 @@
 /** Finds the track for a whole morning, before any of it is drawn. */
+import { connectionsOf } from "@pinfire/trips/limits";
 import type { Morning, Ride, Walk } from "./morning";
 import type { Route } from "./route";
 import { routeOf } from "./route";
@@ -32,7 +33,8 @@ const traceLeg = (leg: Ride | Walk): TracedRide | Walk | undefined => {
  * It can still be a good way to go, so that only rules out playing it.
  */
 export const trace = (morning: Morning): TracedMorning | undefined => {
-	const legs = morning.legs.flatMap((leg) => traceLeg(leg) ?? []);
+	const { legs: timed } = connectionsOf(morning.legs);
+	const legs = timed.flatMap((leg) => traceLeg(leg) ?? []);
 	const { leaves, missed } = morning;
 	const inView = missed && missed.departs >= leaves ? missed : undefined;
 	const missedInView = inView && traceRide(inView);

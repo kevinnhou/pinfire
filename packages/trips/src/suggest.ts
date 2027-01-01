@@ -1,4 +1,6 @@
-import { MINUTE_MS } from "./sydney-time";
+import type { Leg } from "./limits";
+import { tightChanges } from "./limits";
+import { MINUTE_MS, minuteOf } from "./sydney-time";
 import type { Goal } from "./trip";
 
 /** When a journey is due to leave and arrive. */
@@ -6,11 +8,30 @@ interface Times {
 	arrives: number;
 	/**
 	 * When the rider arrives if they miss a change too tight to count on.
-	 * Infinity if nothing gets them there. Left out when no change is that tight.
+	 * Infinity if nothing gets them there. Null if no change is that tight, or
+	 * if it hasn't been looked up.
 	 */
-	arrivesIfChangeMissed?: number;
+	arrivesIfChangeMissed: number | null;
 	departs: number;
+	legs: readonly Leg[];
 }
+
+/** When the rider arrives if they miss a tight change. Throws if unchecked. */
+const checkedArrival = ({ arrivesIfChangeMissed, legs }: Times) => {
+	if (arrivesIfChangeMissed === null) {
+		if (tightChanges(legs).length > 0) {
+			throw new Error("Missing arrival after a tight change");
+		}
+		return null;
+	}
+	if (
+		!Number.isFinite(arrivesIfChangeMissed) &&
+		arrivesIfChangeMissed !== Number.POSITIVE_INFINITY
+	) {
+		throw new Error("Expected a checked arrival after a tight change");
+	}
+	return arrivesIfChangeMissed;
+};
 
 /** What the rider can change about how a train is picked, all in minutes. */
 export const PREFERENCES = {
@@ -68,7 +89,18 @@ const COSTLY_MINUTES = 20;
  * The minute a journey leaves, as the rider sees it. Timetables carry seconds,
  * so a 7:10:12 and a 7:40:18 would otherwise be more than 30 minutes apart.
  */
-const leaving = ({ departs }: Times) => Math.floor(departs / MINUTE_MS);
+const leaving = ({ departs }: Times) => minuteOf(departs);
+
+/**
+ * Only the explanation needs a count. Compare the original legs on an exact
+ * time match so different lines or connections still count separately.
+ */
+const sameJourney = (a: Times, b: Times) =>
+	a === b ||
+	(a.departs === b.departs &&
+		a.arrives === b.arrives &&
+		a.arrivesIfChangeMissed === b.arrivesIfChangeMissed &&
+		JSON.stringify(a.legs) === JSON.stringify(b.legs));
 
 /** Minutes past the target, where any part of a minute counts as a whole one. */
 const lateBy = (arrives: number, target: number) =>
@@ -82,11 +114,12 @@ const latest = (a: Times, b: Times) =>
 const soonest = (a: Times, b: Times) =>
 	a.arrives - b.arrives || leaving(b) - leaving(a);
 
-/** The one that scores the least. The first wins a tie. */
+/** The one that scores the least. The first wins a tie. Scores even a lone one. */
 const least = <T>(options: readonly T[], score: (option: T) => number) =>
-	options.reduce((best, option) =>
-		score(option) < score(best) ? option : best
-	);
+	options
+		.map((option) => ({ option, score: score(option) }))
+		.reduce((best, scored) => (scored.score < best.score ? scored : best))
+		.option;
 
 const isOvertaken = (journey: Times, all: readonly Times[]) =>
 	all.some((other) => {
@@ -98,25 +131,9 @@ const isOvertaken = (journey: Times, all: readonly Times[]) =>
 		);
 	});
 
-const backupFor = <T extends Times>(journey: T, all: readonly T[]) =>
-	all.filter((other) => leaving(other) > leaving(journey)).sort(soonest)[0];
-
-/** How many minutes past the target the rider arrives if they miss the train. */
-const costOfMissing = (
-	journey: Times,
-	all: readonly Times[],
-	target: number
-) => {
-	const backup = backupFor(journey, all);
-	return backup ? lateBy(backup.arrives, target) : Number.POSITIVE_INFINITY;
-};
-
-/** The same, if they miss the train or a tight change, whichever is worse. */
-const costAtWorst = (journey: Times, all: readonly Times[], target: number) =>
-	Math.max(
-		costOfMissing(journey, all, target),
-		lateBy(journey.arrivesIfChangeMissed ?? target, target)
-	);
+/** How late the rider will be if they have to take the backup. */
+const costOfMissing = (backup: Times | undefined, target: number): number =>
+	backup ? lateBy(backup.arrives, target) : Number.POSITIVE_INFINITY;
 
 /**
  * The best journey for a goal at a given moment, and what the rider needs to
@@ -132,6 +149,10 @@ const costAtWorst = (journey: Times, all: readonly Times[], target: number) =>
  * The rider only gets a later one if being late by up to `late` minutes is
  * fine with them.
  *
+ * Throws if a tight change that affects the choice hasn't been checked with
+ * arrivalIfChangeMissed: on those that could be the safe one when arriving by,
+ * and on later ones when `late` is above 0.
+ *
  * Pass every journey found, not only those that meet the goal: without the ones
  * that leave after them, a journey looks like it has no backup.
  */
@@ -140,7 +161,7 @@ export const suggest = <T extends Times>(
 	kind: Goal["kind"],
 	at: number,
 	{
-		backup = PREFERENCES.backup.standard,
+		backup: windowMinutes = PREFERENCES.backup.standard,
 		earliness = STANDARD_EARLINESS,
 		early = PREFERENCES.early.standard,
 		extra = PREFERENCES.extra.standard,
@@ -162,10 +183,23 @@ export const suggest = <T extends Times>(
 		return;
 	}
 
+	// A backup can arrive too late to be a suggestion. Rank all arrivals
+	// once, then take the first that leaves after each candidate.
+	const byArrival = [...journeys].sort(soonest);
+	const backupFor = (option: T) =>
+		byArrival.find((other) => leaving(other) > leaving(option));
+	const costAtWorst = (option: T, deadline: number) =>
+		Math.max(
+			costOfMissing(backupFor(option), deadline),
+			lateBy(checkedArrival(option) ?? deadline, deadline)
+		);
+
 	const safe = arriveBy
 		? least(
-				allowed.filter((option) => leaving(last) - leaving(option) <= backup),
-				(option) => costAtWorst(option, journeys, at)
+				allowed.filter(
+					(option) => leaving(last) - leaving(option) <= windowMinutes
+				),
+				(option) => costAtWorst(option, at)
 			)
 		: least(allowed, (option) => Math.abs(leaving(option) - at / MINUTE_MS));
 	const target = arriveBy ? at : safe.arrives;
@@ -174,10 +208,11 @@ export const suggest = <T extends Times>(
 	);
 	const accepted =
 		late > 0
-			? riskier.find((option) => costAtWorst(option, journeys, target) <= late)
+			? riskier.find((option) => costAtWorst(option, target) <= late)
 			: undefined;
 	const journey = accepted ?? safe;
-	const lateIfMissed = costOfMissing(journey, journeys, target);
+	const backup = backupFor(journey);
+	const lateIfMissed = costOfMissing(backup, target);
 	// A cost the rider has accepted isn't worth guarding against.
 	const isCostly = lateIfMissed > Math.max(COSTLY_MINUTES, late);
 
@@ -186,14 +221,14 @@ export const suggest = <T extends Times>(
 		reason = "accepted-risk";
 	} else if (!arriveBy) {
 		reason = "closest";
-	} else if (allowed.length === 1) {
+	} else if (allowed.every((option) => sameJourney(option, journey))) {
 		reason = "only-one";
 	} else if (leaving(journey) === leaving(last)) {
 		reason = "last-in-time";
 	}
 
 	return {
-		backup: backupFor(journey, journeys),
+		backup,
 		journey,
 		lateIfMissed,
 		later: riskier.find((option) => leaving(option) > leaving(journey)),

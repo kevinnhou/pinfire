@@ -1,7 +1,6 @@
 /** What a playback says as it goes. */
 
-import { TIGHT_CHANGE_MINUTES } from "@pinfire/trips/limits";
-import { MINUTE_MS } from "@pinfire/trips/sydney-time";
+import { tightChanges } from "@pinfire/trips/limits";
 import { clockTime, minutesBetween } from "../clock";
 import { lastOf } from "../last-of";
 import type { Morning, Ride } from "./morning";
@@ -87,14 +86,10 @@ const standing = (arrives: number, arriveBy?: number) => {
 };
 
 const tightChange = ({ legs }: Morning) => {
-	for (const [i, leg] of legs.slice(1).entries()) {
-		const before = legs[i];
-		// Walking is part of a change, unless the trip starts with it.
-		const isChange = leg.mode !== "walk" && (before.mode !== "walk" || i > 0);
-		const spare = leg.departs - before.arrives;
-		if (isChange && spare < TIGHT_CHANGE_MINUTES * MINUTE_MS) {
-			return `Only ${minutes(minutesBetween(before.arrives, leg.departs))} to change at ${stationName(leg.from)}.`;
-		}
+	const [change] = tightChanges(legs);
+	if (change) {
+		const { ride, spare } = change;
+		return `Only ${minutes(spare)} to change at ${stationName(ride.from)}.`;
 	}
 };
 

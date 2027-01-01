@@ -48,6 +48,9 @@ export async function readPosition({ canAsk, show, signal }: Reading) {
 		}
 		permission = await Location.requestForegroundPermissionsAsync();
 	}
+	if (signal.aborted) {
+		return;
+	}
 	if (!permission.granted) {
 		answer({ status: "denied" });
 		return;

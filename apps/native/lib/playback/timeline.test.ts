@@ -1,29 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
-import {
-	INTERCITY,
-	LONG_RIDE,
-	MISSED_TRAIN,
-	TIGHT_CHANGE,
-	WALK_AT_END,
-	WALK_AT_START,
-} from "./fixtures";
+import { at, MORNINGS, WALK_AT_START, WALK_TO_CHANGE } from "./fixtures";
 import { metresAt, timeAt, timelineOf } from "./timeline";
 import type { TracedMorning } from "./traced";
-
-const ALL = {
-	INTERCITY,
-	LONG_RIDE,
-	MISSED_TRAIN,
-	TIGHT_CHANGE,
-	WALK_AT_END,
-	WALK_AT_START,
-};
 
 const everyFrame = (end: number) =>
 	Array.from({ length: Math.ceil(end * 60) }, (_, i) => i / 60);
 
-describe.each(Object.entries(ALL))("%s", (_, morning: TracedMorning) => {
+describe.each(Object.entries(MORNINGS))("%s", (_, morning: TracedMorning) => {
 	const { clock, end, phases, trains } = timelineOf(morning);
 
 	it("only moves forwards", () => {
@@ -70,4 +54,11 @@ it("can start on foot", () => {
 		"ride",
 		"arrived",
 	]);
+});
+
+it("uses the time before a connecting walk to reach the next train sooner", () => {
+	const { clock, phases } = timelineOf(WALK_TO_CHANGE);
+	const walk = phases.find(({ kind }) => kind === "walk");
+	assert.isDefined(walk);
+	expect(timeAt(clock, walk.to)).toBe(at("08:54:42"));
 });

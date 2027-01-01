@@ -1,26 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import {
-	INTERCITY,
-	LONG_RIDE,
-	MISSED_TRAIN,
-	TIGHT_CHANGE,
-	WALK_AT_END,
-	WALK_AT_START,
-} from "./fixtures";
+import { MISSED_TRAIN, MORNINGS, TIGHT_CHANGE } from "./fixtures";
 import { NAMES_ZOOM } from "./map-track";
 import { playbackOf } from "./playback";
 import { sceneAt } from "./scene";
 import type { TracedMorning } from "./traced";
 
-const ALL = {
-	INTERCITY,
-	LONG_RIDE,
-	MISSED_TRAIN,
-	TIGHT_CHANGE,
-	WALK_AT_END,
-	WALK_AT_START,
-};
 /** An iPhone 17. */
 const FRAME = { bottom: 778, height: 874, panel: 262, top: 212, width: 402 };
 const STEP = 1 / 60;
@@ -36,7 +21,7 @@ const scenesOf = (morning: TracedMorning, isStill = false) => {
 	};
 };
 
-describe.each(Object.entries(ALL))("%s", (_, morning: TracedMorning) => {
+describe.each(Object.entries(MORNINGS))("%s", (_, morning: TracedMorning) => {
 	const { playback, scenes } = scenesOf(morning);
 
 	it("never makes the rider jump", () => {
