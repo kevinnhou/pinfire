@@ -58,28 +58,29 @@ export interface Suggestion<T> {
 }
 
 /** How many minutes before a train to be at the station, unless they say. */
-const STANDARD_EARLINESS = 2;
+export const STANDARD_EARLINESS = 2;
 /** A slower train is left out if one this soon after it arrives first. */
 const OVERTAKEN_WITHIN_MINUTES = 10;
 /** Missing a train that costs more than this is worth extra time to avoid. */
 const COSTLY_MINUTES = 20;
 
 /**
- * The minutes a rider would see. Timetables carry seconds, so departures round
- * down and arrivals round up, which never promises more time than there is.
+ * The minute a journey leaves, as the rider sees it. Timetables carry seconds,
+ * so a 7:10:12 and a 7:40:18 would otherwise be more than 30 minutes apart.
  */
-const leaving = ({ departs }: Pick<Times, "departs">) =>
-	Math.floor(departs / MINUTE_MS);
-const arriving = ({ arrives }: Pick<Times, "arrives">) =>
-	Math.ceil(arrives / MINUTE_MS);
+const leaving = ({ departs }: Times) => Math.floor(departs / MINUTE_MS);
+
+/** Minutes past the target, where any part of a minute counts as a whole one. */
+const lateBy = (arrives: number, target: number) =>
+	Math.max(0, Math.ceil((arrives - target) / MINUTE_MS));
 
 /** Leaves the latest; of those, arrives first. */
 const latest = (a: Times, b: Times) =>
-	leaving(b) - leaving(a) || arriving(a) - arriving(b);
+	leaving(b) - leaving(a) || a.arrives - b.arrives;
 
 /** Arrives first; of those, leaves the latest. */
 const soonest = (a: Times, b: Times) =>
-	arriving(a) - arriving(b) || leaving(b) - leaving(a);
+	a.arrives - b.arrives || leaving(b) - leaving(a);
 
 /** The one that scores the least. The first wins a tie. */
 const least = <T>(options: readonly T[], score: (option: T) => number) =>
@@ -93,7 +94,7 @@ const isOvertaken = (journey: Times, all: readonly Times[]) =>
 		return (
 			gap > 0 &&
 			gap <= OVERTAKEN_WITHIN_MINUTES &&
-			arriving(other) < arriving(journey)
+			other.arrives < journey.arrives
 		);
 	});
 
@@ -107,19 +108,15 @@ const costOfMissing = (
 	target: number
 ) => {
 	const backup = backupFor(journey, all);
-	return backup
-		? Math.max(0, arriving(backup) - target)
-		: Number.POSITIVE_INFINITY;
+	return backup ? lateBy(backup.arrives, target) : Number.POSITIVE_INFINITY;
 };
 
 /** The same, if they miss the train or a tight change, whichever is worse. */
-const costAtWorst = (journey: Times, all: readonly Times[], target: number) => {
-	const { arrivesIfChangeMissed: arrives } = journey;
-	return Math.max(
+const costAtWorst = (journey: Times, all: readonly Times[], target: number) =>
+	Math.max(
 		costOfMissing(journey, all, target),
-		arrives === undefined ? 0 : arriving({ arrives }) - target
+		lateBy(journey.arrivesIfChangeMissed ?? target, target)
 	);
-};
 
 /**
  * The best journey for a goal at a given moment, and what the rider needs to
@@ -151,13 +148,13 @@ export const suggest = <T extends Times>(
 	}: Options = {}
 ): Suggestion<T> | undefined => {
 	const arriveBy = kind === "arrive-by";
-	const goal = at / MINUTE_MS;
 	const allowed = journeys
 		.filter(
 			(option) =>
 				(arriveBy
-					? arriving(option) <= goal
-					: leaving(option) >= goal - early) && !isOvertaken(option, journeys)
+					? option.arrives <= at
+					: leaving(option) >= at / MINUTE_MS - early) &&
+				!isOvertaken(option, journeys)
 		)
 		.sort(latest);
 	const [last] = allowed;
@@ -168,12 +165,12 @@ export const suggest = <T extends Times>(
 	const safe = arriveBy
 		? least(
 				allowed.filter((option) => leaving(last) - leaving(option) <= backup),
-				(option) => costAtWorst(option, journeys, goal)
+				(option) => costAtWorst(option, journeys, at)
 			)
-		: least(allowed, (option) => Math.abs(leaving(option) - goal));
-	const target = arriveBy ? goal : arriving(safe);
+		: least(allowed, (option) => Math.abs(leaving(option) - at / MINUTE_MS));
+	const target = arriveBy ? at : safe.arrives;
 	const riskier = allowed.filter(
-		(option) => leaving(option) > leaving(safe) && arriving(option) <= target
+		(option) => leaving(option) > leaving(safe) && option.arrives <= target
 	);
 	const accepted =
 		late > 0

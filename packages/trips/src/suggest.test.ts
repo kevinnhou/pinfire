@@ -233,6 +233,33 @@ describe("times with seconds", () => {
 		expect(found?.lateIfMissed).toBe(1);
 	});
 
+	it("name the backup that's first to arrive, even by seconds", () => {
+		const first = exactly("08:00:00", "08:40:00");
+		const sooner = exactly("08:10:00", "08:58:12");
+		const later = exactly("08:20:00", "08:58:54");
+		const found = suggest([first, later, sooner], "depart-around", EIGHT);
+		expect(found?.backup).toBe(sooner);
+	});
+
+	it("leave out a train that's overtaken by seconds", () => {
+		const slow = exactly("08:00:00", "08:58:36");
+		const fast = exactly("08:05:00", "08:58:12");
+		const found = suggest([slow, fast], "depart-around", EIGHT);
+		expect(found?.journey).toBe(fast);
+	});
+
+	it("don't stretch how late the rider accepts being", () => {
+		const closest = exactly("08:00:00", "08:35:06");
+		const faster = exactly("08:15:00", "08:35:00");
+		const backup = exactly("08:20:00", "08:40:54");
+		const pick = (late: number) =>
+			suggest([closest, faster, backup], "depart-around", EIGHT, { late })
+				?.journey;
+		// 5 minutes and 48 seconds later than the closest one.
+		expect(pick(5)).toBe(closest);
+		expect(pick(10)).toBe(faster);
+	});
+
 	it("aren't a backup when they leave in the same minute", () => {
 		const first = exactly("08:00:00", "08:40:00");
 		const second = exactly("08:00:30", "08:45:00");
