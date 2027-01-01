@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Limits } from "./limits";
 import {
 	arrivalIfChangeMissed,
+	brokenLimits,
 	connectionsOf,
 	isKnown,
 	isWithin,
@@ -128,6 +129,24 @@ describe("isWithin", () => {
 		const legs = [leg("intercity", "07:52", "08:55")];
 		expect(isWithin(legs, ANY)).toBe(true);
 		expect(isWithin(legs, { ...ANY, intercity: false })).toBe(false);
+	});
+});
+
+describe("brokenLimits", () => {
+	it("names every limit a journey goes past", () => {
+		const legs = [
+			leg("intercity", "08:00", "08:20"),
+			leg("walk", "08:20", "08:29"),
+			leg("metro", "08:31", "08:40"),
+		];
+		expect(brokenLimits(legs, ANY)).toEqual([]);
+		expect(
+			brokenLimits(legs, {
+				intercity: false,
+				longestWalk: 8,
+				shortestChange: 3,
+			})
+		).toEqual(["intercity", "longestWalk", "shortestChange"]);
 	});
 });
 
