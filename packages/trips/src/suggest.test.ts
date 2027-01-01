@@ -207,6 +207,39 @@ describe("a train that's overtaken", () => {
 	});
 });
 
+describe("times with seconds", () => {
+	const exactly = (departs: string, arrives: string) => ({
+		arrives: Date.parse(`2027-01-04T${arrives}+11:00`),
+		departs: Date.parse(`2027-01-04T${departs}+11:00`),
+	});
+
+	it("go by the minutes the rider sees", () => {
+		// 30 minutes and 6 seconds apart, but 30 on a clock.
+		const first = exactly("07:10:12", "08:27:42");
+		const last = exactly("07:40:18", "08:57:36");
+		expect(suggest([first, last], "arrive-by", NINE)?.journey).toBe(first);
+	});
+
+	it("don't stretch the time to arrive by", () => {
+		const onTime = exactly("08:00:00", "09:00:00");
+		const late = exactly("08:00:00", "09:00:06");
+		expect(suggest([onTime], "arrive-by", NINE)?.journey).toBe(onTime);
+		expect(suggest([late], "arrive-by", NINE)).toBeUndefined();
+		const found = suggest(
+			[onTime, exactly("08:20:00", "09:00:06")],
+			"arrive-by",
+			NINE
+		);
+		expect(found?.lateIfMissed).toBe(1);
+	});
+
+	it("aren't a backup when they leave in the same minute", () => {
+		const first = exactly("08:00:00", "08:40:00");
+		const second = exactly("08:00:30", "08:45:00");
+		expect(suggest([first, second], "arrive-by", NINE)?.backup).toBeUndefined();
+	});
+});
+
 describe("a tight change, arriving by", () => {
 	const early = journey("08:10", "08:40");
 	const last = journey("08:30", "08:59");
@@ -266,11 +299,9 @@ describe("on 42 real trips", () => {
 			const arriving = suggest(journeys, "arrive-by", 540 * MINUTE_MS);
 			const departing = suggest(journeys, "depart-around", 490 * MINUTE_MS);
 			expect(
-				[arriving, departing].map(
-					(found) => found && found.journey.departs / MINUTE_MS
-				),
+				[arriving?.journey.departs, departing?.journey.departs],
 				`${from} to ${to}`
-			).toEqual([arriveBy9, around810]);
+			).toEqual([arriveBy9 * MINUTE_MS, around810 * MINUTE_MS]);
 		}
 	});
 
