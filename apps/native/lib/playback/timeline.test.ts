@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
-import { MORNINGS, WALK_AT_START } from "./fixtures";
+import { at, MORNINGS, WALK_AT_START, WALK_TO_CHANGE } from "./fixtures";
 import { metresAt, timeAt, timelineOf } from "./timeline";
 import type { TracedMorning } from "./traced";
 
@@ -54,4 +54,11 @@ it("can start on foot", () => {
 		"ride",
 		"arrived",
 	]);
+});
+
+it("uses the time before a connecting walk to reach the next train sooner", () => {
+	const { clock, phases } = timelineOf(WALK_TO_CHANGE);
+	const walk = phases.find(({ kind }) => kind === "walk");
+	assert.isDefined(walk);
+	expect(timeAt(clock, walk.to)).toBe(at("08:54:42"));
 });

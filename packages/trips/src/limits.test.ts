@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Limits } from "./limits";
-import { isKnown, isWithin } from "./limits";
+import { connectionsOf, isKnown, isWithin, tightChanges } from "./limits";
 
 const at = (time: string) => Date.parse(`2027-01-04T${time}:00+11:00`);
 const leg = (
@@ -11,6 +11,48 @@ const leg = (
 ) => ({ arrives: at(arrives), departs: at(departs), mode });
 
 const ANY: Limits = { intercity: true, longestWalk: 60, shortestChange: 0 };
+
+describe("connectionsOf", () => {
+	it("moves only connecting walks and keeps the timetable intact", () => {
+		const start = leg("walk", "07:50", "07:55");
+		const end = leg("walk", "08:48", "08:51");
+		const first = leg("train", "08:00", "08:20");
+		const next = leg("metro", "08:29", "08:45");
+		const walk = leg("walk", "08:25", "08:29");
+		const legs = [start, first, walk, next, end];
+		const timed = connectionsOf(legs);
+		expect(timed.legs).toEqual([
+			start,
+			first,
+			leg("walk", "08:20", "08:24"),
+			next,
+			end,
+		]);
+		expect(walk.departs).toBe(at("08:25"));
+		expect(timed.changes).toEqual([
+			{ ready: at("08:24"), ride: next, spare: 5 },
+		]);
+		expect(tightChanges(legs)).toEqual([]);
+		expect(isWithin(legs, { ...ANY, shortestChange: 5 })).toBe(true);
+	});
+
+	it("subtracts every walk and resets at each train", () => {
+		const second = leg("metro", "08:29", "08:45");
+		const third = leg("train", "08:48", "09:00");
+		const legs = [
+			leg("train", "08:00", "08:20"),
+			leg("walk", "08:21", "08:23"),
+			leg("walk", "08:25", "08:28"),
+			second,
+			third,
+		];
+		expect(tightChanges(legs)).toEqual([
+			{ ready: at("08:25"), ride: second, spare: 4 },
+			{ ready: at("08:45"), ride: third, spare: 3 },
+		]);
+		expect(isWithin(legs, { ...ANY, shortestChange: 4 })).toBe(false);
+	});
+});
 
 describe("isWithin", () => {
 	it("needs enough time to change", () => {

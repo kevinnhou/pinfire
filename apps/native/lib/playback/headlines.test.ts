@@ -1,11 +1,14 @@
+import { isWithin } from "@pinfire/trips/limits";
 import { expect, it } from "vitest";
 
+import { readSettings } from "../settings";
 import {
 	at,
 	INTERCITY,
 	MISSED_TRAIN,
 	TIGHT_CHANGE,
 	WALK_AT_END,
+	WALK_TO_CHANGE,
 } from "./fixtures";
 import { headlinesOf } from "./headlines";
 import { timelineOf } from "./timeline";
@@ -110,4 +113,24 @@ it("covers a walk at the end", () => {
 
 it("doesn't judge a trip with no time to be there by", () => {
 	expect(words(INTERCITY).at(-1)).toBe("In at 9:17 / On the 8:39.");
+});
+
+it("counts a connecting walk from the time the rider gets off", () => {
+	const { legs } = WALK_TO_CHANGE;
+	const limits = readSettings('{"shortestChange":5}');
+	expect(isWithin(legs, limits)).toBe(true);
+	expect(isWithin(legs, { ...limits, shortestChange: 6 })).toBe(false);
+
+	const all = words(WALK_TO_CHANGE);
+	expect(all).toContain("Waiting for the 8:59 / Platform 2, 5 min to wait");
+	expect(all.at(-1)).not.toContain("to change at");
+});
+
+it("names the boarding station and spare time after a tight walk", () => {
+	const [metro, walk, train] = WALK_TO_CHANGE.legs;
+	const earlier = { ...train, departs: at("08:58:42") };
+	const ending = words({ ...WALK_TO_CHANGE, legs: [metro, walk, earlier] }).at(
+		-1
+	);
+	expect(ending).toContain("Only 4 min to change at Town Hall.");
 });

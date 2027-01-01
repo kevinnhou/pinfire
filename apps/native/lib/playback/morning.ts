@@ -1,14 +1,6 @@
 /** What a playback shows: the trip a rider makes, and the train they miss. */
+import type { Leg } from "@pinfire/trips/limits";
 import type { Position } from "../stations";
-
-interface Leg {
-	arrives: number;
-	departs: number;
-	/** TfNSW stop ID. */
-	from: string;
-	/** TfNSW stop ID. */
-	to: string;
-}
 
 export interface Ride extends Leg {
 	line: string;
