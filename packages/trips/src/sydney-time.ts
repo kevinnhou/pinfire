@@ -1,4 +1,5 @@
-const HOUR_MS = 60 * 60_000;
+export const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
 const DAYLIGHT_SAVING_MS = 11 * HOUR_MS;
 const STANDARD_MS = 10 * HOUR_MS;
 

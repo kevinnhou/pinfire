@@ -1,6 +1,5 @@
-import { fromSydney, toSydney } from "./sydney-time";
+import { fromSydney, MINUTE_MS, toSydney } from "./sydney-time";
 
-const MINUTE_MS = 60_000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
 
 /** Sunday is 0, as in `Date`. */
