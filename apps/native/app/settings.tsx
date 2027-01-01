@@ -6,7 +6,7 @@ import {
 	MinutesSetting,
 	SwitchSetting,
 } from "@/components/setting-row";
-import { MINUTES } from "@/lib/settings";
+import { MINUTES, TRAVEL_TIME } from "@/lib/settings";
 import { useSettings } from "@/stores/settings-store";
 
 const TRAVEL = [
@@ -45,34 +45,19 @@ export default function SettingsScreen() {
 				/>
 				{settings.travel === "set" ? (
 					<MinutesSetting
-						label="Time to your station"
+						{...TRAVEL_TIME}
 						onChange={(travelTime) => change({ travelTime })}
-						range={MINUTES.travelTime}
 						value={settings.travelTime}
 					/>
 				) : null}
-				<MinutesSetting
-					detail="How long before your train you want to be there"
-					label="Reach the station early"
-					onChange={(earliness) => change({ earliness })}
-					range={MINUTES.earliness}
-					value={settings.earliness}
-				/>
-				<MinutesSetting
-					detail="The least you need between trains"
-					label="Time to change"
-					onChange={(shortestChange) => change({ shortestChange })}
-					range={MINUTES.shortestChange}
-					value={settings.shortestChange}
-				/>
-				<MinutesSetting
-					detail="The longest walk to change at another station, such as Gadigal to Town Hall"
-					label="Walk between stations"
-					none="Never"
-					onChange={(longestWalk) => change({ longestWalk })}
-					range={MINUTES.longestWalk}
-					value={settings.longestWalk}
-				/>
+				{MINUTES.map(({ name, ...setting }) => (
+					<MinutesSetting
+						{...setting}
+						key={name}
+						onChange={(value) => change({ [name]: value })}
+						value={settings[name]}
+					/>
+				))}
 				<SwitchSetting
 					detail="Central Coast, Blue Mountains and South Coast lines"
 					label="Intercity trains"

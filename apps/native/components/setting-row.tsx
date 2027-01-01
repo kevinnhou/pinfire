@@ -105,24 +105,26 @@ function Step({ icon: Icon, isAtEnd, onPress }: StepProps) {
 }
 
 interface MinutesProps extends RowProps {
+	/** In order, from the least. */
+	choices: readonly number[];
 	/** What to show in place of 0. */
 	none?: string;
 	onChange: (value: number) => void;
-	range: { least: number; most: number };
 	value: number;
 }
 
 export function MinutesSetting({
+	choices,
 	none,
 	onChange,
-	range: { least, most },
 	value,
 	...words
 }: MinutesProps) {
 	const shown = value === 0 && none ? none : `${value} min`;
-	const step = (by: number) => {
-		const next = Math.min(most, Math.max(least, value + by));
-		if (next !== value) {
+	const place = choices.indexOf(value);
+	const step = (by: -1 | 1) => {
+		const next = choices[place + by];
+		if (next !== undefined) {
 			Haptics.selectionAsync();
 			onChange(next);
 		}
@@ -142,11 +144,15 @@ export function MinutesSetting({
 					step(nativeEvent.actionName === "increment" ? 1 : -1)
 				}
 			>
-				<Step icon={Minus} isAtEnd={value <= least} onPress={() => step(-1)} />
+				<Step icon={Minus} isAtEnd={place <= 0} onPress={() => step(-1)} />
 				<Text className="text-foreground font-data min-w-16 text-center text-[16px]">
 					{shown}
 				</Text>
-				<Step icon={Plus} isAtEnd={value >= most} onPress={() => step(1)} />
+				<Step
+					icon={Plus}
+					isAtEnd={place >= choices.length - 1}
+					onPress={() => step(1)}
+				/>
 			</View>
 		</Row>
 	);

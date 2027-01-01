@@ -1,37 +1,122 @@
+import { PREFERENCES, STANDARD_EARLINESS } from "@pinfire/trips/suggest";
 import { z } from "zod";
 
-/** What can be picked with a minus and a plus, in minutes. */
-export const MINUTES = {
-	earliness: { least: 0, most: 30 },
-	longestWalk: { least: 0, most: 30 },
-	shortestChange: { least: 2, most: 20 },
-	travelTime: { least: 1, most: 120 },
-} as const;
+const between = (least: number, most: number) =>
+	Array.from({ length: most - least + 1 }, (_, step) => least + step);
 
-const minutes = (setting: keyof typeof MINUTES, standard: number) =>
+interface Minutes {
+	/** In order, from the least. */
+	choices: readonly number[];
+	/** What it does, when the name isn't enough. */
+	detail?: string;
+	label: string;
+	/** What to show in place of 0. */
+	none?: string;
+	/** What it starts at. */
+	standard: number;
+}
+
+/** How long the rider takes to their station, when they set it themselves. */
+export const TRAVEL_TIME: Minutes = {
+	choices: between(1, 120),
+	label: "Time to your station",
+	standard: 10,
+};
+
+/**
+ * Every other setting in minutes, in the order they're listed. The settings page
+ * and what's stored both come from here.
+ */
+export const MINUTES = [
+	{
+		choices: between(0, 30),
+		detail: "How long before your train you want to be there",
+		label: "Reach the station early",
+		name: "earliness",
+		standard: STANDARD_EARLINESS,
+	},
+	{
+		...PREFERENCES.extra,
+		detail: "How early to be there if missing your train costs over 20 min",
+		label: "Extra time",
+		name: "extra",
+		none: "None",
+	},
+	{
+		...PREFERENCES.backup,
+		detail: "How much earlier to leave so there's another train behind yours",
+		label: "Have a backup",
+		name: "backup",
+		none: "Never",
+	},
+	{
+		...PREFERENCES.early,
+		detail: "For trips around a time, how early your train can be",
+		label: "Leave before the time",
+		name: "early",
+		none: "Never",
+	},
+	{
+		choices: between(0, 30),
+		detail: "Spare time where you get off",
+		label: "Arrive early",
+		name: "arriveEarly",
+		standard: 0,
+	},
+	{
+		// Trip Planner itself allows 2.
+		choices: between(2, 20),
+		detail: "The least you need between trains",
+		label: "Time to change",
+		name: "shortestChange",
+		standard: 2,
+	},
+	{
+		choices: between(0, 30),
+		detail:
+			"The longest walk to change at another station, such as Gadigal to Town Hall",
+		label: "Walk between stations",
+		name: "longestWalk",
+		none: "Never",
+		standard: 10,
+	},
+] as const satisfies readonly (Minutes & { name: string })[];
+
+const minutes = ({ choices, standard }: Minutes) =>
 	z
-		.int()
-		.min(MINUTES[setting].least)
-		.max(MINUTES[setting].most)
+		.number()
+		.refine((value) => choices.includes(value))
 		.catch(standard);
 
+const listed = Object.fromEntries(
+	MINUTES.map((setting) => [setting.name, minutes(setting)])
+) as Record<(typeof MINUTES)[number]["name"], ReturnType<typeof minutes>>;
+
 const settingsSchema = z.object({
+	...listed,
 	appearance: z.enum(["system", "light", "dark"]).catch("system"),
-	/** How long before the train the rider wants to reach the station. */
-	earliness: minutes("earliness", 2),
 	intercity: z.boolean().catch(true),
-	/** The longest walk between two stations on a trip. 0 means none. */
-	longestWalk: minutes("longestWalk", 10),
-	/** The least time to change trains. Trip Planner itself allows 2. */
-	shortestChange: minutes("shortestChange", 2),
 	/** Whether to hear about delays that don't change what the rider does. */
 	smallDelays: z.boolean().catch(false),
 	/** How the rider gets to the station. "set" uses their own `travelTime`. */
 	travel: z.enum(["walk", "drive", "set"]).catch("walk"),
-	travelTime: minutes("travelTime", 10),
+	travelTime: minutes(TRAVEL_TIME),
 });
 
 export type Settings = z.infer<typeof settingsSchema>;
+
+const STANDARD = settingsSchema.parse({});
+
+/**
+ * What to store. Only what differs from the standard, so a better standard later
+ * reaches everyone who never changed it.
+ */
+export const toSave = (settings: Settings): Partial<Settings> =>
+	Object.fromEntries(
+		Object.entries(settings).filter(
+			([name, value]) => value !== STANDARD[name as keyof Settings]
+		)
+	);
 
 /** Settings from storage. Anything missing or damaged falls back by itself. */
 export const readSettings = (saved: string | null): Settings => {

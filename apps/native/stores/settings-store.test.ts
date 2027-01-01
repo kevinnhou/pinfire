@@ -42,7 +42,7 @@ describe("useSettings", () => {
 			earliness: 7,
 			intercity: false,
 		});
-		expect(lastSaved()).toMatchObject({ earliness: 7, intercity: false });
+		expect(lastSaved()).toEqual({ earliness: 7, intercity: false });
 	});
 
 	it("reads again when the app opens after a locked launch", async () => {

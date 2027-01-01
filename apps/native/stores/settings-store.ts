@@ -3,7 +3,7 @@ import { Alert, AppState } from "react-native";
 import { create } from "zustand";
 
 import type { Settings } from "../lib/settings";
-import { readSettings } from "../lib/settings";
+import { readSettings, toSave } from "../lib/settings";
 
 interface SettingsState extends Settings {
 	change: (settings: Partial<Settings>) => void;
@@ -44,7 +44,7 @@ export const useSettings = create<SettingsState>()((set, get) => ({
 		try {
 			SecureStore.setItem(
 				KEY,
-				JSON.stringify({ ...current, ...settings }),
+				JSON.stringify(toSave({ ...current, ...settings })),
 				OPTIONS
 			);
 			set(settings);

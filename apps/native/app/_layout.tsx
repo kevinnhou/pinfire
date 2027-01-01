@@ -58,7 +58,7 @@ function StackLayout() {
 			<Stack.Screen
 				name="settings"
 				options={{
-					headerLeft: CloseButton,
+					headerLeft: () => <CloseButton />,
 					presentation: "modal",
 					title: "Settings",
 				}}

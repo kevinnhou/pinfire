@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { readSettings } from "./settings";
+import { readSettings, toSave } from "./settings";
 
 const STANDARD = readSettings(null);
 
@@ -8,7 +8,11 @@ describe("readSettings", () => {
 	it("starts with something for every setting", () => {
 		expect(STANDARD).toEqual({
 			appearance: "system",
+			arriveEarly: 0,
+			backup: 30,
 			earliness: 2,
+			early: 5,
+			extra: 10,
 			intercity: true,
 			longestWalk: 10,
 			shortestChange: 2,
@@ -24,7 +28,12 @@ describe("readSettings", () => {
 	});
 
 	it("loses only the setting that's damaged", () => {
-		const saved = { earliness: 5, shortestChange: -1, travel: "rocket" };
+		const saved = {
+			backup: 25,
+			earliness: 5,
+			shortestChange: -1,
+			travel: "rocket",
+		};
 		expect(readSettings(JSON.stringify(saved))).toEqual({
 			...STANDARD,
 			earliness: 5,
@@ -35,5 +44,20 @@ describe("readSettings", () => {
 		expect(readSettings("{")).toEqual(STANDARD);
 		expect(readSettings("null")).toEqual(STANDARD);
 		expect(readSettings("[]")).toEqual(STANDARD);
+	});
+});
+
+describe("toSave", () => {
+	it("keeps only what the rider changed", () => {
+		expect(toSave(STANDARD)).toEqual({});
+		expect(toSave({ ...STANDARD, backup: 0, intercity: false })).toEqual({
+			backup: 0,
+			intercity: false,
+		});
+	});
+
+	it("comes back as it was", () => {
+		const chosen = { ...STANDARD, extra: 0, travel: "drive" } as const;
+		expect(readSettings(JSON.stringify(toSave(chosen)))).toEqual(chosen);
 	});
 });
