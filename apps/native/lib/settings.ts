@@ -96,6 +96,8 @@ const settingsSchema = z.object({
 	...listed,
 	appearance: z.enum(["system", "light", "dark"]).catch("system"),
 	intercity: z.boolean().catch(true),
+	/** How fast a trip plays on the map. */
+	playbackSpeed: z.enum(["slower", "normal", "faster"]).catch("normal"),
 	/** Whether to hear about delays that don't change what the rider does. */
 	smallDelays: z.boolean().catch(false),
 	/** How the rider gets to the station. "set" uses their own `travelTime`. */

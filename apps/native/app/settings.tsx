@@ -15,6 +15,12 @@ const TRAVEL = [
 	{ label: "Set a time", value: "set" },
 ] as const;
 
+const PLAYBACK_SPEED = [
+	{ label: "Slower", value: "slower" },
+	{ label: "Normal", value: "normal" },
+	{ label: "Faster", value: "faster" },
+] as const;
+
 const APPEARANCE = [
 	{ label: "System", value: "system" },
 	{ label: "Light", value: "light" },
@@ -69,6 +75,13 @@ export default function SettingsScreen() {
 					label="Small delays"
 					onChange={(smallDelays) => change({ smallDelays })}
 					value={settings.smallDelays}
+				/>
+				<ChoiceSetting
+					detail="How fast your trip plays on the map"
+					label="Playback speed"
+					onChange={(playbackSpeed) => change({ playbackSpeed })}
+					options={PLAYBACK_SPEED}
+					value={settings.playbackSpeed}
 				/>
 				<ChoiceSetting
 					label="Appearance"

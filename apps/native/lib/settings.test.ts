@@ -15,6 +15,7 @@ describe("readSettings", () => {
 			extra: 10,
 			intercity: true,
 			longestWalk: 10,
+			playbackSpeed: "normal",
 			shortestChange: 2,
 			smallDelays: false,
 			travel: "walk",
@@ -57,7 +58,12 @@ describe("toSave", () => {
 	});
 
 	it("comes back as it was", () => {
-		const chosen = { ...STANDARD, extra: 0, travel: "drive" } as const;
+		const chosen = {
+			...STANDARD,
+			extra: 0,
+			playbackSpeed: "faster",
+			travel: "drive",
+		} as const;
 		expect(readSettings(JSON.stringify(toSave(chosen)))).toEqual(chosen);
 	});
 });
