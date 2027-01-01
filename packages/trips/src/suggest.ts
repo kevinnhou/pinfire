@@ -1,5 +1,5 @@
-import type { Leg } from "./limits";
-import { tightChanges } from "./limits";
+import type { Leg, Limits } from "./limits";
+import { brokenLimits, tightChanges } from "./limits";
 import { MINUTE_MS, minuteOf } from "./sydney-time";
 import type { Goal } from "./trip";
 
@@ -63,19 +63,30 @@ interface Options extends Partial<Preferences> {
 export type Reason =
 	"accepted-risk" | "closest" | "has-backup" | "last-in-time" | "only-one";
 
-export interface Suggestion<T> {
+/** What the rider needs to know about a journey, however it was picked. */
+interface Outlook<T> {
 	/** What the rider would take if they miss it. */
 	backup?: T;
 	journey: T;
 	/** How late they'd be if they miss it, in minutes. Infinity with no backup. */
 	lateIfMissed: number;
+	/** How long before it leaves to be at the station, in minutes. */
+	spare: number;
+}
+
+export interface Suggestion<T> extends Outlook<T> {
 	/** The last they could take instead, with more risk. */
 	later?: T;
 	reason: Reason;
 	/** What would be picked if the rider accepted no risk. */
 	safe: T;
-	/** How long before it leaves to be at the station, in minutes. */
-	spare: number;
+}
+
+export interface UsualTrain<T> extends Outlook<T> {
+	/** The rider's limits it goes past, to warn them about. */
+	breaks: (keyof Limits)[];
+	/** How late it gets in, going by the times the rider sees. */
+	minutesLate: number;
 }
 
 /** How many minutes before a train to be at the station, unless they say. */
@@ -135,9 +146,36 @@ const isOvertaken = (journey: Times, all: readonly Times[]) =>
 const costOfMissing = (backup: Times | undefined, target: number): number =>
 	backup ? lateBy(backup.arrives, target) : Number.POSITIVE_INFINITY;
 
+/** The first to arrive of those that leave later, given all sorted by arrival. */
+const backupFor = <T extends Times>(journey: T, byArrival: readonly T[]) =>
+	byArrival.find((other) => leaving(other) > leaving(journey));
+
+const outlookOf = <T extends Times>(
+	journey: T,
+	byArrival: readonly T[],
+	target: number,
+	{
+		earliness = STANDARD_EARLINESS,
+		extra = PREFERENCES.extra.standard,
+		late = PREFERENCES.late.standard,
+	}: Options
+): Outlook<T> => {
+	const backup = backupFor(journey, byArrival);
+	const lateIfMissed = costOfMissing(backup, target);
+	// A cost the rider has accepted isn't worth guarding against.
+	const isCostly = lateIfMissed > Math.max(COSTLY_MINUTES, late);
+	return {
+		backup,
+		journey,
+		lateIfMissed,
+		spare: isCostly ? Math.max(earliness, extra) : earliness,
+	};
+};
+
 /**
  * The best journey for a goal at a given moment, and what the rider needs to
- * know about it. Nothing if no journey meets the goal.
+ * know about it. Nothing if no journey meets the goal. For a rider with a usual
+ * train, use `followUsual`.
  *
  * Arriving by a time, a journey must arrive by then. Departing around a time,
  * it must leave no more than `early` minutes before it. One that's soon
@@ -160,14 +198,13 @@ export const suggest = <T extends Times>(
 	journeys: readonly T[],
 	kind: Goal["kind"],
 	at: number,
-	{
-		backup: windowMinutes = PREFERENCES.backup.standard,
-		earliness = STANDARD_EARLINESS,
-		early = PREFERENCES.early.standard,
-		extra = PREFERENCES.extra.standard,
-		late = PREFERENCES.late.standard,
-	}: Options = {}
+	options: Options = {}
 ): Suggestion<T> | undefined => {
+	const {
+		backup: windowMinutes = PREFERENCES.backup.standard,
+		early = PREFERENCES.early.standard,
+		late = PREFERENCES.late.standard,
+	} = options;
 	const arriveBy = kind === "arrive-by";
 	const allowed = journeys
 		.filter(
@@ -186,11 +223,9 @@ export const suggest = <T extends Times>(
 	// A backup can arrive too late to be a suggestion. Rank all arrivals
 	// once, then take the first that leaves after each candidate.
 	const byArrival = [...journeys].sort(soonest);
-	const backupFor = (option: T) =>
-		byArrival.find((other) => leaving(other) > leaving(option));
 	const costAtWorst = (option: T, deadline: number) =>
 		Math.max(
-			costOfMissing(backupFor(option), deadline),
+			costOfMissing(backupFor(option, byArrival), deadline),
 			lateBy(checkedArrival(option) ?? deadline, deadline)
 		);
 
@@ -211,10 +246,6 @@ export const suggest = <T extends Times>(
 			? riskier.find((option) => costAtWorst(option, target) <= late)
 			: undefined;
 	const journey = accepted ?? safe;
-	const backup = backupFor(journey);
-	const lateIfMissed = costOfMissing(backup, target);
-	// A cost the rider has accepted isn't worth guarding against.
-	const isCostly = lateIfMissed > Math.max(COSTLY_MINUTES, late);
 
 	let reason: Reason = "has-backup";
 	if (accepted) {
@@ -228,12 +259,34 @@ export const suggest = <T extends Times>(
 	}
 
 	return {
-		backup,
-		journey,
-		lateIfMissed,
+		...outlookOf(journey, byArrival, target, options),
 		later: riskier.find((option) => leaving(option) > leaving(journey)),
 		reason,
 		safe,
-		spare: isCostly ? Math.max(earliness, extra) : earliness,
+	};
+};
+
+/**
+ * What the rider needs to know about the train they usually catch. It's theirs,
+ * so it's followed even if it gets in late or goes past their limits. When it's
+ * late, `suggest` finds what to offer instead. That's a separate call, as it can
+ * throw and the rider should still hear about their own train.
+ *
+ * It needn't be among `journeys`, which are the ones within their limits.
+ */
+export const followUsual = <T extends Times>(
+	usual: T,
+	journeys: readonly T[],
+	kind: Goal["kind"],
+	at: number,
+	settings: Limits & Options
+): UsualTrain<T> => {
+	const target = kind === "arrive-by" ? at : usual.arrives;
+	// In clock minutes, or an 8:41:36 would be late for 8:41 every day.
+	const minutesLate = Math.max(0, minuteOf(usual.arrives) - minuteOf(target));
+	return {
+		...outlookOf(usual, [...journeys].sort(soonest), target, settings),
+		breaks: brokenLimits(usual.legs, settings),
+		minutesLate,
 	};
 };
