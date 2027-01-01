@@ -68,22 +68,23 @@ function Station({ id, onPress }: StationProps) {
 }
 
 interface RowProps {
+	isDisabled?: boolean;
 	label: string;
 	onPress: () => void;
 	/** Left out while there's nothing to open. */
 	value?: string;
 }
 
-function Row({ label, onPress, value }: RowProps) {
+function Row({ isDisabled = false, label, onPress, value }: RowProps) {
 	const ink = useThemeColor("foreground");
 
 	return (
 		<Pressable
 			accessibilityLabel={value ? `${label}, ${value}` : label}
 			accessibilityRole="button"
-			accessibilityState={{ disabled: !value }}
+			accessibilityState={{ disabled: isDisabled }}
 			className="min-h-[54px] flex-row items-center justify-between gap-4 px-[18px] active:opacity-50"
-			disabled={!value}
+			disabled={isDisabled}
 			onPress={onPress}
 		>
 			<Text
@@ -134,6 +135,13 @@ export function TripPanel({
 	const { planned } = search;
 	const plan =
 		planned && planned.plan.pick !== "none" ? planned.plan : undefined;
+	// The last answer stays up while the next is found. Its trains are only right
+	// for the time they were found for.
+	const canPick =
+		plan !== undefined && planned?.goal === trip.goal && planned.run === run;
+	if (open === "train" && !canPick) {
+		setOpen(null);
+	}
 
 	const pickAgain = (station: "from" | "to") => () => {
 		clearStation(station);
@@ -216,6 +224,7 @@ export function TripPanel({
 						/>
 						<View className="bg-separator h-px" />
 						<Row
+							isDisabled={!canPick}
 							label="Train"
 							onPress={() => setOpen("train")}
 							value={plan && pickWords(plan)}
