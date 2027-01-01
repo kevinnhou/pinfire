@@ -89,6 +89,17 @@ const COSTLY_MINUTES = 20;
  */
 const leaving = ({ departs }: Times) => Math.floor(departs / MINUTE_MS);
 
+/**
+ * Only the explanation needs a count. Compare the original legs on an exact
+ * time match so different lines or connections still count separately.
+ */
+const sameJourney = (a: Times, b: Times) =>
+	a === b ||
+	(a.departs === b.departs &&
+		a.arrives === b.arrives &&
+		a.arrivesIfChangeMissed === b.arrivesIfChangeMissed &&
+		JSON.stringify(a.legs) === JSON.stringify(b.legs));
+
 /** Minutes past the target, where any part of a minute counts as a whole one. */
 const lateBy = (arrives: number, target: number) =>
 	Math.max(0, Math.ceil((arrives - target) / MINUTE_MS));
@@ -209,7 +220,7 @@ export const suggest = <T extends Times>(
 		reason = "accepted-risk";
 	} else if (!arriveBy) {
 		reason = "closest";
-	} else if (allowed.length === 1) {
+	} else if (allowed.every((option) => sameJourney(option, journey))) {
 		reason = "only-one";
 	} else if (leaving(journey) === leaving(last)) {
 		reason = "last-in-time";

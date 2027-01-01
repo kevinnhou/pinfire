@@ -93,6 +93,44 @@ describe("arriving by", () => {
 		expect(found).toMatchObject({ journey: slow, reason: "last-in-time" });
 	});
 
+	const onLine = (line: string) => ({
+		...last,
+		legs: [
+			{
+				arrives: last.arrives,
+				departs: last.departs,
+				from: "a",
+				line,
+				mode: "train" as const,
+				to: "b",
+			},
+		],
+	});
+
+	it("counts the same journey once across overlapping searches", () => {
+		const train = onLine("T1");
+		const repeated = structuredClone(train);
+		const one = suggest([train, after], "arrive-by", NINE);
+		const overlap = suggest([train, after, repeated], "arrive-by", NINE);
+		expect(overlap).toEqual(one);
+		expect(overlap?.reason).toBe("only-one");
+		expect(overlap?.journey).toBe(train);
+		expect(overlap?.backup).toBe(after);
+	});
+
+	it("keeps different routes with identical departure and arrival times", () => {
+		const one = onLine("T1");
+		const another = onLine("T9");
+		const found = suggest(
+			[one, structuredClone(one), another],
+			"arrive-by",
+			NINE
+		);
+		expect(found?.reason).toBe("last-in-time");
+		expect(found?.backup).toBeUndefined();
+		expect(found?.later).toBeUndefined();
+	});
+
 	it("uses the standard for a preference that's missing", () => {
 		const options = { backup: undefined, late: undefined };
 		expect(suggest(all, "arrive-by", NINE, options)?.journey).toBe(middle);
@@ -402,6 +440,17 @@ describe("on 42 real trips", () => {
 				[arriving?.journey.departs, departing?.journey.departs],
 				`${from} to ${to}`
 			).toEqual([arriveBy9 * MINUTE_MS, around810 * MINUTE_MS]);
+		}
+	});
+
+	it("keeps the same explanation when a search returns the pick again", () => {
+		for (const { journeys } of trips) {
+			for (const option of journeys) {
+				const pick = suggest(journeys, "arrive-by", option.arrives);
+				assert.isDefined(pick);
+				const overlap = [...journeys, { ...pick.journey }];
+				expect(suggest(overlap, "arrive-by", option.arrives)).toEqual(pick);
+			}
 		}
 	});
 
