@@ -17,6 +17,7 @@
       "!**/stations.gen.ts",
       "!**/network.gen.ts",
       "!**/.expo",
+      "!apps/native/expo-env.d.ts",
       "!**/.source",
       "!**/convex/_generated",
       "!bun.lock",
