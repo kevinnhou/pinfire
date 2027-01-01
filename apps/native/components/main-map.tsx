@@ -89,6 +89,7 @@ export function MainMap({ padding, position, trip, window }: Props) {
 			{journey && projection && route ? (
 				<TripLabels
 					journey={journey}
+					position={position}
 					projection={projection}
 					rides={route.rides}
 					window={window}

@@ -4,6 +4,9 @@ import { Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 
 import type { Route } from "@/components/rail-map";
+import { toSpot } from "@/lib/playback/map-space";
+import type { Position } from "@/lib/stations";
+import { toVec } from "@/lib/track";
 import {
 	LABEL_SIZES,
 	placeLabels,
@@ -18,18 +21,26 @@ const DISAPPEAR = FadeOut.duration(110);
 
 interface Props {
 	journey: Option;
+	position?: Position;
 	projection: Projection;
 	rides: Route["rides"];
 	window: Window;
 }
 
-export function TripLabels({ journey, projection, rides, window }: Props) {
+export function TripLabels({
+	journey,
+	position,
+	projection,
+	rides,
+	window,
+}: Props) {
 	const surface = useThemeColor("surface");
 	const labels = placeLabels(
 		routeLabels(journey, rides),
 		routeSpots(rides),
 		projection,
-		window
+		window,
+		position && toSpot(toVec(position))
 	);
 	const halo = {
 		textShadowColor: surface,
@@ -47,7 +58,7 @@ export function TripLabels({ journey, projection, rides, window }: Props) {
 		>
 			{labels.map(({ isBefore, key, lines, time, width, x, y }) => (
 				<Animated.View
-					className={`absolute ${isBefore ? "items-end" : "items-start"}`}
+					className={`map-glow absolute ${isBefore ? "items-end" : "items-start"}`}
 					entering={APPEAR}
 					exiting={DISAPPEAR}
 					key={key}

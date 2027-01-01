@@ -128,3 +128,14 @@ it("leaves out a station the rider has moved out of view", () => {
 	expect(shown({ scale: 1, x: 0, y: -60 })).toEqual(["Central"]);
 	expect(shown({ scale: 1, x: 150, y: 0 })).toEqual(["Hornsby"]);
 });
+
+it("steps aside for the rider's dot beside their station", () => {
+	const spot: Spot = [200, 440];
+	const [alone] = placeLabels([label(spot, "Hornsby")], [], AS_IS, SCREEN);
+	const startingBy = (rider: Spot) =>
+		placeLabels([label(spot, "Hornsby")], [], AS_IS, SCREEN, rider)[0].x;
+	expect(startingBy([210, 430])).toBe(alone.x + 12);
+	expect(startingBy([180, 430])).toBe(alone.x);
+	// Somewhere else along the way, it's no reason to move.
+	expect(startingBy([300, 440])).toBe(alone.x);
+});

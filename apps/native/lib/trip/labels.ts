@@ -35,6 +35,8 @@ export const LABEL_SIZES = {
 };
 /** From a station to the words beside it. */
 const BESIDE = 16;
+/** Around the dot for the rider, which is often right by their station. */
+const RIDER = { near: 36, room: 18 };
 /** Kept between a label and the edge of the screen. */
 const EDGE = 12;
 /** One point in this many is enough to tell where a line runs. */
@@ -115,7 +117,8 @@ const isInView = ({ x, y }: Box, { bottom, top, width }: Window): boolean =>
 /** Every place beside a station that a label could go. */
 const placesFor = (
 	{ lines, time }: RouteLabel,
-	{ x, y }: Box
+	{ x, y }: Box,
+	rider?: Box
 ): (Box & { isBefore: boolean })[] => {
 	const height =
 		LABEL_SIZES.time.height + lines.length * LABEL_SIZES.line.height;
@@ -123,12 +126,16 @@ const placesFor = (
 		textWidth(time) * LABEL_SIZES.time.font,
 		...lines.map((words) => textWidth(words) * LABEL_SIZES.line.font)
 	);
+	const isByRider = rider && Math.hypot(rider.x - x, rider.y - y) < RIDER.near;
+	const past = isByRider ? rider.x - x : 0;
+	const before = Math.max(BESIDE, isByRider ? RIDER.room - past : 0);
+	const after = Math.max(BESIDE, isByRider ? RIDER.room + past : 0);
 	return [false, true].flatMap((isBefore) =>
 		SHARES_ABOVE.map((share) => ({
 			height,
 			isBefore,
 			width,
-			x: isBefore ? x - BESIDE - width : x + BESIDE,
+			x: isBefore ? x - before - width : x + after,
 			y: y - height * share,
 		}))
 	);
@@ -137,13 +144,15 @@ const placesFor = (
 /**
  * Puts each label beside its station, where it covers the least of the route and
  * the other labels. Changes come last, and are left out if there's no room. So
- * is any station the rider has moved out of view.
+ * is any station the rider has moved out of view. Beside a station the `rider` is
+ * at, they leave room for the dot.
  */
 export const placeLabels = (
 	labels: readonly RouteLabel[],
 	route: readonly Spot[],
 	projection: Projection,
-	window: Window
+	window: Window,
+	rider?: Spot
 ): PlacedLabel[] => {
 	const onScreen = ([x, y]: Spot): Box => ({
 		height: 0,
@@ -170,7 +179,7 @@ export const placeLabels = (
 		if (!isInView(spot, window)) {
 			continue;
 		}
-		const [best] = placesFor(label, spot)
+		const [best] = placesFor(label, spot, rider && onScreen(rider))
 			.map((box) => ({ box, cost: costOf(box) }))
 			.sort((a, b) => a.cost - b.cost);
 		if (isEnd || best.cost < COSTS.off) {
