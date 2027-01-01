@@ -87,26 +87,30 @@ export const arrivalIfChangeMissed = <T extends TimedLeg>(
 	return Math.max(...changes.map(({ ride }) => arrivalAfterMissing(ride)));
 };
 
-/** Whether a journey stays within the rider's limits. */
-export const isWithin = (
+/** Which of the rider's limits a journey goes past. */
+export const brokenLimits = (
 	legs: readonly TimedLeg[],
 	{ intercity, longestWalk, shortestChange }: Limits
-): boolean => {
-	for (const leg of legs) {
-		if (
-			leg.mode === "walk" &&
-			leg.arrives - leg.departs > longestWalk * MINUTE_MS
-		) {
-			return false;
-		}
-		if (leg.mode === "intercity" && !intercity) {
-			return false;
-		}
+): (keyof Limits)[] => {
+	const broken: (keyof Limits)[] = [];
+	if (!intercity && legs.some(({ mode }) => mode === "intercity")) {
+		broken.push("intercity");
 	}
-	return connectionsOf(legs).changes.every(
-		({ spare }) => spare >= shortestChange
-	);
+	const isTooFar = ({ arrives, departs, mode }: TimedLeg) =>
+		mode === "walk" && arrives - departs > longestWalk * MINUTE_MS;
+	if (legs.some(isTooFar)) {
+		broken.push("longestWalk");
+	}
+	const { changes } = connectionsOf(legs);
+	if (changes.some(({ spare }) => spare < shortestChange)) {
+		broken.push("shortestChange");
+	}
+	return broken;
 };
+
+/** Whether a journey stays within the rider's limits. */
+export const isWithin = (legs: readonly TimedLeg[], limits: Limits): boolean =>
+	brokenLimits(legs, limits).length === 0;
 
 /**
  * Whether the app knows every station the rider would get on, off or change at.

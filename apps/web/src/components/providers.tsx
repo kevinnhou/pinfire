@@ -1,23 +1,14 @@
 "use client";
 
-import { ConvexBetterAuthProvider } from "@convex-dev/better-auth/react";
 import { env } from "@pinfire/env/web";
 import { Toaster } from "@pinfire/ui/components/sonner";
-import { ConvexReactClient } from "convex/react";
-
-import { authClient } from "@/lib/auth-client";
+import { ConvexProvider, ConvexReactClient } from "convex/react";
 
 import { ThemeProvider } from "./theme-provider";
 
 const convex = new ConvexReactClient(env.NEXT_PUBLIC_CONVEX_URL);
 
-export default function Providers({
-	children,
-	initialToken,
-}: {
-	children: React.ReactNode;
-	initialToken?: string | null;
-}) {
+export default function Providers({ children }: { children: React.ReactNode }) {
 	return (
 		<ThemeProvider
 			attribute="class"
@@ -25,13 +16,7 @@ export default function Providers({
 			disableTransitionOnChange
 			enableSystem
 		>
-			<ConvexBetterAuthProvider
-				authClient={authClient}
-				client={convex}
-				initialToken={initialToken}
-			>
-				{children}
-			</ConvexBetterAuthProvider>
+			<ConvexProvider client={convex}>{children}</ConvexProvider>
 			<Toaster richColors />
 		</ThemeProvider>
 	);

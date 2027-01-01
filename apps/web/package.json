@@ -9,13 +9,11 @@
     "start": "next start"
   },
   "dependencies": {
-    "@convex-dev/better-auth": "catalog:",
     "@pinfire/backend": "workspace:*",
     "@pinfire/env": "workspace:*",
     "@pinfire/ui": "workspace:*",
     "@tanstack/react-form": "^1.33.6",
     "babel-plugin-react-compiler": "^1.0.0",
-    "better-auth": "catalog:",
     "convex": "catalog:",
     "lucide-react": "catalog:",
     "next": "catalog:",
