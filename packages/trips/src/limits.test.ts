@@ -84,6 +84,18 @@ describe("isWithin", () => {
 		expect(isWithin(legs, { ...ANY, shortestChange: 4 })).toBe(false);
 	});
 
+	it("counts time to change in the minutes the rider sees", () => {
+		const until = (departs: string) => [
+			{ ...leg("train", "08:12", "08:35"), arrives: at("08:35") + 36_000 },
+			{ ...leg("metro", departs, "08:48"), departs: at(departs) + 6000 },
+		];
+		// 2 min 30 s and 4 min 30 s, but 3 and 5 on a clock.
+		expect(isWithin(until("08:38"), { ...ANY, shortestChange: 3 })).toBe(true);
+		expect(isWithin(until("08:38"), { ...ANY, shortestChange: 4 })).toBe(false);
+		expect(tightChanges(until("08:39"))).toHaveLength(1);
+		expect(tightChanges(until("08:40"))).toEqual([]);
+	});
+
 	it("doesn't count a walk between stations as time to change", () => {
 		const legs = [
 			leg("train", "08:00", "08:20"),

@@ -81,9 +81,9 @@ it.each([
 });
 
 it.each([
-	["08:31:42", "Only 4 min to change at Central."],
-	["08:32:41", "Only 5 min to change at Central."],
-	["08:32:42", undefined],
+	["08:31:00", "Only 4 min to change at Central."],
+	["08:31:59", "Only 4 min to change at Central."],
+	["08:32:00", undefined],
 ] as const)(
 	"mentions a change under 5 min: leaving at %s",
 	(departs, mention) => {

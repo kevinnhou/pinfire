@@ -1,4 +1,4 @@
-import { MINUTE_MS } from "./sydney-time";
+import { MINUTE_MS, minuteOf } from "./sydney-time";
 
 /** One part of a journey. */
 export interface Leg {
@@ -30,7 +30,7 @@ interface Change<T> {
 	ready: number;
 	/** The next service to board. */
 	ride: T;
-	/** Exact minutes, before rounding times for display. */
+	/** Minutes to spare, going by the times the rider sees. */
 	spare: number;
 }
 
@@ -58,7 +58,7 @@ export const connectionsOf = <T extends TimedLeg>(legs: readonly T[]) => {
 			changes.push({
 				ready,
 				ride: leg,
-				spare: (leg.departs - ready) / MINUTE_MS,
+				spare: minuteOf(leg.departs) - minuteOf(ready),
 			});
 		}
 		ready = leg.arrives;

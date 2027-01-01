@@ -82,7 +82,7 @@ describe("finding journeys", () => {
 		expect(await found).toContainEqual(viaChatswood);
 	});
 
-	it("preserves seconds and walking time when applying journey limits", async () => {
+	it("goes by clock minutes and walking time when applying journey limits", async () => {
 		const { found } = findWhen(() => Response.json(hornsbyToMartinPlace));
 		const journeys = await found;
 		const departures = (shortestChange: number, longestWalk: number) =>
@@ -92,10 +92,10 @@ describe("finding journeys", () => {
 				)
 				.map(({ departs }) => departs);
 
-		// The change at Chatswood takes 2 min 30 s. The walk takes 11 min.
-		expect(departures(2, 10)).toEqual([at("08:12:00")]);
-		expect(departures(3, 10)).toEqual([]);
-		expect(departures(3, 11)).toEqual([at("07:57:06")]);
+		// The change at Chatswood is from 8:35:36 to 8:38:06. The walk takes 11 min.
+		expect(departures(3, 10)).toEqual([at("08:12:00")]);
+		expect(departures(4, 10)).toEqual([]);
+		expect(departures(4, 11)).toEqual([at("07:57:06")]);
 	});
 
 	it("includes intercity trains", async () => {

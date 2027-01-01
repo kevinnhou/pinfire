@@ -88,8 +88,8 @@ const standing = (arrives: number, arriveBy?: number) => {
 const tightChange = ({ legs }: Morning) => {
 	const [change] = tightChanges(legs);
 	if (change) {
-		const { ready, ride } = change;
-		return `Only ${minutes(minutesBetween(ready, ride.departs))} to change at ${stationName(ride.from)}.`;
+		const { ride, spare } = change;
+		return `Only ${minutes(spare)} to change at ${stationName(ride.from)}.`;
 	}
 };
 

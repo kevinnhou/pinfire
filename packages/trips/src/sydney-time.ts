@@ -1,4 +1,8 @@
 export const MINUTE_MS = 60_000;
+
+/** The minute a moment falls in, which is all a rider sees of it. */
+export const minuteOf = (at: number): number => Math.floor(at / MINUTE_MS);
+
 const HOUR_MS = 60 * MINUTE_MS;
 const DAYLIGHT_SAVING_MS = 11 * HOUR_MS;
 const STANDARD_MS = 10 * HOUR_MS;

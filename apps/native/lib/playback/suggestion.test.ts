@@ -23,7 +23,7 @@ const journey = (morning: TracedMorning) => ({
 });
 
 it("uses the saved change time when picking a train to play", () => {
-	// Pendle Hill to Town Hall. The first train leaves 2 min 18 s to change.
+	// Pendle Hill to Town Hall. The first train gets in at 8:27, for an 8:30.
 	const first = journey(TIGHT_CHANGE);
 	const next = journey(MISSED_TRAIN);
 	const pick = (saved: string | null) => {
@@ -38,7 +38,7 @@ it("uses the saved change time when picking a train to play", () => {
 	assert.isDefined(standard);
 	expect(standard.journey).toBe(first);
 	expect(standard.backup).toBe(next);
-	const stricter = pick('{"shortestChange":3}');
+	const stricter = pick('{"shortestChange":4}');
 	expect(stricter?.journey).toBe(next);
 	expect(stricter?.backup).toBeUndefined();
 
