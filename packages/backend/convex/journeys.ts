@@ -10,6 +10,9 @@ const TRIP_PLANNER = "https://api.transport.nsw.gov.au/v1/tp/trip";
 /** Asking for more than this gets fewer back. */
 const MOST_JOURNEYS = "6";
 
+/** With nothing around the time, Trip Planner answers with other days. */
+const FARTHEST_MS = 6 * 60 * 60_000;
+
 /** Light rail, buses, coaches, ferries and school buses. */
 const EXCLUDED_MODES = [4, 5, 7, 9, 11];
 
@@ -253,6 +256,9 @@ export const find = action({
 		if (!response.ok) {
 			throw new Error(`Trip Planner answered ${response.status}`);
 		}
-		return readJourneys(await response.json());
+		return readJourneys(await response.json()).filter(
+			({ arrives, departs }) =>
+				Math.abs((kind === "arrive-by" ? arrives : departs) - at) <= FARTHEST_MS
+		);
 	},
 });
