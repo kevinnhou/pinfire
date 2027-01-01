@@ -7,17 +7,11 @@ import type {
 	RailNetwork,
 } from "../../lib/network";
 import type { LineShape, Station, StationData } from "../../lib/stations";
+import type { Vec } from "../../lib/track";
+import { between, toVec } from "../../lib/track";
 import type { Stretch } from "./corridors";
 import { findCorridors } from "./corridors";
-import type { Vec } from "./geometry";
-import {
-	between,
-	isOnPath,
-	keyPoints,
-	radians,
-	toVec,
-	turnAt,
-} from "./geometry";
+import { isOnPath, keyPoints, radians, turnAt } from "./geometry";
 import type { Track } from "./merge";
 import { cleanTrack, joinHalves, mergeTracks } from "./merge";
 import { LOOP_SAMPLES } from "./neighbours";

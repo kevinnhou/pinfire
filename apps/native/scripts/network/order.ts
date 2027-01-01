@@ -1,7 +1,7 @@
 /** Chooses which side of each other lines run, so they cross as little as possible. */
 
+import type { Vec } from "../../lib/track";
 import type { Corridors, Stretch } from "./corridors";
-import type { Vec } from "./geometry";
 import { cross, headingAt, minus } from "./geometry";
 import type { Track } from "./merge";
 

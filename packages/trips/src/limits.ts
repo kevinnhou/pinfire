@@ -20,6 +20,9 @@ export interface Limits {
 	shortestChange: number;
 }
 
+/** A change with less time than this is easy to miss, so riders hear of it. */
+export const TIGHT_CHANGE_MINUTES = 5;
+
 const minutes = ({ arrives, departs }: Pick<Leg, "arrives" | "departs">) =>
 	(arrives - departs) / MINUTE_MS;
 
