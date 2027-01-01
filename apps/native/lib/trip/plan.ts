@@ -155,36 +155,60 @@ const checkChanges = async (
 	}
 };
 
+/** Journeys as they were found, and the ones the rider would take as options. */
+interface Results {
+	found: Journey[];
+	options: Option[];
+}
+
 /** Every train around a deadline, and the ones just after the last in time. */
 const searchArrivingBy = async (
 	deadline: number,
 	from: string,
-	{ find, isUsable, to }: Timetable
-): Promise<Journey[]> => {
+	{ find, isUsable, to }: Timetable,
+	check: (found: Journey[]) => Promise<Option[]>
+): Promise<Results> => {
 	const before = await find({ at: deadline, from, kind: "arrive-by", to });
 	const inTime = before.filter(
 		(journey) => journey.arrives <= deadline && isUsable(journey)
 	);
-	const after = await find({
-		at: searchAfter(inTime, before, deadline),
-		from,
-		kind: "depart-around",
-		to,
-	});
-	return [...before, ...after];
+	const searchLater = async () => {
+		const at = searchAfter(inTime, before, deadline);
+		const after = await find({ at, from, kind: "depart-around", to });
+		return { after, options: await check(after) };
+	};
+	// Each round of searches is a second the rider waits, so these share one.
+	const [early, later] = await Promise.all([check(before), searchLater()]);
+	return {
+		found: [...before, ...later.after],
+		options: [...early, ...later.options],
+	};
 };
 
-/** The rider's usual train and those after it, or null if the search fails. */
+/** With this many known after the usual train, its backup is there too. */
+const ENOUGH_AFTER = 2;
+
+/**
+ * The rider's usual train and those after it, or null if the search fails.
+ * Nothing if they're already among the options, so picking a listed train
+ * doesn't keep the rider waiting.
+ */
 const searchFromUsual = async (
 	{ from, to, usual }: PlannedTrip,
 	run: number,
+	options: readonly Option[],
 	find: Find
 ): Promise<Journey[] | null> => {
 	if (usual === undefined) {
 		return [];
 	}
+	const at = momentOf(usual, run);
+	const minutes = options.map(({ departs }) => minuteOf(departs));
+	const after = minutes.filter((minute) => minute > minuteOf(at));
+	if (minutes.includes(minuteOf(at)) && after.length >= ENOUGH_AFTER) {
+		return [];
+	}
 	try {
-		const at = momentOf(usual, run);
 		return await find({ at, from, kind: "depart-around", to });
 	} catch {
 		return null;
@@ -210,23 +234,27 @@ export const planTrip = async (
 		isKnown(legs, STATIONS) && isWithin(legs, settings);
 	const timetable = { find, isUsable, to };
 
-	const [found, fromUsual] = await Promise.all([
-		isArriving
-			? searchArrivingBy(deadline, from, timetable)
-			: find({ at: run - settings.early * MINUTE_MS, from, kind, to }),
-		searchFromUsual(trip, run, find),
-	]);
 	// Only the ones in time can be picked as the safe one.
-	const options = await Promise.all(
-		found
-			.filter(isUsable)
-			.map(toOption)
-			.map((option) =>
-				isArriving && option.arrives <= run
-					? checkChanges(option, timetable)
-					: option
-			)
-	);
+	const check = (journeys: Journey[]) =>
+		Promise.all(
+			journeys
+				.filter(isUsable)
+				.map(toOption)
+				.map((option) =>
+					isArriving && option.arrives <= run
+						? checkChanges(option, timetable)
+						: option
+				)
+		);
+	const searchAround = async (): Promise<Results> => {
+		const at = run - settings.early * MINUTE_MS;
+		const around = await find({ at, from, kind, to });
+		return { found: around, options: await check(around) };
+	};
+	const { found, options } = await (isArriving
+		? searchArrivingBy(deadline, from, timetable, check)
+		: searchAround());
+	const fromUsual = await searchFromUsual(trip, run, options, find);
 
 	const pickSafe = () =>
 		(

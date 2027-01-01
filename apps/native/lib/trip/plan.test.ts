@@ -238,6 +238,18 @@ describe("with a usual train", () => {
 		expect(planned.backup?.departs).toBe(at("08:45"));
 	});
 
+	it("is picked from the list without looking anything up again", async () => {
+		const find = vi.fn(timetable(QUARTER_HOURLY));
+		await found(BY_NINE, find);
+		const before = find.mock.calls.map(([search]) => JSON.stringify(search));
+		find.mockClear();
+		const planned = await found({ ...BY_NINE, usual: 7 * 60 + 45 }, find);
+		expect(planned.pick).toBe("usual");
+		for (const [search] of find.mock.calls) {
+			expect(before).toContain(JSON.stringify(search));
+		}
+	});
+
 	it("follows it when what leaves after it can't be looked up", async () => {
 		const intercity = journey(ride("08:35", "09:05", { mode: "intercity" }));
 		const timetabled = timetable([...QUARTER_HOURLY.slice(0, 5), intercity]);
