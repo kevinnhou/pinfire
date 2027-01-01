@@ -12,9 +12,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@convex-dev/better-auth": "catalog:",
     "@pinfire/trips": "workspace:*",
-    "better-auth": "catalog:",
     "convex": "catalog:",
     "zod": "catalog:"
   },
