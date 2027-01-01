@@ -16,21 +16,23 @@ interface Times {
 	legs: readonly Leg[];
 }
 
-/** When the rider arrives if they miss a tight change. Throws if unchecked. */
-const checkedArrival = ({ arrivesIfChangeMissed, legs }: Times) => {
+/** When the rider arrives if they miss a tight change. Null without one. */
+const arrivalAfterChange = ({ arrivesIfChangeMissed, legs }: Times) => {
 	if (arrivesIfChangeMissed === null) {
-		if (tightChanges(legs).length > 0) {
-			throw new Error("Missing arrival after a tight change");
-		}
-		return null;
+		return tightChanges(legs).length > 0 ? "unchecked" : null;
 	}
-	if (
-		!Number.isFinite(arrivesIfChangeMissed) &&
-		arrivesIfChangeMissed !== Number.POSITIVE_INFINITY
-	) {
+	const isChecked =
+		Number.isFinite(arrivesIfChangeMissed) ||
+		arrivesIfChangeMissed === Number.POSITIVE_INFINITY;
+	return isChecked ? arrivesIfChangeMissed : "unchecked";
+};
+
+const checkedArrival = (journey: Times) => {
+	const arrival = arrivalAfterChange(journey);
+	if (arrival === "unchecked") {
 		throw new Error("Expected a checked arrival after a tight change");
 	}
-	return arrivesIfChangeMissed;
+	return arrival;
 };
 
 /** What the rider can change about how a train is picked, all in minutes. */
@@ -83,9 +85,14 @@ export interface Suggestion<T> extends Outlook<T> {
 }
 
 export interface UsualTrain<T> extends Outlook<T> {
-	/** The rider's limits it goes past, to warn them about. */
-	breaks: (keyof Limits)[];
-	/** How late it gets in, going by the times the rider sees. */
+	/** The rider's settings it goes past, to warn them about. */
+	breaks: (keyof Limits | "early")[];
+	/**
+	 * How late they'd be if they miss a tight change, in minutes. Infinity if
+	 * nothing gets them there. Null if no change is that tight.
+	 */
+	lateIfChangeMissed: number | "unchecked" | null;
+	/** How late it gets in. */
 	minutesLate: number;
 }
 
@@ -113,9 +120,19 @@ const sameJourney = (a: Times, b: Times) =>
 		a.arrivesIfChangeMissed === b.arrivesIfChangeMissed &&
 		JSON.stringify(a.legs) === JSON.stringify(b.legs));
 
-/** Minutes past the target, where any part of a minute counts as a whole one. */
+/**
+ * For choosing a train: minutes past the target, where any part of a minute
+ * counts as a whole one.
+ */
 const lateBy = (arrives: number, target: number) =>
 	Math.max(0, Math.ceil((arrives - target) / MINUTE_MS));
+
+/**
+ * For telling the rider: minutes past the target on a clock. An 8:41:36 would
+ * otherwise be late for 8:41 every day.
+ */
+const clockLateBy = (arrives: number, target: number) =>
+	Math.max(0, minuteOf(arrives) - minuteOf(target));
 
 /** Leaves the latest; of those, arrives first. */
 const latest = (a: Times, b: Times) =>
@@ -142,13 +159,12 @@ const isOvertaken = (journey: Times, all: readonly Times[]) =>
 		);
 	});
 
-/** How late the rider will be if they have to take the backup. */
-const costOfMissing = (backup: Times | undefined, target: number): number =>
-	backup ? lateBy(backup.arrives, target) : Number.POSITIVE_INFINITY;
-
 /** The first to arrive of those that leave later, given all sorted by arrival. */
 const backupFor = <T extends Times>(journey: T, byArrival: readonly T[]) =>
 	byArrival.find((other) => leaving(other) > leaving(journey));
+
+const arrivalOf = (backup: Times | undefined) =>
+	backup?.arrives ?? Number.POSITIVE_INFINITY;
 
 const outlookOf = <T extends Times>(
 	journey: T,
@@ -161,7 +177,7 @@ const outlookOf = <T extends Times>(
 	}: Options
 ): Outlook<T> => {
 	const backup = backupFor(journey, byArrival);
-	const lateIfMissed = costOfMissing(backup, target);
+	const lateIfMissed = clockLateBy(arrivalOf(backup), target);
 	// A cost the rider has accepted isn't worth guarding against.
 	const isCostly = lateIfMissed > Math.max(COSTLY_MINUTES, late);
 	return {
@@ -225,7 +241,7 @@ export const suggest = <T extends Times>(
 	const byArrival = [...journeys].sort(soonest);
 	const costAtWorst = (option: T, deadline: number) =>
 		Math.max(
-			costOfMissing(backupFor(option, byArrival), deadline),
+			lateBy(arrivalOf(backupFor(option, byArrival)), deadline),
 			lateBy(checkedArrival(option) ?? deadline, deadline)
 		);
 
@@ -268,7 +284,7 @@ export const suggest = <T extends Times>(
 
 /**
  * What the rider needs to know about the train they usually catch. It's theirs,
- * so it's followed even if it gets in late or goes past their limits. When it's
+ * so it's followed even if it gets in late or goes past their settings. When it's
  * late, `suggest` finds what to offer instead. That's a separate call, as it can
  * throw and the rider should still hear about their own train.
  *
@@ -281,12 +297,20 @@ export const followUsual = <T extends Times>(
 	at: number,
 	settings: Limits & Options
 ): UsualTrain<T> => {
+	const { early = PREFERENCES.early.standard } = settings;
 	const target = kind === "arrive-by" ? at : usual.arrives;
-	// In clock minutes, or an 8:41:36 would be late for 8:41 every day.
-	const minutesLate = Math.max(0, minuteOf(usual.arrives) - minuteOf(target));
+	const breaks: UsualTrain<T>["breaks"] = brokenLimits(usual.legs, settings);
+	if (kind === "depart-around" && leaving(usual) < at / MINUTE_MS - early) {
+		breaks.push("early");
+	}
+	const afterChange = arrivalAfterChange(usual);
 	return {
 		...outlookOf(usual, [...journeys].sort(soonest), target, settings),
-		breaks: brokenLimits(usual.legs, settings),
-		minutesLate,
+		breaks,
+		lateIfChangeMissed:
+			typeof afterChange === "number"
+				? clockLateBy(afterChange, target)
+				: afterChange,
+		minutesLate: clockLateBy(usual.arrives, target),
 	};
 };

@@ -1,6 +1,7 @@
 import { assert, describe, expect, expectTypeOf, it } from "vitest";
 
 import mornings from "../fixtures/weekday-mornings.json";
+import type { Leg } from "./limits";
 import type { Preferences } from "./suggest";
 import { followUsual, PREFERENCES, suggest } from "./suggest";
 import { MINUTE_MS } from "./sydney-time";
@@ -282,7 +283,16 @@ describe("times with seconds", () => {
 			"arrive-by",
 			NINE
 		);
-		expect(found?.lateIfMissed).toBe(1);
+		// It isn't in time, but the rider sees 9:00.
+		expect(found?.lateIfMissed).toBe(0);
+	});
+
+	it("don't add time at the station that the rider can't see a reason for", () => {
+		const only = exactly("08:00:00", "08:40:00");
+		const withNext = (arrives: string) =>
+			suggest([only, exactly("08:30:00", arrives)], "arrive-by", NINE);
+		expect(withNext("09:20:59")).toMatchObject({ lateIfMissed: 20, spare: 2 });
+		expect(withNext("09:21:00")).toMatchObject({ lateIfMissed: 21, spare: 10 });
 	});
 
 	it("name the backup that's first to arrive, even by seconds", () => {
@@ -451,6 +461,7 @@ describe("the train they usually catch", () => {
 			backup: after,
 			breaks: [],
 			journey: usual,
+			lateIfChangeMissed: null,
 			lateIfMissed: 15,
 			minutesLate: 0,
 			spare: 2,
@@ -487,6 +498,31 @@ describe("the train they usually catch", () => {
 		expect(
 			followUsual(usual, all, "depart-around", EIGHT, SETTINGS)
 		).toMatchObject({ lateIfMissed: 16, minutesLate: 0 });
+	});
+
+	it("says when it leaves earlier than they like, only around a time", () => {
+		const breaks = (departs: string, kind: "arrive-by" | "depart-around") =>
+			followUsual(journey(departs, "08:25"), all, kind, EIGHT, SETTINGS).breaks;
+		expect(breaks("07:55", "depart-around")).toEqual([]);
+		expect(breaks("07:54", "depart-around")).toEqual(["early"]);
+		expect(breaks("07:54", "arrive-by")).toEqual([]);
+	});
+
+	it("says what missing a tight change costs, or that nobody has checked", () => {
+		const change = (arrivesIfChangeMissed: number | null) => {
+			const legs: Leg[] = [
+				{ ...journey("08:30", "08:45"), from: "a", mode: "train", to: "b" },
+				{ ...journey("08:48", "08:59"), from: "b", mode: "metro", to: "c" },
+			];
+			const train = { ...usual, arrivesIfChangeMissed, legs };
+			return followUsual(train, all, "arrive-by", NINE, SETTINGS)
+				.lateIfChangeMissed;
+		};
+		expect(change(at("09:40") + 30_000)).toBe(40);
+		expect(change(at("08:59"))).toBe(0);
+		expect(change(Number.POSITIVE_INFINITY)).toBe(Number.POSITIVE_INFINITY);
+		expect(change(null)).toBe("unchecked");
+		expect(change(Number.NaN)).toBe("unchecked");
 	});
 
 	it("allows extra time when missing it costs a lot", () => {
