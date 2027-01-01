@@ -85,6 +85,11 @@ const TRIP_METRICS: MapMetrics = {
 };
 /** The map's middle can be well away from a trip near the top of the screen. */
 const TRIP_AREA = { ...MAP_AREA, latitudeDelta: 4, longitudeDelta: 4 };
+/**
+ * iOS blurs the top of every map, behind the clock. That part is kept above the
+ * screen, so what shows is clear right to the edge.
+ */
+const ABOVE_SCREEN = 128;
 /** Longer than the map takes to move. */
 const MOVING_MS = 600;
 /** It checks where it ended up, and moves again if that's off. */
@@ -148,6 +153,10 @@ function SydneyMap({
 	const isStill = useReducedMotion();
 	const { theme } = useUniwind();
 	const mode = theme === "dark" ? "dark" : "light";
+	const mapPadding = useMemo(
+		() => ({ ...padding, top: padding.top + ABOVE_SCREEN }),
+		[padding]
+	);
 	const overlay = useMemo(
 		() =>
 			route
@@ -177,7 +186,10 @@ function SydneyMap({
 		if (!(camera?.altitude && a && b)) {
 			return;
 		}
-		const projection = projectionOf(corners, [a, b]);
+		const projection = projectionOf(corners, [
+			{ x: a.x, y: a.y - ABOVE_SCREEN },
+			{ x: b.x, y: b.y - ABOVE_SCREEN },
+		]);
 		const { latitude, longitude } = camera.center;
 		const [x, y] = toSpot(toVec({ lat: latitude, lon: longitude }));
 		return {
@@ -266,7 +278,7 @@ function SydneyMap({
 			<MapView
 				cameraZoomRange={MAP_ZOOM_RANGE}
 				initialRegion={SYDNEY}
-				mapPadding={padding}
+				mapPadding={mapPadding}
 				mapType="mutedStandard"
 				onMapReady={() => setIsReady(true)}
 				onRegionChangeComplete={() => {
@@ -287,7 +299,7 @@ function SydneyMap({
 				showsCompass={false}
 				showsPointsOfInterests={false}
 				showsUserLocation={Boolean(position)}
-				style={StyleSheet.absoluteFill}
+				style={[StyleSheet.absoluteFill, { top: -ABOVE_SCREEN }]}
 			/>
 			{/* It keeps the names it starts with, so another way to go is another one. */}
 			<RailOverlay key={route?.key ?? "network"} {...overlay} />
