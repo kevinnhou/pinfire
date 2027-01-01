@@ -176,6 +176,17 @@ describe("departing around", () => {
 		expect(suggest(found, "depart-around", EIGHT)?.journey).toBe(closest);
 	});
 
+	it("doesn't offer one that leaves at the same time as later", () => {
+		const closest = journey("08:00", "09:00");
+		const risky = journey("08:15", "08:50", "09:30");
+		const safer = journey("08:15", "08:55");
+		const next = journey("08:30", "09:05");
+		const found = [closest, risky, safer, next];
+		const picked = suggest(found, "depart-around", EIGHT, { late: 5 });
+		expect(picked?.journey).toBe(safer);
+		expect(picked?.later).toBeUndefined();
+	});
+
 	it("doesn't leave earlier because of a tight change", () => {
 		const before = journey("07:55", "08:30");
 		const closest = journey("08:00", "08:35", "09:30");

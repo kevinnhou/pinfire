@@ -177,7 +177,6 @@ export const suggest = <T extends Times>(
 			? riskier.find((option) => costAtWorst(option, journeys, target) <= late)
 			: undefined;
 	const journey = accepted ?? safe;
-	const [later] = riskier;
 	const lateIfMissed = costOfMissing(journey, journeys, target);
 	// A cost the rider has accepted isn't worth guarding against.
 	const isCostly = lateIfMissed > Math.max(COSTLY_MINUTES, late);
@@ -197,7 +196,7 @@ export const suggest = <T extends Times>(
 		backup: backupFor(journey, journeys),
 		journey,
 		lateIfMissed,
-		later: later === journey ? undefined : later,
+		later: riskier.find((option) => leaving(option) > leaving(journey)),
 		reason,
 		safe,
 		spare: isCostly ? Math.max(earliness, extra) : earliness,
