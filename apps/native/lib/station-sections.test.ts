@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 
 import { STATION_DATA } from "../data/stations.gen";
 import {
-	LETTERS,
+	lettersOf,
 	MATCHES,
 	sectionCells,
 	stationSections,
@@ -20,7 +20,7 @@ const FOUND = { hasTop: true, nearestFirst };
 
 it("lists every station from A to Z", () => {
 	const sections = stationSections("", PLAIN);
-	expect(sections.map(({ key }) => key)).toEqual(LETTERS);
+	expect(sections.map(({ key }) => key)).toEqual(lettersOf());
 	expect(sections.flatMap(({ data }) => data)).toEqual(stations);
 });
 
@@ -38,6 +38,13 @@ it("leaves out the other end of the trip", () => {
 		);
 	expect(listed("")).toEqual(stations.slice(1));
 	expect(listed(first.name)).not.toContain(first);
+});
+
+it("has no letter to jump to without a station for it", () => {
+	const jannali = stations.find(({ name }) => name === "Jannali");
+	expect(lettersOf()).toContain("J");
+	expect(lettersOf(jannali?.id)).not.toContain("J");
+	expect(lettersOf(stations[0].id)).toEqual(lettersOf());
 });
 
 it("lists the closest match first when typing", () => {

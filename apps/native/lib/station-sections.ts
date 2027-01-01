@@ -28,7 +28,16 @@ const byLetter = (stations: readonly Station[]): Section[] => {
 };
 
 const A_TO_Z = byLetter(STATION_DATA.stations);
-export const LETTERS = A_TO_Z.map(({ key }) => key);
+
+/** Every station from A to Z but one, by its TfNSW stop ID. */
+const lettersWithout = (except?: string): Section[] =>
+	except
+		? byLetter(STATION_DATA.stations.filter(({ id }) => id !== except))
+		: A_TO_Z;
+
+/** The letters there are to jump to. */
+export const lettersOf = (except?: string): string[] =>
+	lettersWithout(except).map(({ key }) => key);
 
 interface Choices {
 	/** A station to leave out, by its TfNSW stop ID. */
@@ -46,18 +55,16 @@ export const stationSections = (
 	query: string,
 	{ except, hasTop, nearestFirst }: Choices
 ): Section[] => {
-	const isListed = ({ id }: Station) => id !== except;
 	const top = hasTop ? [{ data: [], key: TOP }] : [];
 	if (!query.trim()) {
-		const letters = except
-			? byLetter(STATION_DATA.stations.filter(isListed))
-			: A_TO_Z;
-		return [...top, ...letters];
+		return [...top, ...lettersWithout(except)];
 	}
 	// Searching in distance order puts the closest of equal matches first.
 	const stations =
 		nearestFirst?.map(({ station }) => station) ?? STATION_DATA.stations;
-	const matches = searchStations(stations, query).filter(isListed);
+	const matches = searchStations(stations, query).filter(
+		({ id }) => id !== except
+	);
 	return matches.length > 0 ? [{ data: matches, key: MATCHES }] : top;
 };
 

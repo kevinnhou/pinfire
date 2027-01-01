@@ -36,7 +36,7 @@ import { allowJump, JUMPABLE } from "@/hooks/use-jumpable-scroll";
 import { missingStation } from "@/lib/draft";
 import type { Section } from "@/lib/station-sections";
 import {
-	LETTERS,
+	lettersOf,
 	MATCHES,
 	sectionCells,
 	stationSections,
@@ -185,6 +185,8 @@ export function StationList({
 		() => stationSections(query, { except, hasTop, nearestFirst }),
 		[except, hasTop, nearestFirst, query]
 	);
+	// A station can be the only one with its letter.
+	const letters = useMemo(() => lettersOf(except), [except]);
 	const isSearching = query.trim() !== "";
 	const hasMatches = sections.some(({ key }) => key === MATCHES);
 
@@ -325,7 +327,8 @@ export function StationList({
 			/>
 			<LetterRail
 				headerHeight={DRAWER_HEADER_HEIGHT}
-				letters={LETTERS}
+				key={except}
+				letters={letters}
 				location={location.status}
 				onArrow={goToNearby}
 				onPick={goTo}
