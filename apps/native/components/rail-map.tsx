@@ -3,6 +3,7 @@ import { memo, useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import type { EdgePadding, Region } from "react-native-maps";
 import MapView from "react-native-maps";
+import { useUniwind } from "uniwind";
 
 import { NETWORK } from "@/data/network.gen";
 import { STATION_DATA } from "@/data/stations.gen";
@@ -17,7 +18,6 @@ import { NETWORK_ORIGIN } from "@/lib/network";
 import type { Position } from "@/lib/stations";
 import type { MapNetwork } from "@/modules/rail-overlay";
 import { RailOverlay } from "@/modules/rail-overlay";
-import { useAppThemeStore } from "@/stores/theme-store";
 
 const SYDNEY: Region = {
 	latitude: -33.85,
@@ -51,7 +51,7 @@ function SydneyMap({ padding, position }: RailMapProps) {
 	const map = useRef<MapView>(null);
 	const canCentre = useRef(true);
 	const [isReady, setIsReady] = useState(false);
-	const theme = useAppThemeStore((s) => s.currentTheme);
+	const { theme } = useUniwind();
 
 	useEffect(() => {
 		// From another city, the opening view of Sydney is more use.
@@ -93,7 +93,7 @@ function SydneyMap({ padding, position }: RailMapProps) {
 				area={MAP_AREA}
 				metrics={MAP_METRICS}
 				network={MAP_NETWORK}
-				palette={MAP_PALETTES[theme]}
+				palette={MAP_PALETTES[theme === "dark" ? "dark" : "light"]}
 			/>
 		</View>
 	);

@@ -85,12 +85,14 @@ export function MapTabs({ children }: { children: ReactNode }) {
 }
 
 interface Props {
+	/** Sits at the end of the title's line. */
+	action?: ReactNode;
 	children: ReactNode;
 	ref?: Ref<BottomSheet>;
 	title?: string;
 }
 
-export function MapSheet({ children, ref, title }: Props) {
+export function MapSheet({ action, children, ref, title }: Props) {
 	const insets = useSafeAreaInsets();
 	const surface = useThemeColor("surface");
 	const sheetTop = use(SheetTop);
@@ -106,16 +108,19 @@ export function MapSheet({ children, ref, title }: Props) {
 					<View className="bg-separator h-1 w-9 rounded-full" />
 				</View>
 				{title ? (
-					<Text
-						accessibilityRole="header"
-						className="text-foreground font-body mt-1 mb-2 text-[32px] leading-[38px] tracking-[-0.6px]"
-					>
-						{title}
-					</Text>
+					<View className="mt-1 mb-2 flex-row items-center justify-between">
+						<Text
+							accessibilityRole="header"
+							className="text-foreground font-body text-[32px] leading-[38px] tracking-[-0.6px]"
+						>
+							{title}
+						</Text>
+						{action}
+					</View>
 				) : null}
 			</View>
 		),
-		[title]
+		[action, title]
 	);
 
 	return (
