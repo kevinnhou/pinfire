@@ -5,20 +5,13 @@ import type { EdgePadding } from "react-native-maps";
 import type { Route } from "@/components/rail-map";
 import { RailMap } from "@/components/rail-map";
 import { TripLabels } from "@/components/trip/trip-labels";
-import { STATION_DATA } from "@/data/stations.gen";
 import { ridesOf } from "@/lib/journey";
-import { toSpot } from "@/lib/playback/map-space";
 import { traceLegs } from "@/lib/playback/traced";
 import type { Position } from "@/lib/stations";
-import { toVec } from "@/lib/track";
-import { routeSpots } from "@/lib/trip/labels";
+import { routeSpots, stationSpot } from "@/lib/trip/labels";
 import type { Projection, Window } from "@/lib/trip/map-view";
 import { cornersOf } from "@/lib/trip/map-view";
 import type { Option } from "@/lib/trip/plan";
-
-const SPOTS = new Map(
-	STATION_DATA.stations.map((station) => [station.id, toSpot(toVec(station))])
-);
 
 const routeKey = ({ legs }: Option) =>
 	ridesOf(legs)
@@ -71,10 +64,13 @@ export function MainMap({ padding, position, trip, window }: Props) {
 	const hasJourney = journey !== undefined;
 	// Until there's a train, the map already moves to where the trip goes.
 	const focus = useMemo(() => {
-		const ends = from && to && [SPOTS.get(from), SPOTS.get(to)];
-		const spots = hasJourney && route ? routeSpots(route.rides) : ends || [];
-		const known = spots.filter((spot) => spot !== undefined);
-		return known.length > 1 ? { corners: cornersOf(known), window } : undefined;
+		if (!(from && to)) {
+			return;
+		}
+		// A trip can start or end with a walk, away from the line.
+		const ends = [stationSpot(from), stationSpot(to)];
+		const line = hasJourney && route ? routeSpots(route.rides) : [];
+		return { corners: cornersOf([...ends, ...line]), window };
 	}, [from, hasJourney, route, to, window]);
 
 	return (

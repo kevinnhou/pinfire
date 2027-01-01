@@ -6,8 +6,9 @@ import { lastOf } from "../last-of";
 import { textWidth } from "../name-size";
 import type { Spot } from "../playback/map-space";
 import { toSpot } from "../playback/map-space";
-import { stationName } from "../playback/stations";
+import { stationName, stationOf } from "../playback/stations";
 import type { TracedRide } from "../playback/traced";
+import { toVec } from "../track";
 import type { Projection, Window } from "./map-view";
 import type { Option } from "./plan";
 import { changeWords, platformName } from "./words";
@@ -42,6 +43,8 @@ const EDGE = 12;
 /** One point in this many is enough to tell where a line runs. */
 const THINNED = 16;
 
+export const stationSpot = (id: string): Spot => toSpot(toVec(stationOf(id)));
+
 /** Where the rider's part of each train's track runs. */
 export const routeSpots = (rides: readonly TracedRide[]): Spot[] =>
 	rides.flatMap(({ route: { points, spacing, stops } }) => {
@@ -55,8 +58,8 @@ export const routeSpots = (rides: readonly TracedRide[]): Spot[] =>
 	});
 
 /**
- * Where the rider gets on, changes and gets off, in that order, with what
- * missing a tight change means. `tracks` has the way each ride goes, which may
+ * Where the rider gets on, changes, gets off and walks to, in that order, with
+ * what missing a tight change means. `tracks` has the way each ride goes, which may
  * come from another train on the same route.
  */
 export const routeLabels = (
@@ -65,9 +68,11 @@ export const routeLabels = (
 ): RouteLabel[] => {
 	const spotAt = ({ route: { points, spacing } }: TracedRide, at: number) =>
 		toSpot(points[Math.round(at / spacing)]);
-	const last = lastOf(tracks);
+	const rides = ridesOf(journey.legs);
+	const end = lastOf(journey.legs);
+	const track = lastOf(tracks);
 	return [
-		...ridesOf(journey.legs).map((ride, index) => ({
+		...rides.map((ride, index) => ({
 			at: spotAt(tracks[index], tracks[index].route.stops[0]),
 			lines: [
 				`${stationName(ride.from)}, ${platformName(ride)}`,
@@ -76,10 +81,19 @@ export const routeLabels = (
 			time: clockTime(ride.departs),
 		})),
 		{
-			at: spotAt(last, lastOf(last.route.stops)),
-			lines: [stationName(lastOf(journey.legs).to)],
-			time: clockTime(journey.arrives),
+			at: spotAt(track, lastOf(track.route.stops)),
+			lines: [stationName(lastOf(rides).to)],
+			time: clockTime(lastOf(rides).arrives),
 		},
+		...(end.mode === "walk"
+			? [
+					{
+						at: stationSpot(end.to),
+						lines: [stationName(end.to)],
+						time: clockTime(end.arrives),
+					},
+				]
+			: []),
 	];
 };
 

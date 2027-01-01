@@ -1,14 +1,17 @@
 import { assert, expect, it } from "vitest";
 
+import { clockTime } from "../clock";
 import { TIGHT_CHANGE } from "../playback/fixtures";
 import type { Spot } from "../playback/map-space";
+import { stationName } from "../playback/stations";
 import { traceLegs } from "../playback/traced";
 import { at } from "./fixtures";
 import type { RouteLabel } from "./labels";
-import { placeLabels, routeLabels, routeSpots } from "./labels";
+import { placeLabels, routeLabels, routeSpots, stationSpot } from "./labels";
 import type { Window } from "./map-view";
 import { cornersOf } from "./map-view";
 
+const WYNYARD = "200080";
 const AS_IS = { scale: 1, x: 0, y: 0 };
 const SCREEN: Window = { bottom: 600, top: 300, width: 400 };
 
@@ -55,6 +58,40 @@ it("says when this train runs, on track from another one", () => {
 		expect(spot[1]).toBeGreaterThanOrEqual(top - 0.001);
 		expect(spot[1]).toBeLessThanOrEqual(bottom + 0.001);
 	}
+});
+
+it("says where to get off before a walk, and where the walk ends", () => {
+	const [first, second] = TIGHT_CHANGE.legs;
+	const tracks = traceLegs([first, second])?.filter(
+		(leg) => leg.mode !== "walk"
+	);
+	assert.isDefined(tracks);
+	const walk = {
+		arrives: second.arrives + 300_000,
+		departs: second.arrives,
+		from: second.to,
+		mode: "walk" as const,
+		path: [],
+		to: WYNYARD,
+	};
+	const labels = routeLabels(
+		{
+			arrivalsIfMissed: new Map(),
+			arrives: walk.arrives,
+			arrivesIfChangeMissed: null,
+			departs: first.departs,
+			legs: [first, second, walk],
+		},
+		tracks
+	);
+	const [off, end] = labels.slice(-2);
+	expect(off.lines).toEqual([stationName(second.to)]);
+	expect(off.time).toBe(clockTime(second.arrives));
+	expect(end).toEqual({
+		at: stationSpot(WYNYARD),
+		lines: ["Wynyard"],
+		time: clockTime(walk.arrives),
+	});
 });
 
 it("keeps labels off the line, each other and the edges", () => {
