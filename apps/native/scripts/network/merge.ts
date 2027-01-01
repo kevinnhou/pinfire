@@ -1,16 +1,8 @@
 /** Brings lines that share track onto one path down the middle. */
 
-import type { Vec } from "./geometry";
-import {
-	between,
-	dot,
-	headingAt,
-	minus,
-	resample,
-	soften,
-	thin,
-	unfold,
-} from "./geometry";
+import type { Vec } from "../../lib/track";
+import { between, resample } from "../../lib/track";
+import { dot, headingAt, minus, soften, thin, unfold } from "./geometry";
 import { Neighbours } from "./neighbours";
 
 export interface Track {

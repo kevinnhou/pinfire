@@ -43,7 +43,74 @@
               "class": 1,
               "name": "Intercity Trains Network"
             }
-          }
+          },
+          "stopSequence": [
+            {
+              "id": "2077303",
+              "disassembledName": "Hornsby Station, Platform 3",
+              "parent": {
+                "id": "207720",
+                "type": "stop"
+              },
+              "type": "platform",
+              "departureTimePlanned": "2027-01-03T21:19:30Z"
+            },
+            {
+              "id": "2076231",
+              "disassembledName": "Normanhurst Station, Platform 1",
+              "parent": {
+                "id": "207620",
+                "type": "stop"
+              },
+              "type": "platform"
+            },
+            {
+              "id": "2120212",
+              "disassembledName": "Thornleigh Station, Platform 2",
+              "parent": {
+                "id": "212010",
+                "type": "stop"
+              },
+              "type": "platform"
+            },
+            {
+              "id": "2120201",
+              "disassembledName": "Pennant Hills Station, Platform 1",
+              "parent": {
+                "id": "212020",
+                "type": "stop"
+              },
+              "type": "platform"
+            },
+            {
+              "id": "211981",
+              "disassembledName": "Beecroft Station, Platform 1",
+              "parent": {
+                "id": "211910",
+                "type": "stop"
+              },
+              "type": "platform"
+            },
+            {
+              "id": "211991",
+              "disassembledName": "Cheltenham Station, Platform 1",
+              "parent": {
+                "id": "211920",
+                "type": "stop"
+              },
+              "type": "platform"
+            },
+            {
+              "id": "2121221",
+              "disassembledName": "Epping Station, Platform 1",
+              "parent": {
+                "id": "212110",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:31:06Z"
+            }
+          ]
         },
         {
           "destination": {
@@ -86,7 +153,106 @@
               "class": 2,
               "name": "Sydney Metro Network"
             }
-          }
+          },
+          "stopSequence": [
+            {
+              "id": "2121225",
+              "disassembledName": "Epping Station, Platform 5",
+              "parent": {
+                "id": "212110",
+                "type": "stop"
+              },
+              "type": "platform",
+              "departureTimePlanned": "2027-01-03T21:36:42Z"
+            },
+            {
+              "id": "2113351",
+              "disassembledName": "Macquarie University Station, Platform 1",
+              "parent": {
+                "id": "211310",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:39:48Z",
+              "departureTimePlanned": "2027-01-03T21:40:18Z"
+            },
+            {
+              "id": "2113341",
+              "disassembledName": "Macquarie Park Station, Platform 1",
+              "parent": {
+                "id": "211340",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:41:42Z",
+              "departureTimePlanned": "2027-01-03T21:42:12Z"
+            },
+            {
+              "id": "2113361",
+              "disassembledName": "North Ryde Station, Platform 1",
+              "parent": {
+                "id": "211320",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:43:48Z",
+              "departureTimePlanned": "2027-01-03T21:44:18Z"
+            },
+            {
+              "id": "2067142",
+              "disassembledName": "Chatswood Station, Platform 2",
+              "parent": {
+                "id": "206710",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:49:18Z",
+              "departureTimePlanned": "2027-01-03T21:50:06Z"
+            },
+            {
+              "id": "2065163",
+              "disassembledName": "Crows Nest Station, Platform 1",
+              "parent": {
+                "id": "206516",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:53:06Z",
+              "departureTimePlanned": "2027-01-03T21:53:42Z"
+            },
+            {
+              "id": "2060115",
+              "disassembledName": "Victoria Cross Station, Platform 1",
+              "parent": {
+                "id": "206044",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:55:18Z",
+              "departureTimePlanned": "2027-01-03T21:56:00Z"
+            },
+            {
+              "id": "2000460",
+              "disassembledName": "Barangaroo Station, Platform 1",
+              "parent": {
+                "id": "200046",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:58:30Z",
+              "departureTimePlanned": "2027-01-03T21:59:06Z"
+            },
+            {
+              "id": "2000463",
+              "disassembledName": "Martin Place Station, Platform 3",
+              "parent": {
+                "id": "200030",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T22:00:48Z"
+            }
+          ]
         }
       ]
     },
@@ -133,7 +299,128 @@
               "class": 1,
               "name": "Sydney Trains Network"
             }
-          }
+          },
+          "stopSequence": [
+            {
+              "id": "2077301",
+              "disassembledName": "Hornsby Station, Platform 1",
+              "parent": {
+                "id": "207720",
+                "type": "stop"
+              },
+              "type": "platform",
+              "departureTimePlanned": "2027-01-03T21:12:00Z"
+            },
+            {
+              "id": "2077311",
+              "disassembledName": "Waitara Station, Platform 1",
+              "parent": {
+                "id": "207710",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:14:30Z",
+              "departureTimePlanned": "2027-01-03T21:15:00Z"
+            },
+            {
+              "id": "2076241",
+              "disassembledName": "Wahroonga Station, Platform 1",
+              "parent": {
+                "id": "207610",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:16:42Z",
+              "departureTimePlanned": "2027-01-03T21:17:12Z"
+            },
+            {
+              "id": "2074191",
+              "disassembledName": "Warrawee Station, Platform 1",
+              "parent": {
+                "id": "207420",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:18:30Z",
+              "departureTimePlanned": "2027-01-03T21:19:00Z"
+            },
+            {
+              "id": "2074181",
+              "disassembledName": "Turramurra Station, Platform 1",
+              "parent": {
+                "id": "207410",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:20:30Z",
+              "departureTimePlanned": "2027-01-03T21:21:00Z"
+            },
+            {
+              "id": "2073161",
+              "disassembledName": "Pymble Station, Platform 1",
+              "parent": {
+                "id": "207310",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:23:30Z",
+              "departureTimePlanned": "2027-01-03T21:24:00Z"
+            },
+            {
+              "id": "207261",
+              "disassembledName": "Gordon Station, Platform 1",
+              "parent": {
+                "id": "207210",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:26:06Z",
+              "departureTimePlanned": "2027-01-03T21:26:36Z"
+            },
+            {
+              "id": "207191",
+              "disassembledName": "Killara Station, Platform 1",
+              "parent": {
+                "id": "207110",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:28:18Z",
+              "departureTimePlanned": "2027-01-03T21:28:48Z"
+            },
+            {
+              "id": "2070141",
+              "disassembledName": "Lindfield Station, Platform 1",
+              "parent": {
+                "id": "207010",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:30:24Z",
+              "departureTimePlanned": "2027-01-03T21:30:54Z"
+            },
+            {
+              "id": "2069131",
+              "disassembledName": "Roseville Station, Platform 1",
+              "parent": {
+                "id": "206910",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:32:42Z",
+              "departureTimePlanned": "2027-01-03T21:33:12Z"
+            },
+            {
+              "id": "2067141",
+              "disassembledName": "Chatswood Station, Platform 1",
+              "parent": {
+                "id": "206710",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:35:36Z"
+            }
+          ]
         },
         {
           "destination": {
@@ -176,7 +463,62 @@
               "class": 2,
               "name": "Sydney Metro Network"
             }
-          }
+          },
+          "stopSequence": [
+            {
+              "id": "2067142",
+              "disassembledName": "Chatswood Station, Platform 2",
+              "parent": {
+                "id": "206710",
+                "type": "stop"
+              },
+              "type": "platform",
+              "departureTimePlanned": "2027-01-03T21:38:06Z"
+            },
+            {
+              "id": "2065163",
+              "disassembledName": "Crows Nest Station, Platform 1",
+              "parent": {
+                "id": "206516",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:41:06Z",
+              "departureTimePlanned": "2027-01-03T21:41:42Z"
+            },
+            {
+              "id": "2060115",
+              "disassembledName": "Victoria Cross Station, Platform 1",
+              "parent": {
+                "id": "206044",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:43:18Z",
+              "departureTimePlanned": "2027-01-03T21:44:00Z"
+            },
+            {
+              "id": "2000460",
+              "disassembledName": "Barangaroo Station, Platform 1",
+              "parent": {
+                "id": "200046",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:46:30Z",
+              "departureTimePlanned": "2027-01-03T21:47:06Z"
+            },
+            {
+              "id": "2000463",
+              "disassembledName": "Martin Place Station, Platform 3",
+              "parent": {
+                "id": "200030",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:48:48Z"
+            }
+          ]
         }
       ]
     },
@@ -223,7 +565,74 @@
               "class": 1,
               "name": "Intercity Trains Network"
             }
-          }
+          },
+          "stopSequence": [
+            {
+              "id": "2077303",
+              "disassembledName": "Hornsby Station, Platform 3",
+              "parent": {
+                "id": "207720",
+                "type": "stop"
+              },
+              "type": "platform",
+              "departureTimePlanned": "2027-01-03T21:04:30Z"
+            },
+            {
+              "id": "2076231",
+              "disassembledName": "Normanhurst Station, Platform 1",
+              "parent": {
+                "id": "207620",
+                "type": "stop"
+              },
+              "type": "platform"
+            },
+            {
+              "id": "2120212",
+              "disassembledName": "Thornleigh Station, Platform 2",
+              "parent": {
+                "id": "212010",
+                "type": "stop"
+              },
+              "type": "platform"
+            },
+            {
+              "id": "2120201",
+              "disassembledName": "Pennant Hills Station, Platform 1",
+              "parent": {
+                "id": "212020",
+                "type": "stop"
+              },
+              "type": "platform"
+            },
+            {
+              "id": "211981",
+              "disassembledName": "Beecroft Station, Platform 1",
+              "parent": {
+                "id": "211910",
+                "type": "stop"
+              },
+              "type": "platform"
+            },
+            {
+              "id": "211991",
+              "disassembledName": "Cheltenham Station, Platform 1",
+              "parent": {
+                "id": "211920",
+                "type": "stop"
+              },
+              "type": "platform"
+            },
+            {
+              "id": "2121221",
+              "disassembledName": "Epping Station, Platform 1",
+              "parent": {
+                "id": "212110",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:16:06Z"
+            }
+          ]
         },
         {
           "destination": {
@@ -266,7 +675,106 @@
               "class": 2,
               "name": "Sydney Metro Network"
             }
-          }
+          },
+          "stopSequence": [
+            {
+              "id": "2121225",
+              "disassembledName": "Epping Station, Platform 5",
+              "parent": {
+                "id": "212110",
+                "type": "stop"
+              },
+              "type": "platform",
+              "departureTimePlanned": "2027-01-03T21:20:42Z"
+            },
+            {
+              "id": "2113351",
+              "disassembledName": "Macquarie University Station, Platform 1",
+              "parent": {
+                "id": "211310",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:23:48Z",
+              "departureTimePlanned": "2027-01-03T21:24:18Z"
+            },
+            {
+              "id": "2113341",
+              "disassembledName": "Macquarie Park Station, Platform 1",
+              "parent": {
+                "id": "211340",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:25:42Z",
+              "departureTimePlanned": "2027-01-03T21:26:12Z"
+            },
+            {
+              "id": "2113361",
+              "disassembledName": "North Ryde Station, Platform 1",
+              "parent": {
+                "id": "211320",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:27:48Z",
+              "departureTimePlanned": "2027-01-03T21:28:18Z"
+            },
+            {
+              "id": "2067142",
+              "disassembledName": "Chatswood Station, Platform 2",
+              "parent": {
+                "id": "206710",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:33:18Z",
+              "departureTimePlanned": "2027-01-03T21:34:06Z"
+            },
+            {
+              "id": "2065163",
+              "disassembledName": "Crows Nest Station, Platform 1",
+              "parent": {
+                "id": "206516",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:37:06Z",
+              "departureTimePlanned": "2027-01-03T21:37:42Z"
+            },
+            {
+              "id": "2060115",
+              "disassembledName": "Victoria Cross Station, Platform 1",
+              "parent": {
+                "id": "206044",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:39:18Z",
+              "departureTimePlanned": "2027-01-03T21:40:00Z"
+            },
+            {
+              "id": "2000460",
+              "disassembledName": "Barangaroo Station, Platform 1",
+              "parent": {
+                "id": "200046",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:42:30Z",
+              "departureTimePlanned": "2027-01-03T21:43:06Z"
+            },
+            {
+              "id": "2000463",
+              "disassembledName": "Martin Place Station, Platform 3",
+              "parent": {
+                "id": "200030",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:44:48Z"
+            }
+          ]
         }
       ]
     },
@@ -313,7 +821,205 @@
               "class": 1,
               "name": "Sydney Trains Network"
             }
-          }
+          },
+          "stopSequence": [
+            {
+              "id": "2077301",
+              "disassembledName": "Hornsby Station, Platform 1",
+              "parent": {
+                "id": "207720",
+                "type": "stop"
+              },
+              "type": "platform",
+              "departureTimePlanned": "2027-01-03T20:57:06Z"
+            },
+            {
+              "id": "2077311",
+              "disassembledName": "Waitara Station, Platform 1",
+              "parent": {
+                "id": "207710",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T20:59:30Z",
+              "departureTimePlanned": "2027-01-03T21:00:00Z"
+            },
+            {
+              "id": "2076241",
+              "disassembledName": "Wahroonga Station, Platform 1",
+              "parent": {
+                "id": "207610",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:01:42Z",
+              "departureTimePlanned": "2027-01-03T21:02:12Z"
+            },
+            {
+              "id": "2074191",
+              "disassembledName": "Warrawee Station, Platform 1",
+              "parent": {
+                "id": "207420",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:03:30Z",
+              "departureTimePlanned": "2027-01-03T21:04:00Z"
+            },
+            {
+              "id": "2074181",
+              "disassembledName": "Turramurra Station, Platform 1",
+              "parent": {
+                "id": "207410",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:05:30Z",
+              "departureTimePlanned": "2027-01-03T21:06:00Z"
+            },
+            {
+              "id": "2073161",
+              "disassembledName": "Pymble Station, Platform 1",
+              "parent": {
+                "id": "207310",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:08:30Z",
+              "departureTimePlanned": "2027-01-03T21:09:00Z"
+            },
+            {
+              "id": "207261",
+              "disassembledName": "Gordon Station, Platform 1",
+              "parent": {
+                "id": "207210",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:11:06Z",
+              "departureTimePlanned": "2027-01-03T21:11:36Z"
+            },
+            {
+              "id": "207191",
+              "disassembledName": "Killara Station, Platform 1",
+              "parent": {
+                "id": "207110",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:13:18Z",
+              "departureTimePlanned": "2027-01-03T21:13:48Z"
+            },
+            {
+              "id": "2070141",
+              "disassembledName": "Lindfield Station, Platform 1",
+              "parent": {
+                "id": "207010",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:15:24Z",
+              "departureTimePlanned": "2027-01-03T21:15:54Z"
+            },
+            {
+              "id": "2069131",
+              "disassembledName": "Roseville Station, Platform 1",
+              "parent": {
+                "id": "206910",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:17:42Z",
+              "departureTimePlanned": "2027-01-03T21:18:12Z"
+            },
+            {
+              "id": "2067141",
+              "disassembledName": "Chatswood Station, Platform 1",
+              "parent": {
+                "id": "206710",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:20:36Z",
+              "departureTimePlanned": "2027-01-03T21:21:36Z"
+            },
+            {
+              "id": "206451",
+              "disassembledName": "Artarmon Station, Platform 1",
+              "parent": {
+                "id": "206410",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:23:18Z",
+              "departureTimePlanned": "2027-01-03T21:23:48Z"
+            },
+            {
+              "id": "2065152",
+              "disassembledName": "St Leonards Station, Platform 2",
+              "parent": {
+                "id": "206520",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:25:54Z",
+              "departureTimePlanned": "2027-01-03T21:26:24Z"
+            },
+            {
+              "id": "2065161",
+              "disassembledName": "Wollstonecraft Station, Platform 1",
+              "parent": {
+                "id": "206510",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:28:18Z",
+              "departureTimePlanned": "2027-01-03T21:28:48Z"
+            },
+            {
+              "id": "2060111",
+              "disassembledName": "Waverton Station, Platform 1",
+              "parent": {
+                "id": "206020",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:30:24Z",
+              "departureTimePlanned": "2027-01-03T21:30:54Z"
+            },
+            {
+              "id": "2060101",
+              "disassembledName": "North Sydney Station, Platform 1",
+              "parent": {
+                "id": "206010",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:33:00Z",
+              "departureTimePlanned": "2027-01-03T21:34:00Z"
+            },
+            {
+              "id": "206141",
+              "disassembledName": "Milsons Point Station, Platform 1",
+              "parent": {
+                "id": "206110",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:35:30Z",
+              "departureTimePlanned": "2027-01-03T21:36:00Z"
+            },
+            {
+              "id": "2000403",
+              "disassembledName": "Wynyard Station, Platform 3",
+              "parent": {
+                "id": "200080",
+                "type": "stop"
+              },
+              "type": "platform",
+              "arrivalTimePlanned": "2027-01-03T21:39:42Z"
+            }
+          ]
         },
         {
           "destination": {
@@ -344,7 +1050,39 @@
               "class": 99,
               "name": "footpath"
             }
-          }
+          },
+          "coords": [
+            [-33.865884, 151.205746],
+            [-33.865889, 151.205695],
+            [-33.865811, 151.205685],
+            [-33.86579, 151.205998],
+            [-33.865912, 151.206015],
+            [-33.865796, 151.206232],
+            [-33.865742, 151.206323],
+            [-33.86581, 151.207004],
+            [-33.865819, 151.207117],
+            [-33.865824, 151.207173],
+            [-33.865602, 151.207197],
+            [-33.865616, 151.20737],
+            [-33.865445, 151.207389],
+            [-33.865451, 151.207465],
+            [-33.86552, 151.208068],
+            [-33.865564, 151.208059],
+            [-33.865591, 151.208053],
+            [-33.865605, 151.208165],
+            [-33.865651, 151.208494],
+            [-33.865688, 151.208638],
+            [-33.865706, 151.208693],
+            [-33.865767, 151.20886],
+            [-33.866205, 151.209955],
+            [-33.86623, 151.210047],
+            [-33.866245, 151.210129],
+            [-33.866319, 151.210617],
+            [-33.866345, 151.210607],
+            [-33.86639, 151.210591],
+            [-33.866401, 151.210612],
+            [-33.866404, 151.210612]
+          ]
         }
       ]
     }

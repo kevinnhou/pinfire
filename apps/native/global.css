@@ -61,3 +61,22 @@
 		var(--name-fade-4) 100%
 	);
 }
+
+/* Keeps words readable over the map, which fades out behind them. */
+@utility surface-from-top {
+	--surface-clear: color-mix(in srgb, var(--surface) 0%, transparent);
+	background-image: linear-gradient(
+		to bottom,
+		var(--surface) 76%,
+		var(--surface-clear) 100%
+	);
+}
+
+@utility surface-from-bottom {
+	--surface-clear: color-mix(in srgb, var(--surface) 0%, transparent);
+	background-image: linear-gradient(
+		to top,
+		var(--surface) 40%,
+		var(--surface-clear) 100%
+	);
+}

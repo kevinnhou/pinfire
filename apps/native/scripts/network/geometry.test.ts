@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { Vec } from "./geometry";
-import { keyPoints, resample, unfold } from "./geometry";
+import type { Vec } from "../../lib/track";
+import { keyPoints, unfold } from "./geometry";
 
 describe("unfold", () => {
 	it("cuts track that doubles back on itself", () => {
@@ -27,22 +27,6 @@ describe("unfold", () => {
 
 		expect(unfold(curve)).toEqual(curve);
 	});
-});
-
-it("resamples at an even spacing and keeps both ends", () => {
-	const path = resample([
-		[0, 0],
-		[70, 0],
-		[70, 30],
-	]);
-
-	expect(path).toEqual([
-		[0, 0],
-		[25, 0],
-		[50, 0],
-		[70, 5],
-		[70, 30],
-	]);
 });
 
 it("keeps the points that shape a path, and any it's told to", () => {

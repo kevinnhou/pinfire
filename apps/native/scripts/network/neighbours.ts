@@ -1,7 +1,8 @@
 /** Finds the track running alongside a point. */
 
-import type { Vec } from "./geometry";
-import { between, dot, headingAt, radians } from "./geometry";
+import type { Vec } from "../../lib/track";
+import { between } from "../../lib/track";
+import { dot, headingAt, radians } from "./geometry";
 
 const CELL_METRES = 200;
 const PARALLEL = Math.cos(radians(32));
