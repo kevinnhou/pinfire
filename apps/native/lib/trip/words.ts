@@ -3,7 +3,7 @@ import { tightChanges } from "@pinfire/trips/limits";
 import { MINUTE_MS, toSydney } from "@pinfire/trips/sydney-time";
 import type { Goal, Trip, Weekday, When } from "@pinfire/trips/trip";
 
-import { clockTime, minutesBetween, pickedTime, timeOfDay } from "../clock";
+import { clockTime, minutesBetween, pickedTime } from "../clock";
 import type { Journey, Ride } from "../journey";
 import { ridesOf } from "../journey";
 import { stationName } from "../playback/stations";
@@ -98,13 +98,13 @@ const dayWords = (at: number, now: number): string => {
 export const whenWords = (when: When, run: number, now: number): string =>
 	`${"days" in when ? daysWords(when.days) : dayWords(run, now)}, ${pickedTime(when.goal.time)}`;
 
-/** Such as "Tomorrow, Martin Place by 9:00". */
+/** Such as "Tomorrow, Martin Place by 9:00 am". */
 export const tripWords = (
 	{ goal, to }: Pick<Trip, "goal" | "to">,
 	run: number,
 	now: number
 ): string => {
-	const words = `${stationName(to)} ${goal.kind === "arrive-by" ? "by" : "around"} ${timeOfDay(goal.time)}`;
+	const words = `${stationName(to)} ${goal.kind === "arrive-by" ? "by" : "around"} ${pickedTime(goal.time)}`;
 	return dayOf(run) === dayOf(now) ? words : `${dayWords(run, now)}, ${words}`;
 };
 

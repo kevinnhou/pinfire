@@ -177,12 +177,13 @@ it("names the days", () => {
 
 it("says which day a trip is for", () => {
 	const trip = { goal: BY_NINE, to: MARTIN_PLACE };
-	expect(tripWords(trip, NINE, at("07:00"))).toBe("Martin Place by 9:00");
-	expect(tripWords(trip, NINE, at("07:00") - 86_400_000)).toBe(
-		"Tomorrow, Martin Place by 9:00"
+	const said = (now: number) => plain(tripWords(trip, NINE, now));
+	expect(said(at("07:00"))).toBe("Martin Place by 9:00 am");
+	expect(said(at("07:00") - 86_400_000)).toBe(
+		"Tomorrow, Martin Place by 9:00 am"
 	);
-	expect(tripWords(trip, NINE, at("07:00") - 3 * 86_400_000)).toBe(
-		"Monday, Martin Place by 9:00"
+	expect(said(at("07:00") - 3 * 86_400_000)).toBe(
+		"Monday, Martin Place by 9:00 am"
 	);
 });
 
