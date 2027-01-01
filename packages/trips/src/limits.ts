@@ -72,6 +72,21 @@ export const tightChanges = <T extends TimedLeg>(legs: readonly T[]) =>
 		({ spare }) => spare < TIGHT_CHANGE_MINUTES
 	);
 
+/**
+ * Use the worst arrival across all tight changes. The caller must have a
+ * result for each one, including Infinity when no onward service was found.
+ */
+export const arrivalIfChangeMissed = <T extends TimedLeg>(
+	legs: readonly T[],
+	arrivalAfterMissing: (ride: T) => number
+): number | null => {
+	const changes = tightChanges(legs);
+	if (changes.length === 0) {
+		return null;
+	}
+	return Math.max(...changes.map(({ ride }) => arrivalAfterMissing(ride)));
+};
+
 /** Whether a journey stays within the rider's limits. */
 export const isWithin = (
 	legs: readonly TimedLeg[],

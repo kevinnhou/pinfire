@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import type { Limits } from "./limits";
-import { connectionsOf, isKnown, isWithin, tightChanges } from "./limits";
+import {
+	arrivalIfChangeMissed,
+	connectionsOf,
+	isKnown,
+	isWithin,
+	tightChanges,
+} from "./limits";
 
 const at = (time: string) => Date.parse(`2027-01-04T${time}:00+11:00`);
 const leg = (
@@ -33,6 +39,11 @@ describe("connectionsOf", () => {
 			{ ready: at("08:24"), ride: next, spare: 5 },
 		]);
 		expect(tightChanges(legs)).toEqual([]);
+		expect(
+			arrivalIfChangeMissed(legs, () => {
+				throw new Error("A five-minute change needs no lookup");
+			})
+		).toBeNull();
 		expect(isWithin(legs, { ...ANY, shortestChange: 5 })).toBe(true);
 	});
 
@@ -51,6 +62,15 @@ describe("connectionsOf", () => {
 			{ ready: at("08:45"), ride: third, spare: 3 },
 		]);
 		expect(isWithin(legs, { ...ANY, shortestChange: 4 })).toBe(false);
+		const worst = arrivalIfChangeMissed(legs, (ride) =>
+			ride === second ? at("09:20") : at("09:10")
+		);
+		expect(worst).toBe(at("09:20"));
+		expect(
+			arrivalIfChangeMissed(legs, (ride) =>
+				ride === third ? Number.POSITIVE_INFINITY : at("09:20")
+			)
+		).toBe(Number.POSITIVE_INFINITY);
 	});
 });
 

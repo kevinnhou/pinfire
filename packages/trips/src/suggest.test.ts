@@ -1,4 +1,4 @@
-import { assert, describe, expect, it } from "vitest";
+import { assert, describe, expect, expectTypeOf, it } from "vitest";
 
 import mornings from "../fixtures/weekday-mornings.json";
 import type { Preferences } from "./suggest";
@@ -8,7 +8,7 @@ import { MINUTE_MS } from "./sydney-time";
 const at = (time: string) => Date.parse(`2027-01-04T${time}:00+11:00`);
 const journey = (departs: string, arrives: string, changeMissed?: string) => ({
 	arrives: at(arrives),
-	arrivesIfChangeMissed: changeMissed ? at(changeMissed) : undefined,
+	arrivesIfChangeMissed: changeMissed ? at(changeMissed) : null,
 	departs: at(departs),
 });
 const NINE = at("09:00");
@@ -221,6 +221,7 @@ describe("a train that's overtaken", () => {
 describe("times with seconds", () => {
 	const exactly = (departs: string, arrives: string) => ({
 		arrives: Date.parse(`2027-01-04T${arrives}+11:00`),
+		arrivesIfChangeMissed: null,
 		departs: Date.parse(`2027-01-04T${departs}+11:00`),
 	});
 
@@ -284,6 +285,50 @@ describe("a tight change, arriving by", () => {
 	const tight = (changeMissed: string) =>
 		journey("08:20", "08:50", changeMissed);
 
+	it("requires an explicit result before ranking a journey", () => {
+		type Candidate = Parameters<typeof suggest>[0][number];
+		expectTypeOf<{
+			arrives: number;
+			departs: number;
+		}>().not.toExtend<Candidate>();
+	});
+
+	it("rejects unchecked changes even when there is only one candidate", () => {
+		const option = {
+			...last,
+			legs: [
+				{ ...journey("08:30", "08:45"), from: "a", mode: "train", to: "b" },
+				{ ...journey("08:48", "08:59"), from: "b", mode: "metro", to: "c" },
+			],
+		} as const;
+		expect(() => suggest([option], "arrive-by", NINE)).toThrow("tight change");
+		expect(() => suggest([option], "depart-around", EIGHT)).toThrow(
+			"tight change"
+		);
+		const checked = { ...option, arrivesIfChangeMissed: at("09:05") };
+		expect(suggest([checked], "arrive-by", NINE)?.journey).toBe(checked);
+	});
+
+	it("rejects a failed lookup instead of scoring it as a safe change", () => {
+		const broken = { ...last, arrivesIfChangeMissed: Number.NaN };
+		expect(() => suggest([early, broken], "arrive-by", NINE)).toThrow(
+			"tight change"
+		);
+	});
+
+	it("distinguishes no onward service from a journey without a tight change", () => {
+		const missed = {
+			...tight("09:01"),
+			arrivesIfChangeMissed: Number.POSITIVE_INFINITY,
+		};
+		const found = suggest([early, missed, last], "arrive-by", NINE, {
+			late: 30,
+		});
+		expect(found?.safe).toBe(early);
+		expect(found?.journey).toBe(early);
+		expect(found?.backup).toBe(missed);
+	});
+
 	it("is fine when missing it still arrives in time", () => {
 		const middle = tight("09:00");
 		const found = suggest([early, middle, last], "arrive-by", NINE);
@@ -320,7 +365,8 @@ describe("on 42 real trips", () => {
 		...trip,
 		journeys: journeys.map(([departs = 0, arrives = 0, changeMissed]) => ({
 			arrives: arrives * MINUTE_MS,
-			arrivesIfChangeMissed: changeMissed && changeMissed * MINUTE_MS,
+			arrivesIfChangeMissed:
+				changeMissed === undefined ? null : changeMissed * MINUTE_MS,
 			departs: departs * MINUTE_MS,
 		})),
 	}));

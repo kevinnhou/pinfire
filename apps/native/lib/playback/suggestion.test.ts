@@ -1,4 +1,4 @@
-import { isWithin } from "@pinfire/trips/limits";
+import { arrivalIfChangeMissed, isWithin } from "@pinfire/trips/limits";
 import { suggest } from "@pinfire/trips/suggest";
 import { assert, expect, it } from "vitest";
 
@@ -9,21 +9,27 @@ import { headlinesOf } from "./headlines";
 import { timelineOf } from "./timeline";
 import type { TracedMorning } from "./traced";
 
-const journey = (morning: TracedMorning, arrivesIfChangeMissed?: number) => ({
+const journey = (morning: TracedMorning) => ({
 	arrives: lastOf(morning.legs).arrives,
-	arrivesIfChangeMissed,
+	arrivesIfChangeMissed: arrivalIfChangeMissed(morning.legs, (ride) => {
+		if (ride.from !== "200060" || ride.departs !== at("08:30:00")) {
+			throw new Error("Unknown change");
+		}
+		return at("08:34:00");
+	}),
 	departs: morning.legs[0].departs,
+	legs: morning.legs,
 	morning,
 });
 
 it("uses the saved change time when picking a train to play", () => {
 	// Pendle Hill to Town Hall. The first train leaves 2 min 18 s to change.
-	const first = journey(TIGHT_CHANGE, at("08:34:00"));
+	const first = journey(TIGHT_CHANGE);
 	const next = journey(MISSED_TRAIN);
 	const pick = (saved: string | null) => {
 		const settings = readSettings(saved);
-		const choices = [first, next].filter(({ morning }) =>
-			isWithin(morning.legs, settings)
+		const choices = [first, next].filter(({ legs }) =>
+			isWithin(legs, settings)
 		);
 		return suggest(choices, "arrive-by", at("09:00:00"), settings);
 	};
