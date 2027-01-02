@@ -1,6 +1,7 @@
 /** Where the map looks to show a trip, and where that puts things on screen. */
 import type { Spot } from "../playback/map-space";
 import { toCoordinate } from "../playback/map-space";
+import type { Subject } from "./camera-owner";
 
 /** How spots on the flat map land on the screen, in points. */
 export interface Projection {
@@ -23,7 +24,7 @@ export type Corners = readonly [Spot, Spot];
 export interface Focus {
 	corners: Corners;
 	/** What it's about. The same one can change shape as more is known. */
-	subject: string;
+	subject: Subject;
 	window: Window;
 }
 

@@ -1,5 +1,6 @@
 import type { RefObject } from "react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import type { GestureResponderEvent } from "react-native";
 import type MapView from "react-native-maps";
 import { useReducedMotion } from "react-native-reanimated";
 
@@ -22,6 +23,10 @@ import {
 const NEARBY_DELTA = 0.035;
 /** Longer than the map takes to move. */
 const MOVING_MS = 600;
+/** A finger that moves further than this isn't tapping, in points. */
+const TAP_POINTS = 10;
+/** Two taps closer together than this zoom in. */
+const DOUBLE_TAP_MS = 300;
 /** It checks where it ended up, and moves again if that's off. */
 const MOST_MOVES = 3;
 
@@ -45,6 +50,7 @@ export function useMapCamera(
 	{ focus, onPlaced, position }: MapCameraOptions
 ) {
 	const owner = useRef<Owner>({ by: "nobody" });
+	const touch = useRef({ at: 0, x: 0, y: 0 });
 	/** Counts up each time the map sets off, however that came about. */
 	const moves = useRef(0);
 	const [isReady, setIsReady] = useState(false);
@@ -154,6 +160,11 @@ export function useMapCamera(
 		}
 	}, [isReady, map, position]);
 
+	const giveToRider = () => {
+		owner.current = { ...owner.current, by: "rider" };
+	};
+
+	// Apple's maps don't say whether the rider moved them, so it goes by touch.
 	return {
 		onMapReady: () => setIsReady(true),
 		onRegionChangeComplete: () => {
@@ -163,8 +174,20 @@ export function useMapCamera(
 			moves.current += 1;
 			onPlaced(null);
 		},
-		onTouchStart: () => {
-			owner.current = { ...owner.current, by: "rider" };
+		onTouchMove: ({ nativeEvent: { pageX, pageY } }: GestureResponderEvent) => {
+			const { x, y } = touch.current;
+			if (Math.hypot(pageX - x, pageY - y) > TAP_POINTS) {
+				giveToRider();
+			}
+		},
+		onTouchStart: ({
+			nativeEvent: { pageX, pageY, touches },
+		}: GestureResponderEvent) => {
+			const now = Date.now();
+			if (touches.length > 1 || now - touch.current.at < DOUBLE_TAP_MS) {
+				giveToRider();
+			}
+			touch.current = { at: now, x: pageX, y: pageY };
 		},
 	};
 }

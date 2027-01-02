@@ -5,6 +5,7 @@ import type { EdgePadding } from "react-native-maps";
 import { RailMap } from "@/components/rail-map";
 import { TripLabels } from "@/components/trip/trip-labels";
 import type { Position } from "@/lib/stations";
+import type { Subject } from "@/lib/trip/camera-owner";
 import type { Drawing, Way } from "@/lib/trip/drawing";
 import { drawingFor } from "@/lib/trip/drawing";
 import { routeSpots, stationSpot } from "@/lib/trip/labels";
@@ -12,11 +13,7 @@ import type { Projection, Window } from "@/lib/trip/map-view";
 import { cornersOf } from "@/lib/trip/map-view";
 
 /** A trip to show on the map. */
-export interface MapTrip {
-	from: string;
-	/** Changes when the rider asks for something else, which moves the map to it. */
-	subject: string;
-	to: string;
+export interface MapTrip extends Subject {
 	way: Way;
 }
 
@@ -24,13 +21,13 @@ interface Props {
 	padding: EdgePadding;
 	position?: Position;
 	/** Left out to show the whole network. */
-	trip?: MapTrip;
+	shown?: MapTrip;
 	/** Where a trip fits, clear of everything over the map. */
 	window: Window;
 }
 
-export function MainMap({ padding, position, trip, window }: Props) {
-	const { from, subject, to, way } = trip ?? {};
+export function MainMap({ padding, position, shown, window }: Props) {
+	const { trip, view, way } = shown ?? {};
 	const [projection, setProjection] = useState<Projection | null>(null);
 	const [drawn, setDrawn] = useState<Drawing>("nothing");
 
@@ -44,14 +41,15 @@ export function MainMap({ padding, position, trip, window }: Props) {
 	const route = journey && typeof drawing === "object" ? drawing : undefined;
 	// Until there's a train, the map already moves to where the trip goes.
 	const focus = useMemo(() => {
-		if (!(from && subject && to)) {
+		if (!(trip && view)) {
 			return;
 		}
 		// A trip can start or end with a walk, away from the line.
-		const ends = [stationSpot(from), stationSpot(to)];
+		const ends = [stationSpot(trip.from), stationSpot(trip.to)];
 		const line = route ? routeSpots(route.rides) : [];
-		return { corners: cornersOf([...ends, ...line]), subject, window };
-	}, [from, route, subject, to, window]);
+		const corners = cornersOf([...ends, ...line]);
+		return { corners, subject: { trip, view }, window };
+	}, [route, trip, view, window]);
 
 	return (
 		<>

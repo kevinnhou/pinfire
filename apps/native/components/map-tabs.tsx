@@ -32,20 +32,19 @@ import { useActiveTrip } from "@/hooks/use-active-trip";
 import { useCurrentPosition } from "@/hooks/use-current-position";
 import { useTab } from "@/hooks/use-tab";
 import type { TripAnswer } from "@/lib/trip/answer";
+import type { DueTrip } from "@/lib/trips";
 import { useStage } from "@/stores/draft-store";
 
 const TITLES = { "/insights": "Insights", "/social": "Social" };
 
-const mapTrip = ({ isSearching, toCatch, trip }: TripAnswer): MapTrip => {
-	const { from, to } = trip;
-	return {
-		from,
-		// Another train is something else to look at. Another time isn't.
-		subject: JSON.stringify([from, to, trip.train]),
-		to,
-		way: toCatch?.plan.journey ?? (isSearching ? "finding" : "none"),
-	};
-};
+const mapTrip = (
+	{ isSearching, toCatch, trip }: TripAnswer,
+	shown?: DueTrip
+): MapTrip => ({
+	trip,
+	view: shown ? `${shown.trip.id} ${shown.run}` : "planning",
+	way: toCatch?.plan.journey ?? (isSearching ? "finding" : "none"),
+});
 
 export function MapTabs({ children }: { children: ReactNode }) {
 	const drawer = useRef<BottomSheet>(null);
@@ -133,7 +132,7 @@ export function MapTabs({ children }: { children: ReactNode }) {
 			<MainMap
 				padding={padding}
 				position={position}
-				trip={answer && mapTrip(answer)}
+				shown={answer && mapTrip(answer, isPlanning ? undefined : shown)}
 				window={window}
 			/>
 			<Drawer header={header} ref={drawer} rest={rest}>
