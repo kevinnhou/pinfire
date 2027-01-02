@@ -29,7 +29,7 @@ describe("a new trip", () => {
 
 	it("asks where to first, then where from", () => {
 		const draft = newDraft(NINE);
-		expect(stageOf(null)).toEqual({ name: "idle" });
+		expect(stageOf(null)).toEqual({ missing: "to", name: "idle" });
 		expect(stageOf(draft)).toMatchObject({ missing: "to", name: "picking" });
 		expect(stageOf({ ...draft, to: MARTIN_PLACE })).toMatchObject({
 			missing: "from",

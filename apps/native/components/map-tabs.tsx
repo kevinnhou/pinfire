@@ -57,7 +57,8 @@ export function MapTabs({ children }: { children: ReactNode }) {
 	// Asked for once it's of use, which is when they're picking a station.
 	const location = useCurrentPosition({
 		canAsk:
-			tab === "/search" || (stage.name === "picking" && !stage.draft.from),
+			tab === "/search" ||
+			(stage.name === "picking" && stage.missing === "from"),
 	});
 	const position =
 		location.current.status === "found" ? location.current.position : undefined;

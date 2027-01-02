@@ -9,12 +9,16 @@ export const useStage = create<Stage>()(() => stageOf(null));
 
 const moveTo = (draft: Draft | null) => useStage.setState(stageOf(draft), true);
 
-/** Fills in the station that's missing, and says whether that was the last. */
+/**
+ * Fills in the station that's missing, and says whether there's now a trip to plan.
+ * The list can still be tapped on its way off the screen, with none missing.
+ */
 export const pickStation = (id: string): boolean => {
 	const stage = useStage.getState();
-	const draft = stage.name === "idle" ? newDraft(Date.now()) : stage.draft;
-	const missing = stage.name === "picking" ? stage.missing : "to";
-	moveTo({ ...draft, [missing]: id });
+	if (stage.name !== "planning") {
+		const draft = stage.name === "idle" ? newDraft(Date.now()) : stage.draft;
+		moveTo({ ...draft, [stage.missing]: id });
+	}
 	return useStage.getState().name === "planning";
 };
 

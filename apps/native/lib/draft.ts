@@ -15,7 +15,7 @@ export interface Draft extends Omit<Trip, "from" | "to"> {
 
 /** Where the rider is up to with a trip. */
 export type Stage =
-	| { name: "idle" }
+	| { missing: "to"; name: "idle" }
 	| { draft: Draft; missing: "from" | "to"; name: "picking" }
 	| { draft: Draft; name: "planning"; trip: Trip };
 
@@ -54,7 +54,7 @@ export const newDraft = (now: number): Draft => {
 /** Where to comes first, then where from. With both, there's a trip to plan. */
 export const stageOf = (draft: Draft | null): Stage => {
 	if (!draft) {
-		return { name: "idle" };
+		return { missing: "to", name: "idle" };
 	}
 	const { from, id, to, ...rest } = draft;
 	if (!to) {
