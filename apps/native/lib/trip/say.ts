@@ -27,6 +27,7 @@ const then = (...sentences: string[]): Words[] =>
 
 const FAILED: Record<Failure, string> = {
 	network: "Check your network, then try again.",
+	slow: "It's taking too long. Try again in a moment.",
 	timetable: "Can't reach the timetable. Try again in a moment.",
 };
 

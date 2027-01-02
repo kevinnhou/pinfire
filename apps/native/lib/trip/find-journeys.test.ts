@@ -101,7 +101,7 @@ it("gives up on a server that never answers", async () => {
 			})
 	);
 	const search = expect(find(SEARCH)).rejects.toMatchObject({
-		failure: "network",
+		failure: "slow",
 	});
 	await vi.advanceTimersByTimeAsync(15_000);
 	await search;

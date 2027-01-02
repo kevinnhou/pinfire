@@ -62,7 +62,8 @@ const post = async (search: Search): Promise<string> => {
 		});
 		return await response.text();
 	} catch (cause) {
-		throw new SearchError("network", { cause });
+		const isSlow = controller.signal.aborted;
+		throw new SearchError(isSlow ? "slow" : "network", { cause });
 	} finally {
 		clearTimeout(timer);
 	}

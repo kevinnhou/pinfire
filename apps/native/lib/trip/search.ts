@@ -15,9 +15,10 @@ export type Find = (search: Search) => Promise<Journey[]>;
 /**
  * Why a search failed:
  * - `network`: the phone couldn't reach PINFIRE's server
+ * - `slow`: no answer yet, which can be down to either end
  * - `timetable`: the server answered, but not with any journeys
  */
-export type Failure = "network" | "timetable";
+export type Failure = "network" | "slow" | "timetable";
 
 export class SearchError extends Error {
 	readonly failure: Failure;

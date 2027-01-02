@@ -16,6 +16,7 @@ import {
 import { leaveFor } from "./leave";
 import { planTrip } from "./plan";
 import { say } from "./say";
+import type { Failure } from "./search";
 
 const TRIP: Trip = {
 	from: HORNSBY,
@@ -102,9 +103,9 @@ it("says what's wrong when there's no answer", async () => {
 	const now = at("07:30");
 	expect(say({ now, run: undefined }).headline).toBe("Too late for that");
 	expect(say({ now, run }).headline).toBe("Finding trains");
-	const failed = (failure: "network" | "timetable") =>
-		say({ failure, now, run }).words[0].text;
+	const failed = (failure: Failure) => say({ failure, now, run }).words[0].text;
 	expect(failed("network")).toContain("network");
+	expect(failed("slow")).toContain("too long");
 	expect(failed("timetable")).toContain("timetable");
 	expect(await saidAt("07:30", {}, timetable([]))).toEqual([
 		"No trains then",
