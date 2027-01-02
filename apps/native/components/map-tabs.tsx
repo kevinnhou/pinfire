@@ -37,14 +37,15 @@ import { useDraft } from "@/stores/draft-store";
 
 const TITLES = { "/insights": "Insights", "/social": "Social" };
 
-const mapTrip = ({ search, trip: { from, to } }: TripAnswer): MapTrip => {
-	const plan = search.planned?.plan;
-	return {
-		from,
-		isFinding: search.isSearching && !plan,
-		journey: plan && plan.pick !== "none" ? plan.journey : undefined,
-		to,
-	};
+const mapTrip = ({
+	search: { isSearching, planned },
+	trip: { from, to },
+}: TripAnswer): MapTrip => {
+	let way: MapTrip["way"] = isSearching ? "finding" : "none";
+	if (planned) {
+		way = planned.plan.pick === "none" ? "none" : planned.plan.journey;
+	}
+	return { from, to, way };
 };
 
 export function MapTabs({ children }: { children: ReactNode }) {

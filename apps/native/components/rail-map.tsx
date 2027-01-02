@@ -32,6 +32,7 @@ import type { TracedRide } from "@/lib/playback/traced";
 import { stationOf } from "@/lib/station-index";
 import type { Position } from "@/lib/stations";
 import { toVec } from "@/lib/track";
+import type { Drawing } from "@/lib/trip/drawing";
 import type {
 	Corners,
 	View as MapLook,
@@ -108,12 +109,26 @@ const tripNetwork = (legs: readonly TracedRide[]): MapNetwork => {
 	};
 };
 
-/** The way a trip goes. */
-export interface Route {
-	/** The same for every train that runs this way. */
-	key: string;
-	rides: readonly TracedRide[];
-}
+/** What the overlay needs for the lines it's to draw, if there are any. */
+const overlayFor = (drawing: Drawing, mode: "dark" | "light") => {
+	if (drawing === "nothing") {
+		return;
+	}
+	if (drawing === "network") {
+		return {
+			area: MAP_AREA,
+			metrics: MAP_METRICS,
+			network: MAP_NETWORK,
+			palette: MAP_PALETTES[mode],
+		};
+	}
+	return {
+		area: TRIP_AREA,
+		metrics: TRIP_METRICS,
+		network: tripNetwork(drawing.rides),
+		palette: playbackPalette({ legs: drawing.rides }, mode),
+	};
+};
 
 /** What to show in the part of the screen that's clear. */
 export interface Focus {
@@ -122,6 +137,7 @@ export interface Focus {
 }
 
 export interface RailMapProps {
+	drawing: Drawing;
 	/** Moves here whenever it changes. The rider can move away again. */
 	focus?: Focus;
 	/** Where everything is once the map is still, or nothing while it moves. */
@@ -130,16 +146,14 @@ export interface RailMapProps {
 	padding: EdgePadding;
 	/** Centres here once, unless there's been something else to see. */
 	position?: Position;
-	/** The only trip to draw, in place of the whole network. */
-	route?: Route;
 }
 
 function SydneyMap({
+	drawing,
 	focus,
 	onPlaced,
 	padding,
 	position,
-	route,
 }: RailMapProps) {
 	const map = useRef<MapView>(null);
 	const canCentre = useRef<boolean>(true);
@@ -154,23 +168,7 @@ function SydneyMap({
 		() => ({ ...padding, top: padding.top + ABOVE_SCREEN }),
 		[padding]
 	);
-	const overlay = useMemo(
-		() =>
-			route
-				? {
-						area: TRIP_AREA,
-						metrics: TRIP_METRICS,
-						network: tripNetwork(route.rides),
-						palette: playbackPalette({ legs: route.rides }, mode),
-					}
-				: {
-						area: MAP_AREA,
-						metrics: MAP_METRICS,
-						network: MAP_NETWORK,
-						palette: MAP_PALETTES[mode],
-					},
-		[mode, route]
-	);
+	const overlay = useMemo(() => overlayFor(drawing, mode), [drawing, mode]);
 
 	/** Where the camera is, and where that puts two places. */
 	const look = async (corners: Corners): Promise<MapLook | undefined> => {
@@ -299,7 +297,12 @@ function SydneyMap({
 				style={[StyleSheet.absoluteFill, { top: -ABOVE_SCREEN }]}
 			/>
 			{/* It keeps the names it starts with, so another way to go is another one. */}
-			<RailOverlay key={route?.key ?? "network"} {...overlay} />
+			{overlay && (
+				<RailOverlay
+					key={typeof drawing === "object" ? drawing.key : drawing}
+					{...overlay}
+				/>
+			)}
 		</View>
 	);
 }

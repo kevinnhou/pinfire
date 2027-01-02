@@ -3,10 +3,10 @@ import { useThemeColor } from "heroui-native";
 import { Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 
-import type { Route } from "@/components/rail-map";
 import { toSpot } from "@/lib/playback/map-space";
 import type { Position } from "@/lib/stations";
 import { toVec } from "@/lib/track";
+import type { Route } from "@/lib/trip/drawing";
 import {
 	LABEL_SIZES,
 	placeLabels,
