@@ -74,6 +74,10 @@ it("keeps a trip until its train gets there, even through another save", async (
 	const ids = () => useTrips.getState().trips.map(({ id }) => id);
 	saveTrip(TO_WORK, "work");
 	noteArrival("work", { arrives: at("09:10"), run: at("09:00") });
+	// It's told again each time the trip is looked at.
+	setItem.mockClear();
+	noteArrival("work", { arrives: at("09:10"), run: at("09:00") });
+	expect(setItem).not.toHaveBeenCalled();
 	vi.setSystemTime(at("09:05"));
 	saveTrip(LUNCH, "lunch");
 	expect(ids()).toEqual(["work", "lunch"]);
