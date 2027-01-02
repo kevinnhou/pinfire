@@ -10,6 +10,7 @@ import type { Train, Trip } from "@pinfire/trips/trip";
 import { minuteOf, minuteOfDay } from "../clock";
 import type { PlanSettings } from "../settings";
 import { isStation } from "../station-index";
+import { hasLeft } from "./leave";
 import type { Option, Query, Results } from "./options";
 import {
 	byArrival,
@@ -42,7 +43,7 @@ export interface Plan extends Followed<Option> {
 	pick: "own" | "safe" | "too-late";
 	/** The one they'd get without picking any. Nothing if a search for it failed. */
 	suggested?: Option;
-	/** The ones around it, one a minute, in order. */
+	/** The ones around it, in order. */
 	trains: Option[];
 }
 
@@ -65,11 +66,26 @@ export const trainOf = ({ departs, legs }: Journey): Train => ({
 });
 
 /**
- * What to keep of a trip once it's added. On a single day, the train they've just
- * seen is the one they're taking. Every week, only one they picked is.
+ * The same for any two journeys on one train. Others can leave in the same minute
+ * and go a different way.
  */
-export const tripToSave = (trip: Trip, plan?: Plan): Trip =>
-	"date" in trip.when && plan && plan.pick !== "own"
+export const trainKey = (journey: Journey): string =>
+	JSON.stringify(trainOf(journey));
+
+/**
+ * What to keep of a trip once it's added. On a single day, the train they've just
+ * seen is the one they're taking, unless it has gone since. Every week, only one
+ * they picked is.
+ */
+export const tripToSave = (
+	trip: Trip,
+	plan: Plan | undefined,
+	now: number
+): Trip =>
+	"date" in trip.when &&
+	plan &&
+	plan.pick !== "own" &&
+	!hasLeft(plan.journey, now)
 		? { ...trip, train: { ...trainOf(plan.journey), isSuggested: true } }
 		: trip;
 
@@ -95,23 +111,28 @@ const momentOf = ({ departs }: Train, run: number) => {
 	return fromSydney((clock + closest) * MINUTE_MS);
 };
 
-/** The trains either side of one, with the one they're on always among them. */
+/**
+ * The trains either side of one, with the one they're on always among them. Of the
+ * rest, only the first to get there is listed for each minute.
+ */
 const listAround = (
 	options: readonly Option[],
-	middle: Option,
+	suggested: Option,
 	followed: Option
 ): Option[] => {
-	const byMinute = new Map<number, Option>();
-	for (const option of [followed, middle, ...[...options].sort(byArrival)]) {
+	const isOnIt = trainKey(suggested) === trainKey(followed);
+	const middle = isOnIt ? followed : suggested;
+	const all = isOnIt ? [followed] : [followed, suggested];
+	const minutes = new Set(all.map(({ departs }) => minuteOf(departs)));
+	for (const option of [...options].sort(byArrival)) {
 		const minute = minuteOf(option.departs);
-		if (!byMinute.has(minute)) {
-			byMinute.set(minute, option);
+		if (!minutes.has(minute)) {
+			minutes.add(minute);
+			all.push(option);
 		}
 	}
-	const all = [...byMinute.values()].sort(byDeparture);
-	const at = all.findIndex(
-		({ departs }) => minuteOf(departs) === minuteOf(middle.departs)
-	);
+	all.sort(byDeparture);
+	const at = all.indexOf(middle);
 	return all.filter(
 		(option, index) =>
 			option === followed ||

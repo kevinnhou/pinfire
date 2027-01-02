@@ -15,7 +15,7 @@ import {
 	ride,
 	timetable,
 } from "./fixtures";
-import { planTrip, trainOf, tripToSave } from "./plan";
+import { planTrip, trainKey, trainOf, tripToSave } from "./plan";
 import type { Find } from "./search";
 import { SearchError } from "./search";
 
@@ -374,6 +374,24 @@ describe("with a usual train", () => {
 		expect(closest.journey.legs).toBe(direct.legs);
 	});
 
+	it("is listed beside the one the app would pick in the same minute", async () => {
+		const around = changing("08:00", "08:20", "08:30", "08:45");
+		const find = timetable([around, ...QUARTER_HOURLY]);
+		const picked = { ...BY_NINE, train: trainOf(around) };
+		const { journey: theirs, suggested, trains } = await found(picked, find);
+		assert(suggested);
+		expect(theirs.legs).toBe(around.legs);
+		expect(trainKey(suggested)).not.toBe(trainKey(theirs));
+		const together = trains.filter(({ departs }) => departs === at("08:00"));
+		expect(together).toHaveLength(2);
+		expect(together).toContain(theirs);
+		expect(together).toContain(suggested);
+		// Once it's the one they're on, it's only there once.
+		const { trains: others } = await found(BY_NINE, find);
+		expect(new Set(others.map(trainKey)).size).toBe(others.length);
+		expect(new Set(timesOf(others)).size).toBe(others.length);
+	});
+
 	it("tells it from one their settings rule out in the same minute", async () => {
 		const usual = journey(ride("08:12", "08:52"));
 		const intercity = journey(
@@ -584,8 +602,10 @@ describe("how far it looks", () => {
 });
 
 describe("once it's added", () => {
+	const NOW = at("07:00");
+
 	it("keeps the train they saw for a single day, whatever changes later", async () => {
-		const saved = tripToSave(BY_NINE, await found(BY_NINE));
+		const saved = tripToSave(BY_NINE, await found(BY_NINE), NOW);
 		const planned = await found(saved, undefined, { backup: 0 });
 		expect(planned.journey.departs).toBe(at("08:00"));
 		// Without one, the same settings give another train.
@@ -593,20 +613,28 @@ describe("once it's added", () => {
 		expect(fresh.journey.departs).toBe(at("08:15"));
 	});
 
+	it("doesn't keep one that left while they were looking", async () => {
+		const planned = await found(BY_NINE);
+		expect(tripToSave(BY_NINE, planned, at("08:00:30")).train).toBeDefined();
+		expect(tripToSave(BY_NINE, planned, at("08:01"))).toBe(BY_NINE);
+	});
+
 	it("keeps the one they saw in place of one that isn't running", async () => {
 		const gone = on(8 * 60 + 7);
-		expect(tripToSave(gone, await found(gone)).train?.departs).toBe(8 * 60);
+		expect(tripToSave(gone, await found(gone), NOW).train?.departs).toBe(
+			8 * 60
+		);
 	});
 
 	it("doesn't take the app's pick for theirs when the day changes", async () => {
-		const saved = tripToSave(BY_NINE, await found(BY_NINE));
+		const saved = tripToSave(BY_NINE, await found(BY_NINE), NOW);
 		const weekly: Trip["when"] = { days: [1, 2], goal: BY_NINE.when.goal };
 		expect(withWhen(saved, weekly).train).toBeUndefined();
 		// Adding it again doesn't make it theirs.
-		const again = tripToSave(saved, await found(saved));
+		const again = tripToSave(saved, await found(saved), NOW);
 		expect(withWhen(again, weekly).train).toBeUndefined();
 		const picked = on(8 * 60 + 15);
-		const theirs = tripToSave(picked, await found(picked));
+		const theirs = tripToSave(picked, await found(picked), NOW);
 		expect(withWhen(theirs, weekly).train).toBe(picked.train);
 	});
 
@@ -615,12 +643,14 @@ describe("once it's added", () => {
 			...BY_NINE,
 			when: { days: [1, 2, 3, 4, 5], goal: BY_NINE.when.goal },
 		};
-		expect(tripToSave(weekly, await found(weekly)).train).toBeUndefined();
+		expect(tripToSave(weekly, await found(weekly), NOW).train).toBeUndefined();
 		const picked = on(8 * 60 + 15, weekly);
-		expect(tripToSave(picked, await found(picked)).train).toBe(picked.train);
+		expect(tripToSave(picked, await found(picked), NOW).train).toBe(
+			picked.train
+		);
 	});
 
 	it("has none to keep while trains are still loading", () => {
-		expect(tripToSave(BY_NINE)).toBe(BY_NINE);
+		expect(tripToSave(BY_NINE, undefined, NOW)).toBe(BY_NINE);
 	});
 });

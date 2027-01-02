@@ -5,20 +5,18 @@ import * as Haptics from "expo-haptics";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useUniwind } from "uniwind";
 import { DoneButton } from "@/components/trip/done-button";
-import { minuteOf } from "@/lib/clock";
 import { lineColour } from "@/lib/playback/overlay";
 import type { Found } from "@/lib/trip/answer";
+import { hasLeft } from "@/lib/trip/leave";
 import type { Option } from "@/lib/trip/options";
 import type { Plan } from "@/lib/trip/plan";
+import { trainKey } from "@/lib/trip/plan";
 import {
 	arrivalWords,
 	missWords,
 	rideWords,
 	trainTime,
 } from "@/lib/trip/words";
-
-const isSameTrain = (a: Option, b: Option | undefined) =>
-	b !== undefined && minuteOf(a.departs) === minuteOf(b.departs);
 
 interface RowProps {
 	arrival: string;
@@ -132,6 +130,11 @@ export function TrainList({
 	plan,
 }: Props) {
 	const { goal } = trip.when;
+	const suggested = plan.suggested && trainKey(plan.suggested);
+	// Some can go while it can't check again.
+	const trains = plan.trains.filter(
+		(option) => option === plan.journey || !hasLeft(option, now)
+	);
 
 	return (
 		<View className="flex-1">
@@ -146,15 +149,16 @@ export function TrainList({
 				<DoneButton onPress={onDone} />
 			</View>
 			<ScrollView className="-mx-2 flex-1" showsVerticalScrollIndicator={false}>
-				{plan.trains.map((option) => {
-					const isPicked = isSameTrain(option, plan.journey);
-					const isSuggested = isSameTrain(option, plan.suggested);
+				{trains.map((option) => {
+					const key = trainKey(option);
+					const isPicked = option === plan.journey;
+					const isSuggested = key === suggested;
 					return (
 						<TrainRow
 							arrival={arrivalWords(option, goal, run)}
 							isPicked={isPicked}
 							isSuggested={isSuggested}
-							key={option.departs}
+							key={key}
 							miss={isPicked ? missWords(plan, goal, run, now) : undefined}
 							onPress={() => {
 								Haptics.selectionAsync();

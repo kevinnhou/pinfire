@@ -149,7 +149,7 @@ export function TripPanel({
 	};
 	const changeWhen = (next: When) => changeDraft(withWhen(trip, next));
 	const save = () => {
-		if (saveTrip(tripToSave(trip, plan), id)) {
+		if (saveTrip(tripToSave(trip, plan, now), id)) {
 			Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 			endDraft();
 		}
