@@ -39,13 +39,13 @@ const TITLES = { "/insights": "Insights", "/social": "Social" };
 
 const mapTrip = ({
 	search: { isSearching, planned },
-	trip: { from, to },
+	trip: { from, to, usual },
 }: TripAnswer): MapTrip => {
 	let way: MapTrip["way"] = isSearching ? "finding" : "none";
 	if (planned) {
 		way = planned.plan.pick === "none" ? "none" : planned.plan.journey;
 	}
-	return { from, to, way };
+	return { from, subject: [from, to, usual].join(" "), to, way };
 };
 
 export function MapTabs({ children }: { children: ReactNode }) {

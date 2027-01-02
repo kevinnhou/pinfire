@@ -14,6 +14,8 @@ import { cornersOf } from "@/lib/trip/map-view";
 /** A trip to show on the map. */
 export interface MapTrip {
 	from: string;
+	/** Changes when the rider asks for something else, which moves the map to it. */
+	subject: string;
 	to: string;
 	way: Way;
 }
@@ -28,7 +30,7 @@ interface Props {
 }
 
 export function MainMap({ padding, position, trip, window }: Props) {
-	const { from, to, way } = trip ?? {};
+	const { from, subject, to, way } = trip ?? {};
 	const [projection, setProjection] = useState<Projection | null>(null);
 	const [drawn, setDrawn] = useState<Drawing>("nothing");
 
@@ -42,14 +44,14 @@ export function MainMap({ padding, position, trip, window }: Props) {
 	const route = journey && typeof drawing === "object" ? drawing : undefined;
 	// Until there's a train, the map already moves to where the trip goes.
 	const focus = useMemo(() => {
-		if (!(from && to)) {
+		if (!(from && subject && to)) {
 			return;
 		}
 		// A trip can start or end with a walk, away from the line.
 		const ends = [stationSpot(from), stationSpot(to)];
 		const line = route ? routeSpots(route.rides) : [];
-		return { corners: cornersOf([...ends, ...line]), window };
-	}, [from, route, to, window]);
+		return { corners: cornersOf([...ends, ...line]), subject, window };
+	}, [from, route, subject, to, window]);
 
 	return (
 		<>
