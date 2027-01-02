@@ -11,13 +11,16 @@ const moveTo = (draft: Draft | null) => useStage.setState(stageOf(draft), true);
 
 /**
  * Fills in the station that's missing, and says whether there's now a trip to plan.
- * The list can still be tapped on its way off the screen, with none missing.
+ * A second tap on the list does nothing, whether it's asking for the other end by
+ * then or on its way off the screen.
  */
 export const pickStation = (id: string): boolean => {
 	const stage = useStage.getState();
 	if (stage.name !== "planning") {
 		const draft = stage.name === "idle" ? newDraft(Date.now()) : stage.draft;
-		moveTo({ ...draft, [stage.missing]: id });
+		if (id !== draft.from && id !== draft.to) {
+			moveTo({ ...draft, [stage.missing]: id });
+		}
 	}
 	return useStage.getState().name === "planning";
 };
