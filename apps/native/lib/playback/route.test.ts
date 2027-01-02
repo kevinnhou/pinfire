@@ -137,6 +137,22 @@ describe("finding a train's track", () => {
 		expect(sharpestTurn(found)).toBeLessThan(15);
 	});
 
+	it("connects every pair of stations on a line", () => {
+		const apart = STATION_DATA.lines.flatMap(({ id: line, mode }) => {
+			const served = STATION_DATA.stations.filter(({ lines }) =>
+				lines.includes(line)
+			);
+			return served.flatMap((from, i) =>
+				served
+					.slice(i + 1)
+					.filter((to) => !findRoute(mode, line, from.name, to.name))
+					.map((to) => `${line} from ${from.name} to ${to.name}`)
+			);
+		});
+
+		expect(apart).toEqual([]);
+	});
+
 	it("never doubles back on a ride", () => {
 		for (const morning of Object.values(MORNINGS)) {
 			for (const leg of morning.legs) {
