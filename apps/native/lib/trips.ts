@@ -127,12 +127,18 @@ export const toSave = ({ unread, trips, ...saved }: Saved) => ({
 const STILL_ON_MS = 30 * MINUTE_MS;
 const DAY_MS = 24 * 60 * MINUTE_MS;
 
-/** A run is over once its train gets there, or its time if that's later. */
-const endOf = (when: When, run: number, arrival?: Arrival): number => {
-	if (arrival?.run === run) {
-		return Math.max(run, arrival.arrives);
+/**
+ * A run is over once its train gets there, or its time if that's later. Until the
+ * app has looked that up, it takes as long as the last one did.
+ */
+const endOf = ({ goal }: When, run: number, arrival?: Arrival): number => {
+	if (!arrival) {
+		return goal.kind === "depart-around" ? run + STILL_ON_MS : run;
 	}
-	return when.goal.kind === "depart-around" ? run + STILL_ON_MS : run;
+	// A later one is only looked up once this one is over.
+	return run < arrival.run
+		? run
+		: run + Math.max(0, arrival.arrives - arrival.run);
 };
 
 /**

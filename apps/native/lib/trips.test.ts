@@ -1,3 +1,4 @@
+import { MINUTE_MS } from "@pinfire/trips/sydney-time";
 import type { Weekday, When } from "@pinfire/trips/trip";
 import { describe, expect, it } from "vitest";
 
@@ -118,9 +119,32 @@ describe("when a trip is over", () => {
 		expect(currentRun(when, at("09:10"), late)).toBe(at("09:00") + DAY_MS);
 		const early = { arrives: at("08:40"), run: at("09:00") };
 		expect(currentRun(when, at("08:59"), early)).toBe(at("09:00"));
-		// The one for yesterday says nothing about today.
-		const old = { arrives: late.arrives - DAY_MS, run: late.run - DAY_MS };
-		expect(currentRun(when, at("09:00"), old)).toBe(at("09:00") + DAY_MS);
+	});
+
+	it("goes by the last one until the app has looked this one up", () => {
+		const late = { arrives: at("09:10") - DAY_MS, run: at("09:00") - DAY_MS };
+		const { when } = TO_WORK;
+		expect(currentRun(when, at("09:09"), late)).toBe(at("09:00"));
+		expect(currentRun(when, at("09:10"), late)).toBe(at("09:00") + DAY_MS);
+	});
+
+	it("never comes back once the next one is looked up", () => {
+		for (const minutes of [-20, 0, 10, 25, 50]) {
+			for (const { when } of [TO_WORK, HOME]) {
+				const arrivalFor = (run: number) => ({
+					arrives: run + minutes * MINUTE_MS,
+					run,
+				});
+				const first = currentRun(when, at("07:00")) ?? 0;
+				const over = first + Math.max(0, minutes) * MINUTE_MS;
+				const next = currentRun(when, over, arrivalFor(first)) ?? 0;
+				expect(next).toBe(first + DAY_MS);
+				// Even if the next one's train is a slower one.
+				const slower = { arrives: next + 3 * 60 * MINUTE_MS, run: next };
+				expect(currentRun(when, over, arrivalFor(next))).toBe(next);
+				expect(currentRun(when, over, slower)).toBe(next);
+			}
+		}
 	});
 
 	it("allows for a train that leaves after the time set", () => {
