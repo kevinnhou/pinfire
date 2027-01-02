@@ -57,6 +57,18 @@ const viaChatswood = {
 	],
 };
 
+type Answer = typeof hornsbyToMartinPlace;
+type Leg = Answer["journeys"][number]["legs"][number];
+interface Journey {
+	legs: [Leg, Leg];
+}
+
+/** A copy of the answer to change. Each of its four journeys has two legs. */
+const copyAnswer = () =>
+	structuredClone(hornsbyToMartinPlace) as Answer & {
+		journeys: [Journey, Journey, Journey, Journey];
+	};
+
 /** Runs the action against a made-up Trip Planner. */
 const findWhen = (answer: () => Response, time = at("09:00:00")) => {
 	const request = vi.fn(async (_url: string, _init: RequestInit) => answer());
@@ -101,7 +113,7 @@ describe("finding journeys", () => {
 	it("includes intercity trains", async () => {
 		const { found } = findWhen(() => Response.json(hornsbyToMartinPlace));
 		const [viaEpping] = await found;
-		expect(viaEpping.legs[0]).toEqual({
+		expect(viaEpping?.legs[0]).toEqual({
 			arrives: at("08:31:06"),
 			departs: at("08:19:30"),
 			from: HORNSBY,
@@ -133,9 +145,9 @@ describe("finding journeys", () => {
 	});
 
 	it("leaves out walking the whole way", async () => {
-		const [journey] = structuredClone(hornsbyToMartinPlace.journeys).slice(-1);
-		journey.legs = journey.legs.slice(-1);
-		const { found } = findWhen(() => Response.json({ journeys: [journey] }));
+		const [, , , { legs }] = copyAnswer().journeys;
+		const walk = { legs: legs.slice(-1) };
+		const { found } = findWhen(() => Response.json({ journeys: [walk] }));
 		expect(await found).toEqual([]);
 	});
 
@@ -148,16 +160,14 @@ describe("finding journeys", () => {
 	});
 
 	it("leaves out regional trains", async () => {
-		const journeys = structuredClone(hornsbyToMartinPlace.journeys);
+		const { journeys } = copyAnswer();
 		journeys[0].legs[0].transportation.operator = { id: "NSWTTLT", name: "" };
 		const { found } = findWhen(() => Response.json({ journeys }));
 		expect(await found).toHaveLength(journeys.length - 1);
 	});
 
 	it("doesn't mind what's missing from a journey it drops", async () => {
-		const [viaEpping, ...others] = structuredClone(
-			hornsbyToMartinPlace.journeys
-		);
+		const [viaEpping, ...others] = copyAnswer().journeys;
 		viaEpping.legs[0].transportation.operator = { id: "NSWTTLT", name: "" };
 		viaEpping.legs[1].origin.properties = {} as { platformName: string };
 		Object.assign(viaEpping.legs[1], { transportation: null });
@@ -173,7 +183,7 @@ describe("finding journeys", () => {
 		);
 		await found;
 
-		const [url, init] = request.mock.calls[0];
+		const [url = "", init] = request.mock.lastCall ?? [];
 		expect(Object.fromEntries(new URL(url).searchParams)).toMatchObject({
 			depArrMacro: "arr",
 			itdDate: "20270104",
@@ -182,7 +192,7 @@ describe("finding journeys", () => {
 			name_origin: HORNSBY,
 		});
 		expect(url).not.toContain("secret");
-		expect(init.headers).toEqual({ Authorization: "apikey secret" });
+		expect(init?.headers).toEqual({ Authorization: "apikey secret" });
 	});
 
 	it("says why when Trip Planner refuses", async () => {
@@ -200,7 +210,7 @@ describe("finding journeys", () => {
 	});
 
 	it("fails when a platform has lost its station, instead of guessing", async () => {
-		const changed = structuredClone(hornsbyToMartinPlace);
+		const changed = copyAnswer();
 		Object.assign(changed.journeys[1].legs[0].destination, { parent: {} });
 		const { found } = findWhen(() => Response.json(changed));
 		await expect(found).rejects.toThrow("parent");
@@ -214,7 +224,7 @@ describe("finding journeys", () => {
 	])(
 		"fails when a service's stops don't cover the ride: %s",
 		async (_, first, end) => {
-			const changed = structuredClone(hornsbyToMartinPlace);
+			const changed = copyAnswer();
 			const [leg] = changed.journeys[1].legs;
 			const stops: unknown[] = leg.stopSequence ?? [];
 			Object.assign(leg, { stopSequence: stops.slice(first, end) });
@@ -224,7 +234,7 @@ describe("finding journeys", () => {
 	);
 
 	it("fails when a service has lost its time, instead of hiding it", async () => {
-		const changed = structuredClone(hornsbyToMartinPlace);
+		const changed = copyAnswer();
 		for (const { legs } of changed.journeys) {
 			legs[0].origin.departureTimePlanned = "";
 		}

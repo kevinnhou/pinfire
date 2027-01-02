@@ -178,7 +178,7 @@ const readLeg = (
 	const { stops } = service;
 	const isWhole =
 		stops.length > 1 &&
-		stops[0].station === ends.from &&
+		stops[0]?.station === ends.from &&
 		stops.at(-1)?.station === ends.to;
 	if (!isWhole) {
 		throw new Error(`Stops don't run from ${ends.from} to ${ends.to}`);

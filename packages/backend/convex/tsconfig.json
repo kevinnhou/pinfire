@@ -1,18 +1,7 @@
 {
+  "extends": "@pinfire/config/tsconfig.base.json",
   "compilerOptions": {
-    "allowJs": true,
-    "strict": true,
-    "moduleResolution": "Bundler",
-    "jsx": "react-jsx",
-    "skipLibCheck": true,
-    "allowSyntheticDefaultImports": true,
-    "types": ["node"],
-
-    "target": "ESNext",
     "lib": ["ES2022", "dom"],
-    "forceConsistentCasingInFileNames": true,
-    "module": "ESNext",
-    "isolatedModules": true,
     "noEmit": true
   },
   "include": ["./**/*"],
