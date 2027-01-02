@@ -36,18 +36,15 @@ import { STATION_DATA } from "@/data/stations.gen";
 import type { useCurrentPosition } from "@/hooks/use-current-position";
 import { allowJump, JUMPABLE } from "@/hooks/use-jumpable-scroll";
 import { missingStation } from "@/lib/draft";
-import { stationOf } from "@/lib/station-index";
 import type { Section } from "@/lib/station-sections";
 import {
-	lettersOf,
 	MATCHES,
 	sectionCells,
-	stationSections,
+	stationChoices,
 	TOP,
 } from "@/lib/station-sections";
 import type { Station } from "@/lib/stations";
 import { byDistance, formatDistance } from "@/lib/stations";
-import { popularStops } from "@/lib/trips";
 import { endDraft, pickStation, useDraft } from "@/stores/draft-store";
 import { clearSearch, useSearch } from "@/stores/search-store";
 import { useTrips } from "@/stores/trips-store";
@@ -157,30 +154,19 @@ export function StationList({
 
 	/** The arrow shows what's nearby, even to a rider with favourites. */
 	const [wantsNearby, setWantsNearby] = useState(false);
-	const top = useMemo(() => {
-		const nearby =
-			nearestFirst
-				?.map(({ station }) => station)
-				.filter(({ id }) => id !== except)
-				.slice(0, TOP_COUNT) ?? [];
-		const popular = popularStops(saved, except).map(stationOf);
-		// A trip most likely starts from around here.
-		const isNearbyFirst = step === "from" || wantsNearby;
-		const [first, second] = isNearbyFirst
-			? [nearby, popular]
-			: [popular, nearby];
-		return first.length > 0 ? first : second;
-	}, [except, nearestFirst, saved, step, wantsNearby]);
-
-	const hasTop = top.length > 0;
-	const sections = useMemo(
-		() => stationSections(query, { except, hasTop, nearestFirst }),
-		[except, hasTop, nearestFirst, query]
+	const { hasNoMatches, isSearching, letters, sections, top } = useMemo(
+		() =>
+			stationChoices({
+				except,
+				nearestFirst,
+				query,
+				saved,
+				step,
+				topCount: TOP_COUNT,
+				wantsNearby,
+			}),
+		[except, nearestFirst, query, saved, step, wantsNearby]
 	);
-	// A station can be the only one with its letter.
-	const letters = useMemo(() => lettersOf(except), [except]);
-	const isSearching = query.trim() !== "";
-	const hasMatches = sections.some(({ key }) => key === MATCHES);
 
 	const stationHeight = rowHeight(fontScale);
 	const letterHeight = 16 + 14 * Math.min(fontScale, MAX_FONT_SCALE);
@@ -270,7 +256,7 @@ export function StationList({
 				keyboardDismissMode="on-drag"
 				keyboardShouldPersistTaps="handled"
 				keyExtractor={(station: Station) => station.id}
-				ListHeaderComponent={isSearching && !hasMatches ? NoMatches : undefined}
+				ListHeaderComponent={hasNoMatches ? NoMatches : undefined}
 				maintainVisibleContentPosition={isSearching ? undefined : KEEP_PLACE}
 				onScrollBeginDrag={() => setGoal(null)}
 				ref={list}
@@ -317,7 +303,8 @@ export function StationList({
 			/>
 			<LetterRail
 				headerHeight={DRAWER_HEADER_HEIGHT}
-				key={except}
+				// Other letters would leave VoiceOver on the wrong one.
+				key={letters}
 				letters={letters}
 				location={location.status}
 				onArrow={goToNearby}

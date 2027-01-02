@@ -69,7 +69,7 @@ function Dot({ active, index }: { active: Active; index: number }) {
 
 interface BubbleProps {
 	active: Active;
-	letters: readonly string[];
+	letters: string;
 	/** How much smaller the dots are than with room for all of them. */
 	share: SharedValue<number>;
 }
@@ -99,7 +99,7 @@ function Bubble({ active, letters, share }: BubbleProps) {
 			]}
 		>
 			<Animated.View style={strip}>
-				{letters.map((letter) => (
+				{Array.from(letters, (letter) => (
 					<View
 						className="items-center justify-center"
 						key={letter}
@@ -121,7 +121,7 @@ function Bubble({ active, letters, share }: BubbleProps) {
 interface Props {
 	/** Above the list, under the grabber. */
 	headerHeight: number;
-	letters: readonly string[];
+	letters: string;
 	location: CurrentPosition["status"];
 	onArrow: () => void;
 	/** The letter a finger lifts from, or VoiceOver moves to. */
@@ -255,7 +255,7 @@ export function LetterRail({
 							}}
 							style={[{ transformOrigin: "top" }, shrink]}
 						>
-							{letters.map((letter, index) => (
+							{Array.from(letters, (letter, index) => (
 								<Dot active={active} index={index} key={letter} />
 							))}
 						</Animated.View>

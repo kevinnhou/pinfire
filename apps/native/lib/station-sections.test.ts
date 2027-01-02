@@ -1,61 +1,154 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { STATION_DATA } from "../data/stations.gen";
-import {
-	lettersOf,
-	MATCHES,
-	sectionCells,
-	stationSections,
-	TOP,
-} from "./station-sections";
+import { MATCHES, sectionCells, stationChoices, TOP } from "./station-sections";
+import type { Station } from "./stations";
 import { byDistance } from "./stations";
 
 const { stations } = STATION_DATA;
 const nearestFirst = byDistance(stations, { lat: -33.883, lon: 151.207 });
-const keys = (...args: Parameters<typeof stationSections>) =>
-	stationSections(...args).map(({ key }) => key);
+const NEARBY = ["Central", "Museum", "Gadigal", "Town Hall", "Redfern"];
+/** The latest first, which is the order they're offered in. */
+const FAVOURITES = ["Hornsby", "Epping", "Jannali", "Wynyard", "Chatswood"];
 
-const PLAIN = { hasTop: false };
-const FOUND = { hasTop: true, nearestFirst };
+const named = (name: string): Station => {
+	const station = stations.find((other) => other.name === name);
+	if (!station) {
+		throw new Error(`No station called ${name}`);
+	}
+	return station;
+};
+const names = (list: readonly Station[]) => list.map(({ name }) => name);
+const usedMost = (favourites: readonly string[]) => ({
+	stops: favourites.map((name) => named(name).id).reverse(),
+	trips: [],
+});
+
+/** Asks where to, with nothing typed, no location and no trips. */
+const ask = (asked: Partial<Parameters<typeof stationChoices>[0]> = {}) => {
+	const { sections, top, ...choices } = stationChoices({
+		query: "",
+		saved: usedMost([]),
+		step: "to",
+		topCount: 5,
+		wantsNearby: false,
+		...asked,
+	});
+	return {
+		...choices,
+		keys: sections.map(({ key }) => key),
+		listed: sections.flatMap(({ data }) => data),
+		top: names(top),
+	};
+};
 
 it("lists every station from A to Z", () => {
-	const sections = stationSections("", PLAIN);
-	expect(sections.map(({ key }) => key)).toEqual(lettersOf());
-	expect(sections.flatMap(({ data }) => data)).toEqual(stations);
+	const { keys, letters, listed, top } = ask();
+	expect(listed).toEqual(stations);
+	expect(keys).toEqual([...letters]);
+	expect(top).toEqual([]);
 });
 
-it("puts the ones to offer first on top", () => {
-	const [top, ...rest] = stationSections("", FOUND);
-	expect(top.key).toBe(TOP);
-	expect(rest).toEqual(stationSections("", PLAIN));
+describe("what goes on top", () => {
+	const saved = usedMost(FAVOURITES);
+
+	it("is the stations they use most", () => {
+		const { keys, letters, listed, top } = ask({ nearestFirst, saved });
+		expect(top).toEqual(FAVOURITES);
+		expect(keys).toEqual([TOP, ...letters]);
+		expect(listed).toEqual(stations);
+	});
+
+	it("is what's nearby with fewer than five of those", () => {
+		const four = usedMost(FAVOURITES.slice(0, 4));
+		expect(ask({ nearestFirst, saved: four }).top).toEqual(NEARBY);
+		expect(ask({ saved: four }).keys).not.toContain(TOP);
+	});
+
+	it("is what's nearby when they ask for it", () => {
+		const wantsNearby = true;
+		expect(ask({ nearestFirst, saved, wantsNearby }).top).toEqual(NEARBY);
+		expect(ask({ saved, wantsNearby }).top).toEqual(FAVOURITES);
+	});
+
+	it("is what's nearby for where a trip starts", () => {
+		expect(ask({ nearestFirst, saved, step: "from" }).top).toEqual(NEARBY);
+		expect(ask({ saved, step: "from" }).top).toEqual(FAVOURITES);
+	});
 });
 
-it("leaves out the other end of the trip", () => {
-	const [first] = stations;
-	const listed = (query: string) =>
-		stationSections(query, { except: first.id, hasTop: false }).flatMap(
-			({ data }) => data
-		);
-	expect(listed("")).toEqual(stations.slice(1));
-	expect(listed(first.name)).not.toContain(first);
+describe("the other end of the trip", () => {
+	it("isn't listed, or found by typing", () => {
+		const { id, name } = named("Central");
+		const others = stations.filter((station) => station.id !== id);
+		expect(ask({ except: id }).listed).toEqual(others);
+		for (const location of [{}, { nearestFirst }]) {
+			const found = ask({ ...location, except: id, query: name });
+			expect(names(found.listed)).not.toContain(name);
+		}
+	});
+
+	it("isn't nearby, and the next closest takes its place", () => {
+		const { top } = ask({ except: named("Central").id, nearestFirst });
+		expect(top).toHaveLength(5);
+		expect(top.slice(0, 4)).toEqual(NEARBY.slice(1));
+	});
+
+	it("doesn't count towards the five they use most", () => {
+		const except = named("Hornsby").id;
+		const five = usedMost(FAVOURITES);
+		expect(ask({ except, nearestFirst, saved: five }).top).toEqual(NEARBY);
+		const six = usedMost([...FAVOURITES, "Redfern"]);
+		expect(ask({ except, nearestFirst, saved: six }).top).toEqual([
+			...FAVOURITES.slice(1),
+			"Redfern",
+		]);
+	});
+
+	it("takes its letter with it when it's the only one", () => {
+		const { keys, letters } = ask({ except: named("Jannali").id });
+		expect(ask().letters).toContain("J");
+		expect(letters).not.toContain("J");
+		expect(keys).toEqual([...letters]);
+		expect(ask({ except: named("Allawah").id }).letters).toBe(ask().letters);
+	});
 });
 
-it("has no letter to jump to without a station for it", () => {
-	const jannali = stations.find(({ name }) => name === "Jannali");
-	expect(lettersOf()).toContain("J");
-	expect(lettersOf(jannali?.id)).not.toContain("J");
-	expect(lettersOf(stations[0].id)).toEqual(lettersOf());
-});
+describe("typing", () => {
+	it("lists the closest match first", () => {
+		const { keys, listed } = ask({ nearestFirst, query: "park" });
+		expect(keys).toEqual([MATCHES]);
+		expect(listed[0].name).toBe("Hurlstone Park");
+		expect(ask({ query: "park" }).listed[0].name).toBe("Bardwell Park");
+	});
 
-it("lists the closest match first when typing", () => {
-	expect(keys("park", FOUND)).toEqual([MATCHES]);
-	const [{ data }] = stationSections("park", FOUND);
-	expect(data[0].name).toBe("Hurlstone Park");
-});
+	it("shows what's on top when nothing matches", () => {
+		const unmatched = { hasNoMatches: true, listed: [] };
+		const query = "zzz";
+		expect(ask({ nearestFirst, query })).toMatchObject({
+			...unmatched,
+			keys: [TOP],
+			top: NEARBY,
+		});
+		expect(ask({ query })).toMatchObject({ ...unmatched, keys: [] });
+	});
 
-it("falls back to the ones on top when nothing matches", () => {
-	expect(keys("zzz", FOUND)).toEqual([TOP]);
-	expect(keys("zzz", PLAIN)).toEqual([]);
+	it("only says nothing matches when that's so", () => {
+		expect(ask().hasNoMatches).toBe(false);
+		expect(ask({ query: "park" }).hasNoMatches).toBe(false);
+	});
+
+	it("keeps every letter to jump to", () => {
+		for (const query of ["park", "zzz"]) {
+			expect(ask({ query }).letters).toBe(ask().letters);
+		}
+	});
+
+	it("takes more than a space", () => {
+		expect(ask({ query: " " })).toEqual(ask());
+		expect(ask({ query: " " }).isSearching).toBe(false);
+		expect(ask({ query: "p" }).isSearching).toBe(true);
+	});
 });
 
 it("places a header, the rows and a footer for each section", () => {
