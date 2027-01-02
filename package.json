@@ -42,10 +42,6 @@
       "bunx ultracite fix"
     ]
   },
-  "dependencies": {
-    "@pinfire/env": "workspace:*",
-    "zod": "catalog:"
-  },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
     "@pinfire/config": "workspace:*",

@@ -1,5 +1,5 @@
 import { arrivalIfChangeMissed, isWithin } from "@pinfire/trips/limits";
-import { followUsual, suggest } from "@pinfire/trips/suggest";
+import { follow, suggest } from "@pinfire/trips/suggest";
 import { assert, expect, it } from "vitest";
 
 import { lastOf } from "../last-of";
@@ -31,7 +31,9 @@ it("uses the saved change time when picking a train to play", () => {
 		const choices = [first, next].filter(({ legs }) =>
 			isWithin(legs, settings)
 		);
-		return suggest(choices, "arrive-by", at("09:00:00"), settings);
+		const found = suggest(choices, "arrive-by", at("09:00:00"), settings);
+		assert(!(found && "unchecked" in found));
+		return found;
 	};
 
 	const standard = pick(null);
@@ -44,7 +46,7 @@ it("uses the saved change time when picking a train to play", () => {
 
 	const picked = standard.journey.morning;
 	const ending = lastOf(headlinesOf(picked, timelineOf(picked)));
-	expect(ending.title).toBe("In at 8:32");
+	expect(ending.title).toBe("Arriving at 8:32");
 	expect(ending.body).toContain("to change at Central.");
 });
 
@@ -56,12 +58,11 @@ it("follows the usual train past the saved change time, with a warning", () => {
 	);
 	expect(choices).not.toContain(usual);
 	expect(
-		followUsual(usual, choices, "arrive-by", at("09:00:00"), settings)
+		follow(usual, choices, "arrive-by", at("09:00:00"), settings)
 	).toMatchObject({
 		backup: choices[0],
 		breaks: ["shortestChange"],
 		journey: usual,
-		lateIfChangeMissed: 0,
 		minutesLate: 0,
 	});
 });

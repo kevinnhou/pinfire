@@ -2,7 +2,8 @@
 import * as Haptics from "expo-haptics";
 import { Switch, useThemeColor } from "heroui-native";
 import type { LucideIcon } from "lucide-react-native";
-import { Minus, Plus } from "lucide-react-native";
+import Minus from "lucide-react-native/icons/minus";
+import Plus from "lucide-react-native/icons/plus";
 import type { ReactNode } from "react";
 import type { AccessibilityActionEvent } from "react-native";
 import { Pressable, Text, View } from "react-native";

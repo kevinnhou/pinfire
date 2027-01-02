@@ -23,3 +23,6 @@ jobs:
           # A placeholder. Type generation only checks that this is a URL.
           NEXT_PUBLIC_CONVEX_URL: https://placeholder.convex.cloud
       - run: bun run test
+      # Finds what the other steps can't, such as a wrong image path.
+      - run: bun run bundle
+        working-directory: apps/native

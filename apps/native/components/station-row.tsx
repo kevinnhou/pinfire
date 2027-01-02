@@ -24,8 +24,7 @@ const MAX_NAME_SCALE = 1.05;
 interface Props {
 	distance?: string;
 	height: number;
-	/** Makes the card a button. */
-	onPress?: (station: Station) => void;
+	onPress: (station: Station) => void;
 	station: Station;
 }
 

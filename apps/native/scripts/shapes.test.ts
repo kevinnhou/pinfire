@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { Point } from "./shapes";
+import type { Vec } from "../lib/track";
 import { coveringShapes, trimToStations } from "./shapes";
 
 const shape = (id: string, trips: number, ...stations: string[]) => ({
@@ -30,23 +30,20 @@ describe("coveringShapes", () => {
 });
 
 describe("trimToStations", () => {
-	const at = (lon: number): Point => [-33.9, lon];
-	const station = (lon: number) => ({ lat: -33.9, lon });
+	const at = (metres: number): Vec => [metres, 0];
 
 	it("cuts the track back to the line's own stations at both ends", () => {
-		const points = [at(151), at(151.01), at(151.02), at(151.03), at(151.04)];
+		const points = [at(0), at(1000), at(2000), at(3000), at(4000)];
 
-		expect(
-			trimToStations(points, [station(151.01), station(151.03)])
-		).toStrictEqual(points.slice(1, 4));
+		expect(trimToStations(points, [at(1000), at(3000)])).toStrictEqual(
+			points.slice(1, 4)
+		);
 	});
 
 	it("keeps a loop that comes back through where it began", () => {
-		const loop = [at(151.01), at(151.02), at(151.03), at(151.01)];
-		const points = [at(151), ...loop, at(151)];
+		const loop = [at(1000), at(2000), at(3000), at(1000)];
+		const points = [at(0), ...loop, at(0)];
 
-		expect(
-			trimToStations(points, [station(151.01), station(151.03)])
-		).toStrictEqual(loop);
+		expect(trimToStations(points, [at(1000), at(3000)])).toStrictEqual(loop);
 	});
 });

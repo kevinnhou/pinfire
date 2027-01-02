@@ -4,7 +4,9 @@ import { BottomSheetSectionList, useBottomSheet } from "@gorhom/bottom-sheet";
 import * as Haptics from "expo-haptics";
 import { Link, useRouter } from "expo-router";
 import { useThemeColor } from "heroui-native";
-import { Search, Settings, X } from "lucide-react-native";
+import Search from "lucide-react-native/icons/search";
+import Settings from "lucide-react-native/icons/settings";
+import X from "lucide-react-native/icons/x";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
 	Linking,
@@ -33,19 +35,17 @@ import { TOP_COUNT, TopStations, topHeight } from "@/components/top-stations";
 import { STATION_DATA } from "@/data/stations.gen";
 import type { useCurrentPosition } from "@/hooks/use-current-position";
 import { allowJump, JUMPABLE } from "@/hooks/use-jumpable-scroll";
-import { missingStation } from "@/lib/draft";
+import { useQuestion } from "@/hooks/use-question";
 import type { Section } from "@/lib/station-sections";
 import {
-	lettersOf,
 	MATCHES,
 	sectionCells,
-	stationSections,
+	stationChoices,
 	TOP,
 } from "@/lib/station-sections";
 import type { Station } from "@/lib/stations";
 import { byDistance, formatDistance } from "@/lib/stations";
-import { popularStops } from "@/lib/trips";
-import { endDraft, pickStation, useDraft } from "@/stores/draft-store";
+import { endDraft, pickStation, useStage } from "@/stores/draft-store";
 import { clearSearch, useSearch } from "@/stores/search-store";
 import { useTrips } from "@/stores/trips-store";
 
@@ -60,16 +60,14 @@ const KEEP_PLACE = { autoscrollToTopThreshold: 0, minIndexForVisible: 0 };
  */
 const JUMP_GAP_MS = 100;
 
-const STATIONS = new Map(STATION_DATA.stations.map((s) => [s.id, s]));
 const QUESTIONS = { from: "Where from?", to: "Where are you going?" };
 
 /** The question the list answers. On Pulse, tapping it is the way to type. */
 export function StationsHeader({ isSearchTab }: { isSearchTab: boolean }) {
 	const router = useRouter();
 	const ink = useThemeColor("foreground");
-	const draft = useDraft((s) => s.draft);
-	const step = missingStation(draft) ?? "to";
-	const question = QUESTIONS[step];
+	const isIdle = useStage(({ name }) => name === "idle");
+	const question = QUESTIONS[useQuestion().step];
 
 	return (
 		<DrawerHeader>
@@ -89,7 +87,7 @@ export function StationsHeader({ isSearchTab }: { isSearchTab: boolean }) {
 					</View>
 				</Pressable>
 			)}
-			{draft ? (
+			{isIdle ? null : (
 				<Pressable
 					accessibilityLabel="Cancel"
 					accessibilityRole="button"
@@ -98,8 +96,8 @@ export function StationsHeader({ isSearchTab }: { isSearchTab: boolean }) {
 				>
 					<X color={ink} size={22} strokeWidth={1.75} />
 				</Pressable>
-			) : null}
-			{isSearchTab && !draft ? (
+			)}
+			{isSearchTab && isIdle ? (
 				<Link asChild href="/settings">
 					<Pressable
 						accessibilityLabel="Settings"
@@ -120,31 +118,47 @@ interface Props {
 	location: ReturnType<typeof useCurrentPosition>;
 }
 
-export function StationList({
+/**
+ * Each question gets a new list. It starts from the top, and a tap on the arrow for
+ * the last one doesn't count.
+ */
+export function StationList({ isSearchTab, location }: Props) {
+	const { count, step } = useQuestion();
+	return (
+		<Stations
+			isSearchTab={isSearchTab}
+			key={count}
+			location={location}
+			step={step}
+		/>
+	);
+}
+
+interface StationsProps extends Props {
+	/** The end of the trip they're picking. */
+	step: "from" | "to";
+}
+
+function Stations({
 	isSearchTab,
 	location: { current: location, refresh },
-}: Props) {
+	step,
+}: StationsProps) {
 	const router = useRouter();
 	const drawer = useBottomSheet();
 	const list = useRef<BottomSheetSectionListMethods | null>(null);
 	const insets = useSafeAreaInsets();
 	const { fontScale } = useWindowDimensions();
 	const saved = useTrips();
-	const step = useDraft((s) => missingStation(s.draft)) ?? "to";
 	/** The other end of the trip, which can't be this one too. */
-	const except = useDraft(({ draft }) =>
-		step === "to" ? draft?.from : draft?.to
-	);
+	const except = useStage((stage) => {
+		if (stage.name === "idle") {
+			return;
+		}
+		return step === "to" ? stage.draft.from : stage.draft.to;
+	});
 
-	const typed = useSearch((s) => (isSearchTab ? s.typed : ""));
-	/**
-	 * What was typed when a finger touched the rail. The field keeps its text
-	 * meanwhile, so the keyboard and the rail stay where they are, and the list
-	 * follows the finger as it does with nothing typed. Typing again ends it.
-	 */
-	const [slidOver, setSlidOver] = useState<string>();
-	const query = typed === slidOver ? "" : typed;
-
+	const query = useSearch((s) => (isSearchTab ? s.typed : ""));
 	const position = location.status === "found" ? location.position : undefined;
 	const nearestFirst = useMemo(
 		() => position && byDistance(STATION_DATA.stations, position),
@@ -163,32 +177,19 @@ export function StationList({
 
 	/** The arrow shows what's nearby, even to a rider with favourites. */
 	const [wantsNearby, setWantsNearby] = useState(false);
-	const top = useMemo(() => {
-		const nearby =
-			nearestFirst
-				?.map(({ station }) => station)
-				.filter(({ id }) => id !== except)
-				.slice(0, TOP_COUNT) ?? [];
-		const popular = popularStops(saved, except).flatMap(
-			(id) => STATIONS.get(id) ?? []
-		);
-		// A trip most likely starts from around here.
-		const isNearbyFirst = step === "from" || wantsNearby;
-		const [first, second] = isNearbyFirst
-			? [nearby, popular]
-			: [popular, nearby];
-		return first.length > 0 ? first : second;
-	}, [except, nearestFirst, saved, step, wantsNearby]);
-
-	const hasTop = top.length > 0;
-	const sections = useMemo(
-		() => stationSections(query, { except, hasTop, nearestFirst }),
-		[except, hasTop, nearestFirst, query]
+	const { hasNoMatches, isSearching, letters, sections, top } = useMemo(
+		() =>
+			stationChoices({
+				except,
+				nearestFirst,
+				query,
+				saved,
+				step,
+				topCount: TOP_COUNT,
+				wantsNearby,
+			}),
+		[except, nearestFirst, query, saved, step, wantsNearby]
 	);
-	// A station can be the only one with its letter.
-	const letters = useMemo(() => lettersOf(except), [except]);
-	const isSearching = query.trim() !== "";
-	const hasMatches = sections.some(({ key }) => key === MATCHES);
 
 	const stationHeight = rowHeight(fontScale);
 	const letterHeight = 16 + 14 * Math.min(fontScale, MAX_FONT_SCALE);
@@ -229,8 +230,6 @@ export function StationList({
 
 	const goTo = (key: string) => {
 		clearSearch();
-		// The text is gone, so the list is the same one the slide showed.
-		setSlidOver(undefined);
 		drawer.snapToIndex(DRAWER_FULL);
 		setGoal(key);
 	};
@@ -274,13 +273,12 @@ export function StationList({
 				// Only a few screens of cards are kept. By default the list builds
 				// nearly all of them, which made switching to this tab slow.
 				initialNumToRender={8}
-				// Another question is a new list, and so are results. They start from
-				// the top.
-				key={isSearching ? "results" : step}
+				// Results are a new list, which starts from the top.
+				key={isSearching ? "results" : "stations"}
 				keyboardDismissMode="on-drag"
 				keyboardShouldPersistTaps="handled"
 				keyExtractor={(station: Station) => station.id}
-				ListHeaderComponent={isSearching && !hasMatches ? NoMatches : undefined}
+				ListHeaderComponent={hasNoMatches ? NoMatches : undefined}
 				maintainVisibleContentPosition={isSearching ? undefined : KEEP_PLACE}
 				onScrollBeginDrag={() => setGoal(null)}
 				ref={list}
@@ -327,13 +325,16 @@ export function StationList({
 			/>
 			<LetterRail
 				headerHeight={DRAWER_HEADER_HEIGHT}
-				key={except}
+				// Other letters would leave VoiceOver on the wrong one.
+				key={letters}
 				letters={letters}
 				location={location.status}
 				onArrow={goToNearby}
 				onPick={goTo}
 				onSlide={(letter) => {
-					setSlidOver(typed);
+					// The field keeps its text until the finger lifts, so the keyboard
+					// and the rail stay where they are.
+					useSearch.setState({ typed: "" });
 					setGoal(letter);
 				}}
 			/>

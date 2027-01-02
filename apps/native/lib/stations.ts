@@ -1,3 +1,5 @@
+import { METRES_PER_DEGREE } from "./track";
+
 export type Mode = "train" | "metro";
 
 export interface Line {
@@ -19,12 +21,6 @@ export interface Station extends Position {
 	name: string;
 }
 
-/** One stretch of a line's track, as the timetable gives it. */
-export interface LineShape {
-	line: string;
-	points: [lat: number, lon: number][];
-}
-
 export interface StationData {
 	lines: Line[];
 	stations: Station[];
@@ -35,7 +31,6 @@ export interface StationDistance {
 	station: Station;
 }
 
-const METRES_PER_DEGREE = 111_320;
 const IGNORED = /['’.]/gu;
 const SEPARATORS = /[^a-z0-9]+/u;
 const SHORT_FORMS: Record<string, string> = {

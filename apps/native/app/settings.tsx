@@ -49,13 +49,16 @@ export default function SettingsScreen() {
 					options={TRAVEL}
 					value={settings.travel}
 				/>
-				{settings.travel === "set" ? (
-					<MinutesSetting
-						{...TRAVEL_TIME}
-						onChange={(travelTime) => changeSettings({ travelTime })}
-						value={settings.travelTime}
-					/>
-				) : null}
+				<MinutesSetting
+					{...TRAVEL_TIME}
+					detail={
+						settings.travel === "set"
+							? undefined
+							: "Used until an hour before you leave, or if your location can't be used"
+					}
+					onChange={(travelTime) => changeSettings({ travelTime })}
+					value={settings.travelTime}
+				/>
 				{MINUTES.map(({ name, ...setting }) => (
 					<MinutesSetting
 						{...setting}

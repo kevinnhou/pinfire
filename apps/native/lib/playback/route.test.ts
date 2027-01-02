@@ -1,7 +1,6 @@
+import type { Ride } from "@pinfire/trips/journey";
 import { describe, expect, it } from "vitest";
-
 import { STATION_DATA } from "../../data/stations.gen";
-import type { Ride } from "../journey";
 import { lastOf } from "../last-of";
 import { between } from "../track";
 import { MORNINGS } from "./fixtures";
@@ -135,6 +134,22 @@ describe("finding a train's track", () => {
 		);
 
 		expect(sharpestTurn(found)).toBeLessThan(15);
+	});
+
+	it("connects every pair of stations on a line", () => {
+		const apart = STATION_DATA.lines.flatMap(({ id: line, mode }) => {
+			const served = STATION_DATA.stations.filter(({ lines }) =>
+				lines.includes(line)
+			);
+			return served.flatMap((from, i) =>
+				served
+					.slice(i + 1)
+					.filter((to) => !findRoute(mode, line, from.name, to.name))
+					.map((to) => `${line} from ${from.name} to ${to.name}`)
+			);
+		});
+
+		expect(apart).toEqual([]);
 	});
 
 	it("never doubles back on a ride", () => {

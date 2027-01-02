@@ -32,6 +32,11 @@ export const pickedTime = (minutes: number): string => {
 	return is24Hour ? time : `${time}\u00A0${minutes < 12 * 60 ? "am" : "pm"}`;
 };
 
+const DAY_MS = 24 * 60 * MINUTE_MS;
+
+/** Counts Sydney's days, to tell how far apart two moments are. */
+export const dayOf = (at: number): number => Math.floor(toSydney(at) / DAY_MS);
+
 /** How many minutes after midnight it is in Sydney. */
 export const minuteOfDay = (at: number): number => {
 	const clock = new Date(toSydney(minuteOf(at) * MINUTE_MS));

@@ -1,22 +1,12 @@
 /** Asks PINFIRE's server for timetabled journeys. It only sends the stations and the time. */
 import { env } from "@pinfire/env/native";
-import type { Goal } from "@pinfire/trips/trip";
+import type { Journey } from "@pinfire/trips/journey";
 import { z } from "zod";
 
-import type { Journey } from "../journey";
-
-export interface Search {
-	at: number;
-	from: string;
-	kind: Goal["kind"];
-	to: string;
-}
-
-export type Find = (search: Search) => Promise<Journey[]>;
+import type { Find, Search } from "./search";
+import { KEEP_MS, SearchError } from "./search";
 
 const LONGEST_WAIT_MS = 15_000;
-/** Timetables rarely change, so going back to a time doesn't ask again. */
-const KEEP_MS = 10 * 60_000;
 const MOST_KEPT = 50;
 
 const times = { arrives: z.number(), departs: z.number() };
@@ -41,7 +31,7 @@ const journeySchema = z.object({
 				}),
 			])
 		)
-		.min(1),
+		.refine((legs) => legs.some(({ mode }) => mode !== "walk")),
 });
 
 /** How Convex answers over HTTP. */
@@ -53,7 +43,8 @@ const answerSchema = z.discriminatedUnion("status", [
 	z.object({ errorMessage: z.string(), status: z.literal("error") }),
 ]);
 
-const ask: Find = async (search) => {
+/** The server's answer, whatever it says. */
+const post = async (search: Search): Promise<string> => {
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), LONGEST_WAIT_MS);
 	try {
@@ -67,18 +58,35 @@ const ask: Find = async (search) => {
 			method: "POST",
 			signal: controller.signal,
 		});
-		const answer = answerSchema.parse(await response.json());
-		if (answer.status === "error") {
-			throw new Error(answer.errorMessage);
-		}
-		return answer.value;
+		return await response.text();
+	} catch (cause) {
+		const isSlow = controller.signal.aborted;
+		throw new SearchError(isSlow ? "slow" : "network", { cause });
 	} finally {
 		clearTimeout(timer);
 	}
 };
 
+const read = (answer: string): Journey[] => {
+	const result = answerSchema.parse(JSON.parse(answer));
+	if (result.status === "error") {
+		throw new Error(result.errorMessage);
+	}
+	return result.value;
+};
+
+const ask: Find = async (search) => {
+	const answer = await post(search);
+	try {
+		return read(answer);
+	} catch (cause) {
+		throw new SearchError("timetable", { cause });
+	}
+};
+
 const kept = new Map<string, { at: number; journeys: Promise<Journey[]> }>();
 
+/** Going back to a time doesn't ask again. */
 export const findJourneys: Find = (search) => {
 	const { at, from, kind, to } = search;
 	const key = [from, to, kind, at].join(" ");

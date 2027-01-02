@@ -3,7 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
 
-import type { LineShape, StationData } from "../lib/stations";
+import type { StationData } from "../lib/stations";
+import { toVec } from "../lib/track";
+import type { Track } from "./network/merge";
 import { writeStationFiles } from "./station-output";
 
 const data: StationData = {
@@ -15,12 +17,9 @@ const data: StationData = {
 		{ id: "2", lat: -33.86, lon: 151.04, lines: ["T7"], name: "Lidcombe" },
 	],
 };
-const track: LineShape = {
+const track: Track = {
 	line: "T7",
-	points: [
-		[-33.85, 151.07],
-		[-33.86, 151.04],
-	],
+	points: data.stations.map(toVec),
 };
 
 let output: string;
@@ -60,9 +59,9 @@ it("rejects a track that misses a listed station before replacing either file", 
 });
 
 it("rejects a stray endpoint even when the track serves both stations", async () => {
-	const stray: LineShape = {
+	const stray: Track = {
 		...track,
-		points: [...track.points, [-33.89, 151.03]],
+		points: [...track.points, toVec({ lat: -33.89, lon: 151.03 })],
 	};
 	await expect(
 		writeStationFiles(scratch, output, data, [stray])

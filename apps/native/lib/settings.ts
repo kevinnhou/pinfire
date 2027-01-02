@@ -16,7 +16,7 @@ interface Minutes {
 	standard: number;
 }
 
-/** How long the rider takes to their station, when they set it themselves. */
+/** How long the rider takes to their station, when their location can't tell. */
 export const TRAVEL_TIME: Minutes = {
 	choices: between(1, 120),
 	label: "Time to your station",
@@ -100,12 +100,35 @@ const settingsSchema = z.object({
 	playbackSpeed: z.enum(["slower", "normal", "faster"]).catch("normal"),
 	/** Whether to hear about delays that don't change what the rider does. */
 	smallDelays: z.boolean().catch(false),
-	/** How the rider gets to the station. "set" uses their own `travelTime`. */
+	/** How the rider gets to the station. "set" always uses their own `travelTime`. */
 	travel: z.enum(["walk", "drive", "set"]).catch("walk"),
 	travelTime: minutes(TRAVEL_TIME),
 });
 
 export type Settings = z.infer<typeof settingsSchema>;
+
+/** The settings that a plan depends on. */
+export const planSettings = ({
+	arriveEarly,
+	backup,
+	earliness,
+	early,
+	extra,
+	intercity,
+	longestWalk,
+	shortestChange,
+}: Settings) => ({
+	arriveEarly,
+	backup,
+	earliness,
+	early,
+	extra,
+	intercity,
+	longestWalk,
+	shortestChange,
+});
+
+export type PlanSettings = ReturnType<typeof planSettings>;
 
 const STANDARD = settingsSchema.parse({});
 

@@ -57,6 +57,8 @@ const journey = v.object({
 	legs: v.array(v.union(ride, walk)),
 });
 
+export type SentJourney = Infer<typeof journey>;
+
 /** The operators PINFIRE covers. */
 const MODES = new Map<string, Infer<typeof ride>["mode"]>([
 	["SMNW", "metro"],
@@ -178,7 +180,7 @@ const readLeg = (
 	const { stops } = service;
 	const isWhole =
 		stops.length > 1 &&
-		stops[0].station === ends.from &&
+		stops[0]?.station === ends.from &&
 		stops.at(-1)?.station === ends.to;
 	if (!isWhole) {
 		throw new Error(`Stops don't run from ${ends.from} to ${ends.to}`);
@@ -187,7 +189,7 @@ const readLeg = (
 };
 
 /** Reads a Trip Planner answer. Throws if it's an error or has changed shape. */
-const readJourneys = (answer: unknown): Infer<typeof journey>[] => {
+const readJourneys = (answer: unknown): SentJourney[] => {
 	const { journeys, systemMessages } = answerSchema.parse(answer);
 	if (!journeys) {
 		const reasons = systemMessages.map(({ text }) => text).join(", ");

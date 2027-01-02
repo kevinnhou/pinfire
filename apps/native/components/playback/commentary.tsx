@@ -9,6 +9,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
+import { useAnnounce } from "@/hooks/use-announce";
 import { useHeadline } from "@/hooks/use-headline";
 import { clockTime, minuteOf } from "@/lib/clock";
 import type { Headline } from "@/lib/playback/headlines";
@@ -25,6 +26,7 @@ export function Commentary({
 	seconds: SharedValue<number>;
 }) {
 	const { body, title } = useHeadline(headlines, seconds);
+	useAnnounce(title);
 	return (
 		<View pointerEvents="none">
 			<Animated.View
@@ -34,7 +36,6 @@ export function Commentary({
 				key={title}
 			>
 				<Text
-					accessibilityLiveRegion="polite"
 					className="text-foreground font-body text-[34px] leading-[39px] tracking-[-1.2px]"
 					maxFontSizeMultiplier={1.15}
 				>

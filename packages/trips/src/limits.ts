@@ -118,6 +118,5 @@ export const isWithin = (legs: readonly TimedLeg[], limits: Limits): boolean =>
  */
 export const isKnown = (
 	legs: readonly Pick<Leg, "from" | "to">[],
-	stations: ReadonlySet<string>
-): boolean =>
-	legs.every(({ from, to }) => stations.has(from) && stations.has(to));
+	isStation: (id: string) => boolean
+): boolean => legs.every(({ from, to }) => isStation(from) && isStation(to));

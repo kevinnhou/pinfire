@@ -10,6 +10,11 @@ interface Config<T> {
 	/** What to say when a change couldn't be saved. */
 	failure: string;
 	key: string;
+	/**
+	 * Where a version that saved it another way kept it. It's read until there's
+	 * something under `key`, and left as it is, for going back to that version.
+	 */
+	olderKey?: string;
 	/** Turns what was saved back into values, or gives the first ones. */
 	read: (saved: string | null) => T;
 	/** What to store. */
@@ -19,6 +24,7 @@ interface Config<T> {
 export const createPhoneStore = <T extends object>({
 	failure,
 	key,
+	olderKey,
 	read,
 	toSave = (values) => values,
 }: Config<T>) => {
@@ -27,7 +33,8 @@ export const createPhoneStore = <T extends object>({
 
 	const load = (): T => {
 		try {
-			const saved = read(SecureStore.getItem(key, OPTIONS));
+			const older = olderKey ? SecureStore.getItem(olderKey, OPTIONS) : null;
+			const saved = read(SecureStore.getItem(key, OPTIONS) ?? older);
 			isLoaded = true;
 			return saved;
 		} catch {
@@ -35,27 +42,31 @@ export const createPhoneStore = <T extends object>({
 			return read(null);
 		}
 	};
-	const warn = () => {
-		Alert.alert(failure, "Try again in a moment.");
-		return false;
-	};
 
 	const store = create<T>()(load);
 
-	/** Says whether it was saved. The rider has been told if it wasn't. */
-	const change = (values: Partial<T>): boolean => {
+	/** For what the app notes by itself. Says whether it was saved. */
+	const note = (values: Partial<T>): boolean => {
 		if (!isLoaded) {
 			store.setState(load());
-			return warn();
+			return false;
 		}
 		const next = { ...store.getState(), ...values };
 		try {
 			SecureStore.setItem(key, JSON.stringify(toSave(next)), OPTIONS);
 		} catch {
-			return warn();
+			return false;
 		}
 		store.setState(next);
 		return true;
+	};
+	/** For what the rider asks for. They've been told if it wasn't saved. */
+	const change = (values: Partial<T>): boolean => {
+		const isSaved = note(values);
+		if (!isSaved) {
+			Alert.alert(failure, "Try again in a moment.");
+		}
+		return isSaved;
 	};
 
 	// By the time the rider opens the app, the phone is unlocked.
@@ -64,5 +75,5 @@ export const createPhoneStore = <T extends object>({
 			store.setState(load());
 		}
 	});
-	return { change, store };
+	return { change, note, store };
 };

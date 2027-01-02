@@ -2,7 +2,7 @@ import "@/global.css";
 import { useFonts } from "expo-font";
 import { Stack, useRouter } from "expo-router";
 import { HeroUINativeProvider, useThemeColor } from "heroui-native";
-import { X } from "lucide-react-native";
+import X from "lucide-react-native/icons/x";
 import { useEffect } from "react";
 import { LogBox, Pressable } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";

@@ -3,10 +3,10 @@ import { useThemeColor } from "heroui-native";
 import { Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 
-import type { Route } from "@/components/rail-map";
 import { toSpot } from "@/lib/playback/map-space";
 import type { Position } from "@/lib/stations";
 import { toVec } from "@/lib/track";
+import { tracedRides } from "@/lib/trip/drawing";
 import {
 	LABEL_SIZES,
 	placeLabels,
@@ -14,7 +14,7 @@ import {
 	routeSpots,
 } from "@/lib/trip/labels";
 import type { Projection, Window } from "@/lib/trip/map-view";
-import type { Option } from "@/lib/trip/plan";
+import type { Option } from "@/lib/trip/options";
 
 const APPEAR = FadeIn.duration(200);
 const DISAPPEAR = FadeOut.duration(110);
@@ -23,18 +23,15 @@ interface Props {
 	journey: Option;
 	position?: Position;
 	projection: Projection;
-	rides: Route["rides"];
 	window: Window;
 }
 
-export function TripLabels({
-	journey,
-	position,
-	projection,
-	rides,
-	window,
-}: Props) {
+export function TripLabels({ journey, position, projection, window }: Props) {
 	const surface = useThemeColor("surface");
+	const rides = tracedRides(journey);
+	if (!rides) {
+		return null;
+	}
 	const labels = placeLabels(
 		routeLabels(journey, rides),
 		routeSpots(rides),

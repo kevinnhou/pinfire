@@ -1,59 +1,62 @@
 import { MINUTE_MS } from "@pinfire/trips/sydney-time";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
-import { STATION_DATA } from "@/data/stations.gen";
+import { useBackAt } from "@/hooks/use-back-at";
+import { stationOf } from "@/lib/station-index";
 import type { Position } from "@/lib/stations";
 import type { TravelMode } from "@/modules/travel-time";
 import { estimateTravelTime } from "@/modules/travel-time";
-import { useSettings } from "@/stores/settings-store";
 
-/** Any longer and the rider isn't where this trip starts from. */
-const LONGEST_MINUTES = 30;
-
-const STATIONS = new Map(STATION_DATA.stations.map((s) => [s.id, s]));
-
-export interface TravelTime {
-	/** The rider's location didn't help, so it's the time from their settings. */
-	isGuess: boolean;
-	minutes: number;
+interface Request {
+	/** When to be there by. */
+	arriveAt: number;
+	from: Position;
+	mode: TravelMode;
+	/** TfNSW stop ID. */
+	to: string;
 }
 
-/** How long the rider takes to get to a station, to be there by a moment. */
+/**
+ * How many minutes the rider takes to get to a station. Nothing until it's known,
+ * or without a request. It's asked again each time the rider is back.
+ */
 export function useTravelTime(
-	stationId: string | undefined,
-	arriveAt: number | undefined,
-	position: Position | undefined
-): TravelTime {
-	const travel = useSettings((s) => s.travel);
-	const travelTime = useSettings((s) => s.travelTime);
-	const [estimate, setEstimate] = useState<{
-		minutes: number;
-		mode: TravelMode;
-		stationId: string;
-	} | null>(null);
+	request: Request | undefined
+): number | undefined {
+	const { arriveAt, from, mode, to } = request ?? {};
+	const backAt = useBackAt();
+	const asked = useMemo(
+		() =>
+			arriveAt && from && mode && to
+				? { arriveAt, backAt, from, mode, to }
+				: null,
+		[arriveAt, backAt, from, mode, to]
+	);
+	const [estimate, setEstimate] = useState<
+		(Request & { minutes: number }) | null
+	>(null);
 
 	useEffect(() => {
-		const station = stationId && STATIONS.get(stationId);
-		if (travel === "set" || !(position && station) || arriveAt === undefined) {
+		if (!asked) {
 			return;
 		}
 		let isWanted = true;
 		const ask = async () => {
 			try {
 				const ms = await estimateTravelTime({
-					arriveAt,
-					from: position,
-					mode: travel,
-					to: station,
+					...asked,
+					to: stationOf(asked.to),
 				});
 				if (isWanted) {
-					const minutes = Math.ceil(ms / MINUTE_MS);
-					setEstimate({ minutes, mode: travel, stationId });
+					setEstimate({ ...asked, minutes: Math.ceil(ms / MINUTE_MS) });
 				}
 			} catch {
-				// No network or no way there. The last one was for another time or place.
+				// No network or no way there. The last one still says more than nothing
+				// if it was for the same train, from a little further back.
 				if (isWanted) {
-					setEstimate(null);
+					setEstimate((last) =>
+						last?.arriveAt === asked.arriveAt ? last : null
+					);
 				}
 			}
 		};
@@ -61,15 +64,9 @@ export function useTravelTime(
 		return () => {
 			isWanted = false;
 		};
-	}, [arriveAt, position, stationId, travel]);
+	}, [asked]);
 
-	const isUseful =
-		estimate !== null &&
-		position !== undefined &&
-		estimate.mode === travel &&
-		estimate.stationId === stationId &&
-		estimate.minutes <= LONGEST_MINUTES;
-	return isUseful
-		? { isGuess: false, minutes: estimate.minutes }
-		: { isGuess: travel !== "set", minutes: travelTime };
+	return estimate && estimate.mode === mode && estimate.to === to
+		? estimate.minutes
+		: undefined;
 }

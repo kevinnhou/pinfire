@@ -1,7 +1,8 @@
 /** Finds the track a train runs along, from the stations it stops at. */
+
+import type { Ride } from "@pinfire/trips/journey";
 import { NETWORK } from "../../data/network.gen";
 import { STATION_DATA } from "../../data/stations.gen";
-import type { Ride } from "../journey";
 import { lastOf } from "../last-of";
 import type { NetworkPath } from "../network";
 import type { Vec } from "../track";

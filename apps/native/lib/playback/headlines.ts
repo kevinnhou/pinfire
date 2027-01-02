@@ -1,11 +1,11 @@
 /** What a playback says as it goes. */
 
+import type { Ride } from "@pinfire/trips/journey";
 import { tightChanges } from "@pinfire/trips/limits";
 import { clockTime, minutesBetween } from "../clock";
-import type { Ride } from "../journey";
 import { lastOf } from "../last-of";
+import { stationName } from "../station-index";
 import type { Morning } from "./morning";
-import { stationName } from "./stations";
 import type { Phase, Timeline } from "./timeline";
 import { SET_OFF_SECONDS } from "./timeline";
 
@@ -104,7 +104,7 @@ const arriving = (morning: Morning) => {
 
 	let how = [`On the ${time}${standingBy}.`];
 	if (missed) {
-		how = [`The ${time} gets you in at ${arrives}${standingBy}.`];
+		how = [`The ${time} gets you there at ${arrives}${standingBy}.`];
 	} else if (minutesLate > 0) {
 		how = [
 			`You leave ${minutes(minutesLate)} late and still make the ${time}.`,
@@ -115,7 +115,7 @@ const arriving = (morning: Morning) => {
 		body: [...how, tightChange(morning)].filter(Boolean).join(" "),
 		title: missed
 			? `You miss the ${clockTime(missed.departs)}`
-			: `In at ${arrives}`,
+			: `Arriving at ${arrives}`,
 	};
 };
 
@@ -133,7 +133,7 @@ const during = (phase: Phase, morning: Morning): Omit<Headline, "from">[] => {
 		return [
 			{
 				body: isLast
-					? `In at ${clockTime(leg.arrives)}`
+					? `Arriving at ${clockTime(leg.arrives)}`
 					: `To ${stationName(leg.to)}`,
 				title: "A short walk",
 			},
@@ -144,7 +144,7 @@ const during = (phase: Phase, morning: Morning): Omit<Headline, "from">[] => {
 	}
 	return [
 		{
-			body: `${minutes(minutesBetween(leg.departs, leg.arrives))}, in at ${clockTime(leg.arrives)}`,
+			body: `${minutes(minutesBetween(leg.departs, leg.arrives))}, arriving at ${clockTime(leg.arrives)}`,
 			title: `On the ${clockTime(leg.departs)}`,
 		},
 	];

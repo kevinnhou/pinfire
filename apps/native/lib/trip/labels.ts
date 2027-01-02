@@ -1,16 +1,15 @@
 /** What's written beside a trip on the map, and where it fits. */
 
 import { clockTime } from "../clock";
-import { ridesOf } from "../journey";
 import { lastOf } from "../last-of";
 import { textWidth } from "../name-size";
 import type { Spot } from "../playback/map-space";
 import { toSpot } from "../playback/map-space";
-import { stationName, stationOf } from "../playback/stations";
 import type { TracedRide } from "../playback/traced";
+import { stationName, stationOf } from "../station-index";
 import { toVec } from "../track";
 import type { Projection, Window } from "./map-view";
-import type { Option } from "./plan";
+import type { Option } from "./options";
 import { changeWords, platformName } from "./words";
 
 export interface RouteLabel {
@@ -58,33 +57,34 @@ export const routeSpots = (rides: readonly TracedRide[]): Spot[] =>
 	});
 
 /**
- * Where the rider gets on, changes, gets off and walks to, in that order, with
- * what missing a tight change means. `tracks` has the way each ride goes, which may
- * come from another train on the same route.
+ * Everywhere the rider gets on, gets off and walks to, in that order, with what
+ * missing a tight change means. Getting off where the next train goes from is one
+ * label. `rides` are the journey's own.
  */
 export const routeLabels = (
 	journey: Option,
-	tracks: readonly TracedRide[]
+	rides: readonly TracedRide[]
 ): RouteLabel[] => {
 	const spotAt = ({ route: { points, spacing } }: TracedRide, at: number) =>
 		toSpot(points[Math.round(at / spacing)]);
-	const rides = ridesOf(journey.legs);
 	const end = lastOf(journey.legs);
-	const track = lastOf(tracks);
 	return [
-		...rides.map((ride, index) => ({
-			at: spotAt(tracks[index], tracks[index].route.stops[0]),
-			lines: [
-				`${stationName(ride.from)}, ${platformName(ride)}`,
-				...(index > 0 ? changeWords(journey, ride.from) : []),
-			],
-			time: clockTime(ride.departs),
-		})),
-		{
-			at: spotAt(track, lastOf(track.route.stops)),
-			lines: [stationName(lastOf(rides).to)],
-			time: clockTime(lastOf(rides).arrives),
-		},
+		...rides.flatMap((ride, index) => {
+			const on = {
+				at: spotAt(ride, ride.route.stops[0]),
+				lines: [
+					`${stationName(ride.from)}, ${platformName(ride)}`,
+					...(index > 0 ? changeWords(journey, ride.from) : []),
+				],
+				time: clockTime(ride.departs),
+			};
+			const off = {
+				at: spotAt(ride, lastOf(ride.route.stops)),
+				lines: [stationName(ride.to)],
+				time: clockTime(ride.arrives),
+			};
+			return rides[index + 1]?.from === ride.to ? [on] : [on, off];
+		}),
 		...(end.mode === "walk"
 			? [
 					{

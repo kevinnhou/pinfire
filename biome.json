@@ -17,7 +17,7 @@
       "!**/stations.gen.ts",
       "!**/network.gen.ts",
       "!**/.expo",
-      "!apps/native/expo-env.d.ts",
+      "!**/expo-env.d.ts",
       "!**/.source",
       "!**/convex/_generated",
       "!bun.lock",
@@ -50,9 +50,6 @@
       "performance": {
         "noNamespaceImport": "off",
         "noBarrelFile": "off"
-      },
-      "correctness": {
-        "useExhaustiveDependencies": "info"
       },
       "nursery": {
         "useTailwindSortedClasses": {
@@ -95,5 +92,5 @@
       "tailwindDirectives": true
     }
   },
-  "extends": ["ultracite/biome/core", "ultracite/biome/next"]
+  "extends": ["ultracite/biome/core", "ultracite/biome/react"]
 }

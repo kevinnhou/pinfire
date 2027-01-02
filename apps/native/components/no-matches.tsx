@@ -1,5 +1,5 @@
 import { useThemeColor } from "heroui-native";
-import { SearchX } from "lucide-react-native";
+import SearchX from "lucide-react-native/icons/search-x";
 import { Text, View } from "react-native";
 
 export function NoMatches() {

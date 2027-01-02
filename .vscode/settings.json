@@ -1,53 +1,21 @@
 {
+  // Only what's generated or installed, as search skips these too.
   "files.exclude": {
-    ".agents": true,
-    ".claude": true,
-    ".cursor": true,
-    ".husky": true,
-    "**/.turbo": true,
-    "**/node_modules": true,
-
-    /* SHARED */
+    "**/.expo": true,
     "**/.next": true,
-    "**/next-env.d.ts": true,
-    "**/next.config.*": true,
-    "**/postcss.config.mjs": true,
-    "**/proxy.ts": true,
-    "**/public": true,
-    "**/components.json": true,
-    "**/favicon.ico": true,
-    "**/*.css": true,
-
-    /* DOCS */
     "**/.source": true,
-    "**/source.config.ts": true,
-    "**/docs/src/lib": true,
-    
-    /* NATIVE */
-    "**/.expo":true,
-    "**/ios":true,
-    "**/android":true,
-    "**/app.json": true,
+    "**/.turbo": true,
+    "**/dist": true,
     "**/expo-env.d.ts": true,
-    "**/metro.config.js": true,
-    "**/uniwind-env.d.ts": true,
+    "**/next-env.d.ts": true,
+    "**/node_modules": true,
     "**/uniwind-types.d.ts": true,
-
-    /* WEB */
-    "**/app/api": true,
-
-    /* PACKAGES */
-    "**/config": true,
-    "**/env": true,
-
-    "**/.gitignore": true,
-    "AGENTS.md": true,
-    "biome.json": true,
+    ".agents": true,
+    ".husky/_": true,
+    "apps/native/android": true,
+    "apps/native/ios": true,
     "bun.lock": true,
-    // "**/package.json": true,
-    "skills-lock.json": true,
-    "**/tsconfig.json": true,
-    "turbo.json": true,
+    "skills-lock.json": true
   },
 
   "editor.defaultFormatter": "esbenp.prettier-vscode",

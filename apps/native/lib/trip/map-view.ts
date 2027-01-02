@@ -1,6 +1,7 @@
 /** Where the map looks to show a trip, and where that puts things on screen. */
 import type { Spot } from "../playback/map-space";
 import { toCoordinate } from "../playback/map-space";
+import type { Subject } from "./camera-owner";
 
 /** How spots on the flat map land on the screen, in points. */
 export interface Projection {
@@ -19,6 +20,14 @@ export interface Window {
 /** The top left of a box, then its bottom right. */
 export type Corners = readonly [Spot, Spot];
 
+/** What to show in the part of the screen that's clear. */
+export interface Focus {
+	corners: Corners;
+	/** What it's about. The same one can change shape as more is known. */
+	subject: Subject;
+	window: Window;
+}
+
 interface Point {
 	x: number;
 	y: number;
@@ -33,6 +42,11 @@ export interface View {
 	projection: Projection;
 }
 
+/**
+ * iOS blurs the top of every map, behind the clock. That part is kept above the
+ * screen, so what shows is clear right to the edge.
+ */
+export const ABOVE_SCREEN = 128;
 /** Room for the words beside a trip, and above and below it. */
 const ROOM = { x: 96, y: 40 };
 /** A short trip still shows the streets around it. */

@@ -6,7 +6,8 @@ import type { When } from "@pinfire/trips/trip";
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import { useThemeColor } from "heroui-native";
-import { ChevronRight, X } from "lucide-react-native";
+import ChevronRight from "lucide-react-native/icons/chevron-right";
+import X from "lucide-react-native/icons/x";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import Animated, {
@@ -21,10 +22,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Answer } from "@/components/trip/answer";
 import { TimeEditor } from "@/components/trip/time-editor";
 import { TrainList } from "@/components/trip/train-list";
-import type { TripAnswer } from "@/hooks/use-active-trip";
-import { minuteOfDay } from "@/lib/clock";
-import type { Draft } from "@/lib/draft";
-import { stationName } from "@/lib/playback/stations";
+import { withWhen } from "@/lib/draft";
+import { stationName } from "@/lib/station-index";
+import type { TripAnswer } from "@/lib/trip/answer";
+import { planIn } from "@/lib/trip/answer";
+import { trainOf, tripToSave } from "@/lib/trip/plan";
 import { GOAL_NAMES, pickWords, whenWords } from "@/lib/trip/words";
 import { changeDraft, clearStation, endDraft } from "@/stores/draft-store";
 import { saveTrip } from "@/stores/trips-store";
@@ -116,14 +118,15 @@ function Row({ isDisabled = false, label, onPress, value }: RowProps) {
 
 interface Props {
 	answer: TripAnswer;
-	draft: Draft;
+	/** The trip being changed, if it isn't a new one. */
+	id?: string;
 	onHeight: (height: number) => void;
 }
 
 export function TripPanel({
-	answer: { now, run, search, trip },
+	answer: { current, now, run, toCatch, trip },
 	answer,
-	draft: { id, when },
+	id,
 	onHeight,
 }: Props) {
 	const router = useRouter();
@@ -131,15 +134,12 @@ export function TripPanel({
 	const ink = useThemeColor("foreground");
 	const [open, setOpen] = useState<"time" | "train" | null>(null);
 	const close = () => setOpen(null);
+	const { when } = trip;
 
-	const { planned } = search;
-	const plan =
-		planned && planned.plan.pick !== "none" ? planned.plan : undefined;
-	// The last answer stays up while the next is found. Its trains are only right
-	// for the time they were found for.
-	const canPick =
-		plan !== undefined && planned?.goal === trip.goal && planned.run === run;
-	if (open === "train" && !canPick) {
+	// The last answer stays up while the next is found, but only the current one
+	// has trains for this time.
+	const plan = planIn(current);
+	if (open === "train" && !plan) {
 		setOpen(null);
 	}
 
@@ -147,20 +147,9 @@ export function TripPanel({
 		clearStation(station);
 		router.navigate("/search");
 	};
-	const changeWhen = (next: When) =>
-		// Another time is a new question, so it gets a new answer.
-		changeDraft({ usual: undefined, when: next });
+	const changeWhen = (next: When) => changeDraft(withWhen(trip, next));
 	const save = () => {
-		const shown = plan && !search.isSearching ? plan.journey : undefined;
-		const isSaved = saveTrip({
-			...trip,
-			id: id ?? String(Date.now()),
-			// On one day, the train they've just seen is the train they're taking.
-			usual:
-				trip.usual ??
-				("date" in trip && shown ? minuteOfDay(shown.departs) : undefined),
-		});
-		if (isSaved) {
+		if (saveTrip(tripToSave(trip, plan, now), id)) {
 			Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 			endDraft();
 		}
@@ -224,10 +213,10 @@ export function TripPanel({
 						/>
 						<View className="bg-separator h-px" />
 						<Row
-							isDisabled={!canPick}
+							isDisabled={!plan}
 							label="Train"
 							onPress={() => setOpen("train")}
-							value={plan && pickWords(plan)}
+							value={toCatch && pickWords(toCatch.plan)}
 						/>
 					</View>
 					<Pressable
@@ -251,17 +240,18 @@ export function TripPanel({
 						entering={APPEAR}
 						exiting={DISAPPEAR}
 					>
-						{open === "train" && planned && plan ? (
+						{open === "train" && current && plan ? (
 							<TrainList
+								found={current}
+								now={now}
 								onDone={close}
-								onPick={({ departs }, isSuggested) => {
+								onPick={(option, isSuggested) => {
 									changeDraft({
-										usual: isSuggested ? undefined : minuteOfDay(departs),
+										train: isSuggested ? undefined : trainOf(option),
 									});
 									close();
 								}}
 								plan={plan}
-								planned={planned}
 							/>
 						) : (
 							<TimeEditor

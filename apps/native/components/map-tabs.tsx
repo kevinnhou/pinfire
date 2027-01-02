@@ -28,24 +28,23 @@ import { MainMap } from "@/components/main-map";
 import { StationList, StationsHeader } from "@/components/station-list";
 import { TripDrawer } from "@/components/trip/trip-drawer";
 import { PANEL_HEIGHT, TripPanel } from "@/components/trip/trip-panel";
-import type { TripAnswer } from "@/hooks/use-active-trip";
 import { useActiveTrip } from "@/hooks/use-active-trip";
 import { useCurrentPosition } from "@/hooks/use-current-position";
 import { useTab } from "@/hooks/use-tab";
-import { missingStation } from "@/lib/draft";
-import { useDraft } from "@/stores/draft-store";
+import type { TripAnswer } from "@/lib/trip/answer";
+import type { DueTrip } from "@/lib/trips";
+import { useStage } from "@/stores/draft-store";
 
 const TITLES = { "/insights": "Insights", "/social": "Social" };
 
-const mapTrip = ({ search, trip: { from, to } }: TripAnswer): MapTrip => {
-	const plan = search.planned?.plan;
-	return {
-		from,
-		isFinding: search.isSearching && !plan,
-		journey: plan && plan.pick !== "none" ? plan.journey : undefined,
-		to,
-	};
-};
+const mapTrip = (
+	{ isSearching, toCatch, trip }: TripAnswer,
+	shown?: DueTrip
+): MapTrip => ({
+	trip,
+	view: shown ? `${shown.trip.id} ${shown.run}` : "planning",
+	way: toCatch?.plan.journey ?? (isSearching ? "finding" : "none"),
+});
 
 export function MapTabs({ children }: { children: ReactNode }) {
 	const drawer = useRef<BottomSheet>(null);
@@ -53,18 +52,20 @@ export function MapTabs({ children }: { children: ReactNode }) {
 	const { height, width } = useWindowDimensions();
 	const keyboard = useReanimatedKeyboardAnimation();
 	const tab = useTab();
-	const draft = useDraft((s) => s.draft);
+	const stage = useStage();
 	// Asked for once it's of use, which is when they're picking a station.
 	const location = useCurrentPosition({
-		canAsk: tab === "/search" || (draft !== null && !draft.from),
+		canAsk:
+			tab === "/search" ||
+			(stage.name === "picking" && stage.missing === "from"),
 	});
 	const position =
 		location.current.status === "found" ? location.current.position : undefined;
-	const { answer, isPlanning, others, shown } = useActiveTrip(position);
+	const { answer, others, shown } = useActiveTrip(position);
 	const [panelHeight, setPanelHeight] = useState(PANEL_HEIGHT);
 
 	const isSearchTab = tab === "/search";
-	const isPicking = draft !== null && missingStation(draft) !== null;
+	const isPlanning = stage.name === "planning";
 
 	// Fixed, as the map would jump if this changed along with the drawer.
 	const lowDrawer = (height - insets.top) * DRAWER_LOW_SHARE;
@@ -106,7 +107,7 @@ export function MapTabs({ children }: { children: ReactNode }) {
 			</DrawerHeader>
 		);
 		content = null;
-	} else if (tab === "/" && shown && answer && !draft) {
+	} else if (tab === "/" && shown && answer && stage.name === "idle") {
 		header = null;
 		content = (
 			<TripDrawer
@@ -122,7 +123,7 @@ export function MapTabs({ children }: { children: ReactNode }) {
 	let rest: typeof DRAWER_FULL | typeof DRAWER_LOW | null = DRAWER_LOW;
 	if (isPlanning) {
 		rest = null;
-	} else if (isSearchTab || (tab === "/" && isPicking)) {
+	} else if (isSearchTab || (tab === "/" && stage.name === "picking")) {
 		rest = DRAWER_FULL;
 	}
 
@@ -131,7 +132,7 @@ export function MapTabs({ children }: { children: ReactNode }) {
 			<MainMap
 				padding={padding}
 				position={position}
-				trip={answer && mapTrip(answer)}
+				shown={answer && mapTrip(answer, isPlanning ? undefined : shown)}
 				window={window}
 			/>
 			<Drawer header={header} ref={drawer} rest={rest}>
@@ -152,8 +153,12 @@ export function MapTabs({ children }: { children: ReactNode }) {
 			>
 				<DrawerControl value={drawer}>{children}</DrawerControl>
 			</Animated.View>
-			{isPlanning && answer && draft ? (
-				<TripPanel answer={answer} draft={draft} onHeight={setPanelHeight} />
+			{isPlanning && answer ? (
+				<TripPanel
+					answer={answer}
+					id={stage.draft.id}
+					onHeight={setPanelHeight}
+				/>
 			) : null}
 		</View>
 	);

@@ -1,17 +1,16 @@
 /** The moment a trip is for, on the wheel riders know from the alarm clock. */
 import { DateTimePicker } from "@expo/ui/community/datetime-picker";
+import type { Journey } from "@pinfire/trips/journey";
 import type { Goal, Weekday, When } from "@pinfire/trips/trip";
 import { nextRun } from "@pinfire/trips/trip";
 import * as Haptics from "expo-haptics";
 import { useThemeColor } from "heroui-native";
-import { Repeat } from "lucide-react-native";
+import Repeat from "lucide-react-native/icons/repeat";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useUniwind } from "uniwind";
-
 import { DoneButton } from "@/components/trip/done-button";
 import { movedTo, swapped, toggleDay, toggleRepeat } from "@/lib/draft";
-import type { Journey } from "@/lib/journey";
 import { DAY_NAMES, GOAL_NAMES, WEEK } from "@/lib/trip/words";
 
 /** As wide as iOS draws it. */

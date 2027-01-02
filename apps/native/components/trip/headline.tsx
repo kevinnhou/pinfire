@@ -8,6 +8,8 @@ import Animated, {
 	LayoutAnimationConfig,
 } from "react-native-reanimated";
 
+import { useAnnounce } from "@/hooks/use-announce";
+
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
 const APPEAR = FadeIn.duration(260).easing(EASE_OUT);
 const ROLL_IN = FadeInDown.duration(280).easing(EASE_OUT);
@@ -21,13 +23,13 @@ const LAST = { ...TRACKING, paddingRight: 4 };
 
 /** When only a time changes, the digits that differ roll over by themselves. */
 export function Headline({ children }: { children: string }) {
+	useAnnounce(children);
 	// A plain space at the end of a part would be cut off.
 	const parts = children.replaceAll(" ", "\u00A0").split(DIGIT).filter(Boolean);
 
 	return (
 		<View
 			accessibilityLabel={children}
-			accessibilityLiveRegion="polite"
 			accessibilityRole="header"
 			accessible
 			// The letters have room on their left, which shows at this size.

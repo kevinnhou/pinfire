@@ -5,6 +5,7 @@ import { create } from "zustand";
 interface SearchField {
 	/** The field itself, which iOS draws in the tab bar. */
 	field: RefObject<SearchBarCommands | null> | null;
+	/** What the list goes by. Sliding down the rail clears it before the field. */
 	typed: string;
 }
 

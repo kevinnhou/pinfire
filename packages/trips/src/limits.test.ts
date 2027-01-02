@@ -151,16 +151,17 @@ describe("brokenLimits", () => {
 });
 
 describe("isKnown", () => {
-	const stations = new Set(["hornsby", "epping", "martin-place"]);
+	const stations = ["hornsby", "epping", "martin-place"];
+	const isStation = (id: string) => stations.includes(id);
 
 	it("needs every station on the way", () => {
 		const legs = [
 			{ from: "hornsby", to: "epping" },
 			{ from: "epping", to: "martin-place" },
 		];
-		expect(isKnown(legs, stations)).toBe(true);
+		expect(isKnown(legs, isStation)).toBe(true);
 		expect(
-			isKnown([...legs, { from: "martin-place", to: "gosford" }], stations)
+			isKnown([...legs, { from: "martin-place", to: "gosford" }], isStation)
 		).toBe(false);
 	});
 });
