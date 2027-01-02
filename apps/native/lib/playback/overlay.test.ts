@@ -19,7 +19,7 @@ const isAt = (path: NetworkPath, metres: number, station: string): boolean =>
 const isPathOf = ({ from, to }: Ride, path: NetworkPath): boolean =>
 	isAt(path, path.draw[0], from) && isAt(path, path.draw[1], to);
 
-// The overlay looks these up without checking, so a gap would crash the app.
+// The overlay draws nothing at all if it finds a gap here.
 describe.each(Object.entries(MORNINGS))("the map of %s", (_, morning) => {
 	const { paths, stations } = playbackNetwork(morning);
 
