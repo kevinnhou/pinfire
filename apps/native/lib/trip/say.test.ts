@@ -83,10 +83,12 @@ it("warns about a tight change until it's behind them", async () => {
 	expect((await saidAt("08:23", {}, find))[1]).not.toContain("change");
 });
 
-it("says how long it allows when it can't tell", async () => {
-	const [headline, words] = await saidAt("06:00");
+it("says how long it allows when where they are should count but can't", async () => {
+	const [headline, words] = await saidAt("07:30");
 	expect(headline).toBe("Leave by 7:48");
 	expect(words).toContain("Allows 10 min to get to Hornsby.");
+	const [, wellBefore] = await saidAt("06:00");
+	expect(wellBefore).not.toContain("Allows");
 });
 
 it("keeps the answer beside a failure to check it again", async () => {

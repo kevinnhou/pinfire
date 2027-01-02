@@ -15,7 +15,7 @@ type TravelSettings = Pick<Settings, "travel" | "travelTime">;
 
 /** How long the rider takes to get to their station. */
 export interface Travel {
-	/** It should go by where they are, but it's the time from their settings. */
+	/** Where they are should count by now, but it's the time from their settings. */
 	isGuess: boolean;
 	minutes: number;
 }
@@ -61,12 +61,13 @@ export const travelModeFor = (
 /** `estimate` is how many minutes it takes from where they are, once it counts. */
 export const leaveFor = (
 	train: ToCatch,
-	{ travel, travelTime }: TravelSettings,
+	settings: TravelSettings,
 	now: number,
 	estimate?: number
 ): Leave => {
 	const isNear = estimate !== undefined && estimate <= LONGEST_MINUTES;
-	const minutes = isNear ? estimate : travelTime;
+	const minutes = isNear ? estimate : settings.travelTime;
+	const counts = travelModeFor(train, settings, now) !== undefined;
 	const at = leaveAt(train, minutes);
 	let stage: Leave["stage"] = now < at ? "before" : "now";
 	if (hasLeft(train.journey, now)) {
@@ -75,6 +76,6 @@ export const leaveFor = (
 	return {
 		at,
 		stage,
-		travel: { isGuess: !isNear && travel !== "set", minutes },
+		travel: { isGuess: counts && !isNear, minutes },
 	};
 };
