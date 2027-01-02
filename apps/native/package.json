@@ -4,14 +4,11 @@
   "private": true,
   "main": "expo-router/entry",
   "scripts": {
-    "android": "expo run:android",
     "bundle": "expo export --platform ios",
     "check-types": "expo customize tsconfig.json && tsc --noEmit",
     "dev": "expo start --clear",
     "generate:dither": "bun scripts/generate-dither.ts",
     "generate:stations": "bun scripts/generate-stations.ts",
-    "ios": "expo run:ios",
-    "prebuild": "expo prebuild",
     "start": "expo start",
     "test": "vitest run",
     "web": "expo start --web"
@@ -30,10 +27,8 @@
     "expo-dev-client": "~58.0.23",
     "expo-font": "~58.0.12",
     "expo-haptics": "~58.0.8",
-    "expo-linear-gradient": "~58.0.4",
     "expo-linking": "~58.0.18",
     "expo-location": "~58.0.24",
-    "expo-network": "~58.0.6",
     "expo-notifications": "~58.1.12",
     "expo-router": "~58.1.2",
     "expo-secure-store": "~58.0.4",
@@ -64,7 +59,6 @@
     "zustand": "^5.1.1"
   },
   "devDependencies": {
-    "@pinfire/config": "workspace:*",
     "@types/node": "catalog:",
     "@types/react": "~19.3.0",
     "typescript": "catalog:",
