@@ -138,15 +138,7 @@ export function StationList({
 		step === "to" ? draft?.from : draft?.to
 	);
 
-	const typed = useSearch((s) => (isSearchTab ? s.typed : ""));
-	/**
-	 * What was typed when a finger touched the rail. The field keeps its text
-	 * meanwhile, so the keyboard and the rail stay where they are, and the list
-	 * follows the finger as it does with nothing typed. Typing again ends it.
-	 */
-	const [slidOver, setSlidOver] = useState<string>();
-	const query = typed === slidOver ? "" : typed;
-
+	const query = useSearch((s) => (isSearchTab ? s.typed : ""));
 	const position = location.status === "found" ? location.position : undefined;
 	const nearestFirst = useMemo(
 		() => position && byDistance(STATION_DATA.stations, position),
@@ -229,8 +221,6 @@ export function StationList({
 
 	const goTo = (key: string) => {
 		clearSearch();
-		// The text is gone, so the list is the same one the slide showed.
-		setSlidOver(undefined);
 		drawer.snapToIndex(DRAWER_FULL);
 		setGoal(key);
 	};
@@ -333,7 +323,9 @@ export function StationList({
 				onArrow={goToNearby}
 				onPick={goTo}
 				onSlide={(letter) => {
-					setSlidOver(typed);
+					// The field keeps its text until the finger lifts, so the keyboard
+					// and the rail stay where they are.
+					useSearch.setState({ typed: "" });
 					setGoal(letter);
 				}}
 			/>
