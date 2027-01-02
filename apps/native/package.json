@@ -5,6 +5,7 @@
   "main": "expo-router/entry",
   "scripts": {
     "android": "expo run:android",
+    "bundle": "expo export --platform ios",
     "check-types": "expo customize tsconfig.json && tsc --noEmit",
     "dev": "expo start --clear",
     "generate:dither": "bun scripts/generate-dither.ts",
