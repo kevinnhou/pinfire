@@ -203,13 +203,46 @@ describe("a tight change", () => {
 		expect(arrivesIfChangeMissed).toBe(at("08:55"));
 	});
 
+	it("is only looked up when it could change what's picked", async () => {
+		// Too long before the last in time to be the safe one.
+		const early = [
+			changing("07:20", "07:45", "07:48", "08:02"),
+			changing("07:30", "07:55", "07:58", "08:12"),
+		];
+		const find = vi.fn(timetable([...early, ...QUARTER_HOURLY.slice(2)]));
+		const searches = async (trip: PlannedTrip, saved?: object) => {
+			find.mockClear();
+			await found(trip, find, saved);
+			return find.mock.calls.filter(([{ from }]) => from === CHATSWOOD).length;
+		};
+		expect(await searches(BY_NINE)).toBe(0);
+		expect(await searches(BY_NINE, { backup: 45 })).toBe(1);
+		expect(await searches({ ...BY_NINE, usual: 7 * 60 + 30 })).toBe(1);
+	});
+
+	it("is looked up around a time once being late is fine", async () => {
+		const later = changing("08:05", "08:30", "08:33", "08:42");
+		const slow = journey(ride("08:00", "08:45"));
+		const after = journey(ride("08:10", "08:50"));
+		const metro = journey(
+			ride("08:38", "08:48", { from: CHATSWOOD, mode: "metro" })
+		);
+		const planned = await found(
+			AROUND_EIGHT,
+			timetable([slow, later, after, metro]),
+			{ late: 5 }
+		);
+		expect(planned.journey.departs).toBe(at("08:05"));
+		expect(planned.journey.arrivesIfChangeMissed).toBe(at("08:48"));
+	});
+
 	it("only stops a suggestion when it can't be looked up", async () => {
 		const timetabled = timetable([...trains, ...metros]);
 		const find: typeof timetabled = (search) =>
 			search.from === CHATSWOOD
 				? Promise.reject(new Error("Offline"))
 				: timetabled(search);
-		await expect(plan(BY_NINE, find)).rejects.toThrow();
+		await expect(plan(BY_NINE, find)).rejects.toThrow("Offline");
 
 		const planned = await found({ ...BY_NINE, usual: 8 * 60 + 5 }, find);
 		expect(planned.pick).toBe("usual");
@@ -295,7 +328,7 @@ describe("with a usual train", () => {
 			search.at === at("05:00")
 				? Promise.reject(new Error("Offline"))
 				: timetabled(search);
-		await expect(plan(gone, failing)).rejects.toThrow();
+		await expect(plan(gone, failing)).rejects.toThrow("Offline");
 	});
 
 	it("follows it when only the first search works", async () => {
@@ -311,7 +344,7 @@ describe("with a usual train", () => {
 		// The last one found has nothing known after it.
 		const last = await found({ ...BY_NINE, usual: 8 * 60 + 15 }, find);
 		expect(last.backupIsUnchecked).toBe(true);
-		await expect(plan(BY_NINE, find)).rejects.toThrow();
+		await expect(plan(BY_NINE, find)).rejects.toThrow("Offline");
 	});
 
 	it("is looked for by the clock on the night clocks change", async () => {

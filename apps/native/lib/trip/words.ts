@@ -7,7 +7,8 @@ import { clockTime, minutesBetween, pickedTime } from "../clock";
 import type { Journey, Ride } from "../journey";
 import { ridesOf } from "../journey";
 import { stationName } from "../station-index";
-import type { Option, Plan } from "./plan";
+import type { Option } from "./options";
+import type { Plan } from "./plan";
 
 /** Part of a sentence. The strong parts stand out. */
 export interface Words {

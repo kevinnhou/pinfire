@@ -31,7 +31,9 @@ it("uses the saved change time when picking a train to play", () => {
 		const choices = [first, next].filter(({ legs }) =>
 			isWithin(legs, settings)
 		);
-		return suggest(choices, "arrive-by", at("09:00:00"), settings);
+		const found = suggest(choices, "arrive-by", at("09:00:00"), settings);
+		assert(!(found && "unchecked" in found));
+		return found;
 	};
 
 	const standard = pick(null);

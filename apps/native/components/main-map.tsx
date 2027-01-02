@@ -11,7 +11,7 @@ import type { Position } from "@/lib/stations";
 import { routeSpots, stationSpot } from "@/lib/trip/labels";
 import type { Projection, Window } from "@/lib/trip/map-view";
 import { cornersOf } from "@/lib/trip/map-view";
-import type { Option } from "@/lib/trip/plan";
+import type { Option } from "@/lib/trip/options";
 
 const routeKey = ({ legs }: Option) =>
 	ridesOf(legs)

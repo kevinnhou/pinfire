@@ -14,7 +14,7 @@ import {
 	routeSpots,
 } from "@/lib/trip/labels";
 import type { Projection, Window } from "@/lib/trip/map-view";
-import type { Option } from "@/lib/trip/plan";
+import type { Option } from "@/lib/trip/options";
 
 const APPEAR = FadeIn.duration(200);
 const DISAPPEAR = FadeOut.duration(110);

@@ -16,24 +16,9 @@ interface Times {
 	legs: readonly Leg[];
 }
 
-/** When the rider arrives if they miss a tight change. Null without one. */
-const arrivalAfterChange = ({ arrivesIfChangeMissed, legs }: Times) => {
-	if (arrivesIfChangeMissed === null) {
-		return tightChanges(legs).length > 0 ? "unchecked" : null;
-	}
-	const isChecked =
-		Number.isFinite(arrivesIfChangeMissed) ||
-		arrivesIfChangeMissed === Number.POSITIVE_INFINITY;
-	return isChecked ? arrivesIfChangeMissed : "unchecked";
-};
-
-const checkedArrival = (journey: Times) => {
-	const arrival = arrivalAfterChange(journey);
-	if (arrival === "unchecked") {
-		throw new Error("Expected a checked arrival after a tight change");
-	}
-	return arrival;
-};
+/** Whether nobody has looked up what missing one of its tight changes means. */
+const isUnchecked = ({ arrivesIfChangeMissed, legs }: Times) =>
+	arrivesIfChangeMissed === null && tightChanges(legs).length > 0;
 
 /** What the rider can change about how a train is picked, all in minutes. */
 export const PREFERENCES = {
@@ -82,6 +67,14 @@ export interface Suggestion<T> extends Outlook<T> {
 	reason: Reason;
 	/** What would be picked if the rider accepted no risk. */
 	safe: T;
+}
+
+/**
+ * What has to be looked up with `arrivalIfChangeMissed` first, as it could
+ * change which journey is suggested. There may be more to ask about after that.
+ */
+export interface Unchecked<T> {
+	unchecked: T[];
 }
 
 export interface UsualTrain<T> extends Outlook<T> {
@@ -203,9 +196,9 @@ const outlookOf = <T extends Times>(
  * The rider only gets a later one if being late by up to `late` minutes is
  * fine with them.
  *
- * Throws if a tight change that affects the choice hasn't been checked with
- * arrivalIfChangeMissed: on those that could be the safe one when arriving by,
- * and on later ones when `late` is above 0.
+ * Asks for a check when a tight change affects the choice and hasn't had one: on
+ * those that could be the safe one when arriving by, and on later ones when
+ * `late` is above 0.
  *
  * Pass every journey found, not only those that meet the goal: without the ones
  * that leave after them, a journey looks like it has no backup.
@@ -215,7 +208,7 @@ export const suggest = <T extends Times>(
 	kind: Goal["kind"],
 	at: number,
 	options: Options = {}
-): Suggestion<T> | undefined => {
+): Suggestion<T> | Unchecked<T> | undefined => {
 	const {
 		backup: windowMinutes = PREFERENCES.backup.standard,
 		early = PREFERENCES.early.standard,
@@ -242,25 +235,30 @@ export const suggest = <T extends Times>(
 	const costAtWorst = (option: T, deadline: number) =>
 		Math.max(
 			lateBy(arrivalOf(backupFor(option, byArrival)), deadline),
-			lateBy(checkedArrival(option) ?? deadline, deadline)
+			lateBy(option.arrivesIfChangeMissed ?? deadline, deadline)
 		);
 
+	const inWindow = allowed.filter(
+		(option) => leaving(last) - leaving(option) <= windowMinutes
+	);
+	if (arriveBy && inWindow.some(isUnchecked)) {
+		return { unchecked: inWindow.filter(isUnchecked) };
+	}
 	const safe = arriveBy
-		? least(
-				allowed.filter(
-					(option) => leaving(last) - leaving(option) <= windowMinutes
-				),
-				(option) => costAtWorst(option, at)
-			)
+		? least(inWindow, (option) => costAtWorst(option, at))
 		: least(allowed, (option) => Math.abs(leaving(option) - at / MINUTE_MS));
 	const target = arriveBy ? at : safe.arrives;
 	const riskier = allowed.filter(
 		(option) => leaving(option) > leaving(safe) && option.arrives <= target
 	);
+	// The latest they'd be fine with, or one that might turn out to be.
 	const accepted =
 		late > 0
 			? riskier.find((option) => costAtWorst(option, target) <= late)
 			: undefined;
+	if (accepted && isUnchecked(accepted)) {
+		return { unchecked: [accepted] };
+	}
 	const journey = accepted ?? safe;
 
 	let reason: Reason = "has-backup";
@@ -285,8 +283,7 @@ export const suggest = <T extends Times>(
 /**
  * What the rider needs to know about the train they usually catch. It's theirs,
  * so it's followed even if it gets in late or goes past their settings. When it's
- * late, `suggest` finds what to offer instead. That's a separate call, as it can
- * throw and the rider should still hear about their own train.
+ * late, `suggest` finds what to offer instead.
  *
  * It needn't be among `journeys`, which are the ones within their limits.
  */
@@ -303,14 +300,15 @@ export const followUsual = <T extends Times>(
 	if (kind === "depart-around" && leaving(usual) < at / MINUTE_MS - early) {
 		breaks.push("early");
 	}
-	const afterChange = arrivalAfterChange(usual);
+	const { arrivesIfChangeMissed } = usual;
+	const lateAfterChange =
+		arrivesIfChangeMissed === null
+			? null
+			: clockLateBy(arrivesIfChangeMissed, target);
 	return {
 		...outlookOf(usual, [...journeys].sort(soonest), target, settings),
 		breaks,
-		lateIfChangeMissed:
-			typeof afterChange === "number"
-				? clockLateBy(afterChange, target)
-				: afterChange,
+		lateIfChangeMissed: isUnchecked(usual) ? "unchecked" : lateAfterChange,
 		minutesLate: clockLateBy(usual.arrives, target),
 	};
 };

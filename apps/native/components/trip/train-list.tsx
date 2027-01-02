@@ -8,7 +8,8 @@ import type { Planned } from "@/hooks/use-plan";
 import { minuteOf } from "@/lib/clock";
 import { ridesOf } from "@/lib/journey";
 import { lineColour } from "@/lib/playback/overlay";
-import type { Option, Plan } from "@/lib/trip/plan";
+import type { Option } from "@/lib/trip/options";
+import type { Plan } from "@/lib/trip/plan";
 import {
 	arrivalWords,
 	missWords,

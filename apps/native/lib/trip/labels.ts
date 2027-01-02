@@ -10,7 +10,7 @@ import type { TracedRide } from "../playback/traced";
 import { stationName, stationOf } from "../station-index";
 import { toVec } from "../track";
 import type { Projection, Window } from "./map-view";
-import type { Option } from "./plan";
+import type { Option } from "./options";
 import { changeWords, platformName } from "./words";
 
 export interface RouteLabel {
