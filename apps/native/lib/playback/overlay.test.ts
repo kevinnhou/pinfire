@@ -3,8 +3,8 @@ import { ridesOf } from "@pinfire/trips/journey";
 import { describe, expect, it } from "vitest";
 import { lastOf } from "../last-of";
 import type { NetworkPath } from "../network";
+import { cornersOf, pointAt } from "../path-fixtures";
 import { stationName, stationOf } from "../station-index";
-import type { Vec } from "../track";
 import { between, toVec } from "../track";
 import { MORNINGS } from "./fixtures";
 import { playbackNetwork } from "./overlay";
@@ -12,30 +12,8 @@ import { playbackNetwork } from "./overlay";
 /** Merged lines run a little way from where a station really is. */
 const STATION_METRES = 150;
 
-interface Corner {
-	along: number;
-	point: Vec;
-}
-
-/** A path's points and how far along it each is, as the overlay reads them. */
-const cornersOf = ({ points }: NetworkPath): Corner[] => {
-	const corners: Corner[] = [];
-	let [along, east, north] = [0, 0, 0];
-	for (let i = 0; i < points.length; i += 3) {
-		along += i === 0 ? 0 : Math.hypot(points[i], points[i + 1]);
-		east += points[i];
-		north += points[i + 1];
-		corners.push({ along, point: [east, north] });
-	}
-	return corners;
-};
-
-const isAt = (path: NetworkPath, metres: number, station: string): boolean => {
-	const { point } = cornersOf(path).reduce((a, b) =>
-		Math.abs(b.along - metres) < Math.abs(a.along - metres) ? b : a
-	);
-	return between(point, toVec(stationOf(station))) < STATION_METRES;
-};
+const isAt = (path: NetworkPath, metres: number, station: string): boolean =>
+	between(pointAt(path, metres), toVec(stationOf(station))) < STATION_METRES;
 
 /** Only a ride's own path is drawn from where it starts to where it ends. */
 const isPathOf = ({ from, to }: Ride, path: NetworkPath): boolean =>
