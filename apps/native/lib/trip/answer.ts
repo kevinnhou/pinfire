@@ -44,8 +44,8 @@ export interface TripAnswer extends Answer {
 	retry: () => void;
 	/** Nothing once the time it's for has passed. */
 	run: number | undefined;
-	/** The one shown, and when to leave for it. Nothing until there is one. */
-	train?: { leave: Leave; plan: Plan };
+	/** The train shown, and when to leave for it. Nothing until there is one. */
+	toCatch?: { leave: Leave; plan: Plan };
 	trip: Trip;
 }
 

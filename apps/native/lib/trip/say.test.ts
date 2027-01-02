@@ -40,11 +40,11 @@ const saidAt = async (
 	const plan = await planTrip(TRIP, run, settings, find);
 	const shown = { at: at("07:41"), plan, run, settings, trip: TRIP };
 	const found = planIn(shown);
-	const train = found && {
+	const toCatch = found && {
 		leave: leaveFor(found, all, now, estimate),
 		plan: found,
 	};
-	const { headline, words } = say({ failure, now, run, shown, train });
+	const { headline, words } = say({ failure, now, run, shown, toCatch });
 	const text = words.map((part) => part.text).join("");
 	return [headline, text.replaceAll("\u00A0", " ")];
 };

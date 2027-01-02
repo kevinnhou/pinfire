@@ -74,10 +74,10 @@ const sayLeave = (
 
 const sayFound = (
 	found: Found,
-	{ now, train }: Pick<TripAnswer, "now" | "train">
+	{ now, toCatch }: Pick<TripAnswer, "now" | "toCatch">
 ): Said => {
-	if (train) {
-		const { leave, plan } = train;
+	if (toCatch) {
+		const { leave, plan } = toCatch;
 		return leave.stage === "left"
 			? sayLeft(plan, found, now)
 			: sayLeave(plan, found, leave, now);
@@ -100,8 +100,8 @@ export const say = ({
 	now,
 	run,
 	shown,
-	train,
-}: Pick<TripAnswer, "failure" | "now" | "run" | "shown" | "train">): Said => {
+	toCatch,
+}: Pick<TripAnswer, "failure" | "now" | "run" | "shown" | "toCatch">): Said => {
 	if (run === undefined) {
 		return {
 			headline: "Too late for that",
@@ -113,7 +113,7 @@ export const say = ({
 			? { headline: "Can't get trains", words: [plain(FAILED[failure])] }
 			: { headline: "Finding trains", words: [] };
 	}
-	const { headline, words } = sayFound(shown, { now, train });
+	const { headline, words } = sayFound(shown, { now, toCatch });
 	const checked = failure
 		? then(`Last checked at ${clockTime(shown.at)}.`, FAILED[failure])
 		: [];

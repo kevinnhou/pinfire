@@ -67,10 +67,10 @@ interface Props {
 export function TripDrawer({ answer, others, shown: { run, trip } }: Props) {
 	const router = useRouter();
 	const insets = useSafeAreaInsets();
-	const { now, shown: found, train } = answer;
+	const { now, shown: found, toCatch } = answer;
 	const miss =
-		found && train
-			? missWords(train.plan, found.trip.when.goal, found.run, now)
+		found && toCatch
+			? missWords(toCatch.plan, found.trip.when.goal, found.run, now)
 			: "";
 
 	return (

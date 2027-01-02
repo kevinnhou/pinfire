@@ -6,20 +6,12 @@ import { MINUTE_MS } from "@pinfire/trips/sydney-time";
 import { minuteOf } from "../clock";
 import type { Settings } from "../settings";
 
-/** One to leave for. */
-interface Train {
+interface ToCatch {
 	journey: Journey;
 	/** How long before it goes to be at the station, in minutes. */
 	spare: number;
 }
 type TravelSettings = Pick<Settings, "travel" | "travelTime">;
-
-/**
- * - `before`: there's still time
- * - `now`: until the train goes
- * - `left`: the train has gone, with or without the rider
- */
-export type Stage = "before" | "left" | "now";
 
 /** How long the rider takes to get to their station. */
 export interface Travel {
@@ -31,7 +23,12 @@ export interface Travel {
 /** When to leave, and how close that is. */
 export interface Leave {
 	at: number;
-	stage: Stage;
+	/**
+	 * - `before`: there's still time
+	 * - `now`: until the train goes
+	 * - `left`: the train has gone, with or without the rider
+	 */
+	stage: "before" | "left" | "now";
 	travel: Travel;
 }
 
@@ -43,7 +40,7 @@ const LONGEST_MINUTES = 60;
 export const hasLeft = ({ legs }: Pick<Journey, "legs">, now: number) =>
 	minuteOf(now) > minuteOf(firstRide(legs).departs);
 
-const leaveAt = ({ journey, spare }: Train, minutes: number) =>
+const leaveAt = ({ journey, spare }: ToCatch, minutes: number) =>
 	(minuteOf(journey.departs) - spare - minutes) * MINUTE_MS;
 
 /**
@@ -51,7 +48,7 @@ const leaveAt = ({ journey, spare }: Train, minutes: number) =>
  * Until they're about to leave, it's the time from their settings.
  */
 export const travelModeFor = (
-	train: Train,
+	train: ToCatch,
 	{ travel, travelTime }: TravelSettings,
 	now: number
 ): Exclude<Settings["travel"], "set"> | undefined => {
@@ -63,7 +60,7 @@ export const travelModeFor = (
 
 /** `estimate` is how many minutes it takes from where they are, once it counts. */
 export const leaveFor = (
-	train: Train,
+	train: ToCatch,
 	{ travel, travelTime }: TravelSettings,
 	now: number,
 	estimate?: number
@@ -71,7 +68,7 @@ export const leaveFor = (
 	const isNear = estimate !== undefined && estimate <= LONGEST_MINUTES;
 	const minutes = isNear ? estimate : travelTime;
 	const at = leaveAt(train, minutes);
-	let stage: Stage = now < at ? "before" : "now";
+	let stage: Leave["stage"] = now < at ? "before" : "now";
 	if (hasLeft(train.journey, now)) {
 		stage = "left";
 	}

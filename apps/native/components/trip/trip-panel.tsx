@@ -123,7 +123,7 @@ interface Props {
 }
 
 export function TripPanel({
-	answer: { current, now, run, train, trip },
+	answer: { current, now, run, toCatch, trip },
 	answer,
 	id,
 	onHeight,
@@ -217,7 +217,7 @@ export function TripPanel({
 							isDisabled={!plan}
 							label="Train"
 							onPress={() => setOpen("train")}
-							value={train && pickWords(train.plan)}
+							value={toCatch && pickWords(toCatch.plan)}
 						/>
 					</View>
 					<Pressable

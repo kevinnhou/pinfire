@@ -68,7 +68,10 @@ export function useActiveTrip(position: Position | undefined): ActiveTrip {
 			...answer,
 			now,
 			run,
-			train: plan && { leave: leaveFor(plan, settings, now, estimate), plan },
+			toCatch: plan && {
+				leave: leaveFor(plan, settings, now, estimate),
+				plan,
+			},
 			trip,
 		},
 		others: due.filter((other) => other !== shown),

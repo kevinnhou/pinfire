@@ -36,14 +36,14 @@ import { useStage } from "@/stores/draft-store";
 
 const TITLES = { "/insights": "Insights", "/social": "Social" };
 
-const mapTrip = ({ isSearching, train, trip }: TripAnswer): MapTrip => {
+const mapTrip = ({ isSearching, toCatch, trip }: TripAnswer): MapTrip => {
 	const { from, to } = trip;
 	return {
 		from,
 		// Another train is something else to look at. Another time isn't.
 		subject: JSON.stringify([from, to, trip.train]),
 		to,
-		way: train?.plan.journey ?? (isSearching ? "finding" : "none"),
+		way: toCatch?.plan.journey ?? (isSearching ? "finding" : "none"),
 	};
 };
 
