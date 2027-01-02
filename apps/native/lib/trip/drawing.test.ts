@@ -1,9 +1,10 @@
 import type { Journey } from "@pinfire/trips/journey";
 import { assert, expect, it } from "vitest";
 import { lastOf } from "../last-of";
-import { LONG_RIDE, TIGHT_CHANGE } from "../playback/fixtures";
+import { LONG_RIDE, MORNINGS, TIGHT_CHANGE } from "../playback/fixtures";
 import type { Route } from "./drawing";
 import { drawingFor, tripNetwork } from "./drawing";
+import { routeLabels } from "./labels";
 import type { Option } from "./options";
 
 const wayOn = (legs: Journey["legs"]): Option => ({
@@ -69,14 +70,27 @@ it("replaces the route of another trip", () => {
 	expect(route).toEqual(routeFor(OTHER_WAY));
 });
 
-it("names every station, and only hides the ones with labels", () => {
-	const { stations } = tripNetwork(routeFor(WAY).rides);
-	expect(stations).toHaveLength(10);
-	expect(stations.every(({ name }) => name !== "")).toBe(true);
-	expect(
-		stations.filter(({ hidesName }) => hidesName).map(({ name }) => name)
-	).toEqual(["Pendle Hill", "Central", "Town Hall"]);
-});
+it.each(Object.entries(MORNINGS))(
+	"names every station, and only hides the ones with labels: %s",
+	(_, { legs }) => {
+		const way = wayOn(legs);
+		const { rides } = routeFor(way);
+		const { stations } = tripNetwork(rides);
+		const used = new Set(
+			rides.flatMap((leg) => leg.stops.map((stop) => stop.station))
+		);
+		expect(stations).toHaveLength(used.size);
+		expect(stations.every(({ name }) => name !== "")).toBe(true);
+		const labelled = routeLabels(way, rides).map(
+			({ lines: [name] }) => name.split(",")[0]
+		);
+		const hidden = stations.filter(({ hidesName }) => hidesName);
+		expect(hidden.length).toBeGreaterThan(1);
+		for (const { name } of hidden) {
+			expect(labelled).toContain(name);
+		}
+	}
+);
 
 it("has no lines or stations to draw without a train", () => {
 	expect(tripNetwork([])).toMatchObject({ paths: [], stations: [] });
