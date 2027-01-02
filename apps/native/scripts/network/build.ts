@@ -6,7 +6,7 @@ import type {
 	NetworkStation,
 	RailNetwork,
 } from "../../lib/network";
-import type { LineShape, Station, StationData } from "../../lib/stations";
+import type { Station, StationData } from "../../lib/stations";
 import type { Vec } from "../../lib/track";
 import { between, toVec } from "../../lib/track";
 import type { Stretch } from "./corridors";
@@ -47,12 +47,12 @@ interface Section {
 }
 
 const mergedPaths = (
-	tracks: readonly LineShape[],
+	tracks: readonly Track[],
 	metro: ReadonlySet<string>
 ): MergedPath[] => {
 	const cleaned = tracks.map(({ line, points }) => ({
 		line,
-		points: cleanTrack(points.map(([lat, lon]) => toVec({ lat, lon }))),
+		points: cleanTrack(points),
 	}));
 	const merged = mergeTracks(joinHalves(cleaned), (line) => metro.has(line));
 	const corridors = findCorridors(merged);
@@ -243,7 +243,7 @@ const checkBends = (paths: readonly Track[]): void => {
 
 export const buildNetwork = (
 	{ lines, stations }: StationData,
-	tracks: readonly LineShape[]
+	tracks: readonly Track[]
 ): RailNetwork => {
 	const metro = new Set(
 		lines.filter(({ mode }) => mode === "metro").map(({ id }) => id)

@@ -1,8 +1,9 @@
 import { copyFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import type { LineShape, StationData } from "../lib/stations";
+import type { StationData } from "../lib/stations";
 import { buildNetwork } from "./network/build";
+import type { Track } from "./network/merge";
 import { validateTracks } from "./shapes";
 
 const HEADER =
@@ -12,7 +13,7 @@ export async function writeStationFiles(
 	scratch: string,
 	output: string,
 	data: StationData,
-	tracks: readonly LineShape[]
+	tracks: readonly Track[]
 ): Promise<void> {
 	validateTracks(data, tracks);
 	const network = buildNetwork(data, tracks);

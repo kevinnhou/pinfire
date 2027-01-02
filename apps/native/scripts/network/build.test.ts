@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import { NETWORK } from "../../data/network.gen";
 import { STATION_DATA } from "../../data/stations.gen";
 import type { NetworkPath, RailNetwork } from "../../lib/network";
-import type { Line, LineShape, StationData } from "../../lib/stations";
+import type { Line, StationData } from "../../lib/stations";
+import { toVec } from "../../lib/track";
 import { buildNetwork } from "./build";
+import type { Track } from "./merge";
 
 const LAT = -33.87;
 
@@ -24,12 +26,12 @@ const station = (name: string, lon: number, ...lines: string[]) => ({
 });
 
 /** Straight along the parallel, with an optional turn north at the end. */
-const track = (id: string, from: number, to: number, north = 0): LineShape => ({
+const track = (id: string, from: number, to: number, north = 0): Track => ({
 	line: id,
 	points: [
-		[LAT, from],
-		[LAT, to],
-		...(north ? [[LAT + north, to + 0.02] as [number, number]] : []),
+		toVec({ lat: LAT, lon: from }),
+		toVec({ lat: LAT, lon: to }),
+		...(north ? [toVec({ lat: LAT + north, lon: to + 0.02 })] : []),
 	],
 });
 
@@ -71,12 +73,9 @@ describe("buildNetwork", () => {
 			],
 		};
 		// B's own track is about 50 m north, as real platforms are.
-		const b: LineShape = {
+		const b: Track = {
 			line: "B",
-			points: [
-				[LAT + 0.0005, 151],
-				[LAT + 0.0005, 151.1],
-			],
+			points: [151, 151.1].map((lon) => toVec({ lat: LAT + 0.0005, lon })),
 		};
 
 		const network = buildNetwork(data, [track("A", 151, 151.2), b]);

@@ -1,14 +1,11 @@
 /** Works out stations, lines and track from the rows of TfNSW's timetables. */
 
-import type {
-	Line,
-	LineShape,
-	Mode,
-	Station,
-	StationData,
-} from "../lib/stations";
+import type { Line, Mode, Station, StationData } from "../lib/stations";
+import type { Vec } from "../lib/track";
+import { toVec } from "../lib/track";
 import { applyLineOverrides, isRegularService, toDateKey } from "./line-rule";
-import type { Point, ShapeUse } from "./shapes";
+import type { Track } from "./network/merge";
+import type { ShapeUse } from "./shapes";
 import { coveringShapes, trimToStations } from "./shapes";
 
 export type Row = Record<string, string>;
@@ -221,7 +218,7 @@ const lineTracks = async (
 	{ shapes: rows }: Timetable,
 	{ lines, shapes }: Service,
 	stations: readonly Station[]
-): Promise<LineShape[]> => {
+): Promise<Track[]> => {
 	const chosen = new Map<string, string>();
 	for (const line of lines.keys()) {
 		const served = new Set(
@@ -233,14 +230,17 @@ const lineTracks = async (
 		}
 	}
 
-	const points = new Map<string, { order: number; point: Point }[]>();
+	const points = new Map<string, { order: number; point: Vec }[]>();
 	for await (const row of rows) {
 		if (chosen.has(row.shape_id)) {
 			const shape = points.get(row.shape_id) ?? [];
 			points.set(row.shape_id, shape);
 			shape.push({
 				order: Number(row.shape_pt_sequence),
-				point: [Number(row.shape_pt_lat), Number(row.shape_pt_lon)],
+				point: toVec({
+					lat: Number(row.shape_pt_lat),
+					lon: Number(row.shape_pt_lon),
+				}),
 			});
 		}
 	}
@@ -257,7 +257,7 @@ const lineTracks = async (
 			line,
 			points: trimToStations(
 				ordered,
-				stations.filter((s) => s.lines.includes(line))
+				stations.filter((s) => s.lines.includes(line)).map(toVec)
 			),
 		};
 	});
@@ -272,7 +272,7 @@ const lineTracks = async (
 export const buildStations = async (
 	timetables: readonly Timetable[],
 	expected: readonly Station[]
-): Promise<{ data: StationData; tracks: LineShape[] }> => {
+): Promise<{ data: StationData; tracks: Track[] }> => {
 	const window = windowOf(timetables[0]);
 	const services = await Promise.all(
 		timetables.map((timetable) => readCalls(timetable, window))

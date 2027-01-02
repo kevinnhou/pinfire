@@ -1,9 +1,10 @@
 /** Picks and trims the timetable's track geometry, for the map's lines. */
 
-import type { LineShape, Position, StationData } from "../lib/stations";
-import { metresBetween } from "../lib/stations";
-
-export type Point = [lat: number, lon: number];
+import type { StationData } from "../lib/stations";
+import type { Vec } from "../lib/track";
+import { between, toPosition, toVec } from "../lib/track";
+import { isOnPath } from "./network/geometry";
+import type { Track } from "./network/merge";
 
 export interface ShapeUse {
 	id: string;
@@ -38,21 +39,6 @@ export const coveringShapes = (
 	return chosen;
 };
 
-const METRES_PER_DEGREE = 111_320;
-
-/** Metres from `p` to the segment `a`–`b`, on a flat projection. */
-export const offSegment = (p: Point, a: Point, b: Point): number => {
-	const scale = Math.cos((a[0] * Math.PI) / 180);
-	const x = (point: Point) => (point[1] - a[1]) * scale * METRES_PER_DEGREE;
-	const y = (point: Point) => (point[0] - a[0]) * METRES_PER_DEGREE;
-	const length = x(b) ** 2 + y(b) ** 2;
-	const along =
-		length === 0
-			? 0
-			: Math.max(0, Math.min(1, (x(p) * x(b) + y(p) * y(b)) / length));
-	return Math.hypot(x(p) - along * x(b), y(p) - along * y(b));
-};
-
 /** A station's mark can sit this far from the track through it. */
 export const STATION_REACH_METRES = 300;
 
@@ -70,23 +56,21 @@ const firstCall = (metresOff: readonly number[]): number => {
  * run on past them, for the few services that carry on down another line.
  */
 export const trimToStations = (
-	points: readonly Point[],
-	stations: readonly Position[]
-): Point[] => {
-	const metresOff = points.map(([lat, lon]) =>
-		Math.min(...stations.map((s) => metresBetween({ lat, lon }, s)))
+	points: readonly Vec[],
+	stations: readonly Vec[]
+): Vec[] => {
+	const metresOff = points.map((point) =>
+		Math.min(...stations.map((station) => between(point, station)))
 	);
 	const start = firstCall(metresOff);
 	const end = points.length - 1 - firstCall(metresOff.toReversed());
 	return points.slice(start, end + 1);
 };
 
-const toPoint = ({ lat, lon }: Position): Point => [lat, lon];
-
 /** Checks each line's track reaches its stations, and starts and ends at one. */
 export function validateTracks(
 	{ stations, lines }: StationData,
-	tracks: readonly LineShape[]
+	tracks: readonly Track[]
 ): void {
 	const known = new Set(lines.map(({ id }) => id));
 	for (const { line, points } of tracks) {
@@ -97,27 +81,24 @@ export function validateTracks(
 			const atStation = stations.some(
 				(station) =>
 					station.lines.includes(line) &&
-					offSegment(toPoint(station), end, end) <= STATION_REACH_METRES
+					between(toVec(station), end) <= STATION_REACH_METRES
 			);
 			if (!atStation) {
+				const { lat, lon } = toPosition(end);
 				throw new Error(
-					`Track for ${line} ends away from its stations at ${end}`
+					`Track for ${line} ends away from its stations at ${lat},${lon}`
 				);
 			}
 		}
 	}
 
 	for (const station of stations) {
-		const point = toPoint(station);
+		const mark = toVec(station);
 		for (const line of station.lines) {
 			const covered = tracks.some(
 				(track) =>
 					track.line === line &&
-					track.points.some(
-						(end, i, points) =>
-							i > 0 &&
-							offSegment(point, points[i - 1], end) <= STATION_REACH_METRES
-					)
+					isOnPath(mark, track.points, STATION_REACH_METRES)
 			);
 			if (!covered) {
 				throw new Error(`No ${line} track at ${station.name}`);
