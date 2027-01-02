@@ -46,19 +46,27 @@ final class RailLayer {
     map === other
   }
 
-  func remove() {
+  /// Takes everything off the map, until there's another network.
+  func clear() {
     network = nil
-    guard let map else {
-      return
-    }
-    map.removeOverlays(leaving + shapes)
-    map.removeAnnotations(Array(annotations.values))
-    if map.delegate === delegate {
+    map?.removeOverlays(leaving + shapes)
+    (leaving, shapes) = ([], [])
+    forgetStations()
+  }
+
+  /// Gives the map back as it was.
+  func remove() {
+    clear()
+    if let map, map.delegate === delegate {
       map.delegate = delegate.original
     }
   }
 
+  /// The last network's lines stay up until this one's are over them.
   func update(network: PreparedNetwork, look: Look) {
+    if network !== self.network {
+      forgetStations()
+    }
     self.network = network
     self.look = look
     redraw()
@@ -70,6 +78,13 @@ final class RailLayer {
       return
     }
     show(network.levelIndex(at: zoom))
+  }
+
+  /// Names and levels are kept by number, which means nothing to another network.
+  private func forgetStations() {
+    map?.removeAnnotations(Array(annotations.values))
+    annotations = [:]
+    shownLevel = nil
   }
 
   /// MapKit calls this on every frame of a pan or zoom, so most calls must end

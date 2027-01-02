@@ -15,14 +15,10 @@ import {
 	MAP_ZOOM_RANGE,
 } from "@/lib/map-look";
 import { NETWORK_ORIGIN } from "@/lib/network";
-import {
-	PLAYBACK_METRICS,
-	playbackNetwork,
-	playbackPalette,
-} from "@/lib/playback/overlay";
-import type { TracedRide } from "@/lib/playback/traced";
+import { PLAYBACK_METRICS, playbackPalette } from "@/lib/playback/overlay";
 import { stationOf } from "@/lib/station-index";
 import type { Drawing } from "@/lib/trip/drawing";
+import { tripNetwork } from "@/lib/trip/drawing";
 import { ABOVE_SCREEN } from "@/lib/trip/map-view";
 import type { MapMetrics, MapNetwork } from "@/modules/rail-overlay";
 import { RailOverlay } from "@/modules/rail-overlay";
@@ -39,44 +35,28 @@ const MAP_NETWORK: MapNetwork = {
 	paths: NETWORK.paths,
 	stations: NETWORK.stations.map(({ bundles, id }) => {
 		const { lines, name } = stationOf(id);
-		return { bundles, lines, name };
+		return {
+			bundles,
+			hidesName: false,
+			isHub: lines.length > 1,
+			line: lines[0],
+			name,
+			rank: lines.length,
+		};
 	}),
 };
 
-/** The trip's own labels name where they get on, change and get off. */
 const TRIP_METRICS: MapMetrics = {
 	...PLAYBACK_METRICS,
+	// Closer in than a whole trip ever is, the stops on the way get their names.
 	names: [
-		{
-			clearOfDots: true,
-			gapAcross: 0,
-			gapDown: 0,
-			minLines: Number.MAX_SAFE_INTEGER,
-			zoom: 0,
-		},
-		// Closer in than a whole trip ever is, the stops on the way get theirs.
-		{ clearOfDots: true, gapAcross: 8, gapDown: 4, minLines: 1, zoom: 13.5 },
+		{ clearOfDots: true, gapAcross: 8, gapDown: 4, minRank: 1, zoom: 13.5 },
 	],
 };
 /** The map's middle can be well away from a trip near the top of the screen. */
 const TRIP_AREA = { ...MAP_AREA, latitudeDelta: 4, longitudeDelta: 4 };
 
-/** The trip's stations, without names for the ones that have labels. */
-const tripNetwork = (legs: readonly TracedRide[]): MapNetwork => {
-	const network = playbackNetwork({ legs });
-	return {
-		...network,
-		stations: network.stations.map((station) =>
-			station.lines.length > 1 ? { ...station, name: "" } : station
-		),
-	};
-};
-
-/** What the overlay needs for the lines it's to draw, if there are any. */
 const overlayFor = (drawing: Drawing, mode: "dark" | "light") => {
-	if (drawing === "nothing") {
-		return;
-	}
 	if (drawing === "network") {
 		return {
 			area: MAP_AREA,
@@ -85,11 +65,13 @@ const overlayFor = (drawing: Drawing, mode: "dark" | "light") => {
 			palette: MAP_PALETTES[mode],
 		};
 	}
+	// Without lines, it still keeps the map around Sydney.
+	const rides = drawing === "nothing" ? [] : drawing.rides;
 	return {
 		area: TRIP_AREA,
 		metrics: TRIP_METRICS,
-		network: tripNetwork(drawing.rides),
-		palette: playbackPalette({ legs: drawing.rides }, mode),
+		network: tripNetwork(rides),
+		palette: playbackPalette({ legs: rides }, mode),
 	};
 };
 
@@ -126,13 +108,7 @@ function SydneyMap({ drawing, focus, onPlaced, padding, position }: Props) {
 				showsUserLocation={Boolean(position)}
 				style={[StyleSheet.absoluteFill, { top: -ABOVE_SCREEN }]}
 			/>
-			{/* It keeps the names it starts with, so another way to go is another one. */}
-			{overlay && (
-				<RailOverlay
-					key={typeof drawing === "object" ? drawing.key : drawing}
-					{...overlay}
-				/>
-			)}
+			<RailOverlay {...overlay} />
 		</View>
 	);
 }
