@@ -3,7 +3,7 @@ import { assert, expect, it } from "vitest";
 import { lastOf } from "../last-of";
 import { LONG_RIDE, TIGHT_CHANGE } from "../playback/fixtures";
 import type { Route } from "./drawing";
-import { drawingFor } from "./drawing";
+import { drawingFor, tripNetwork } from "./drawing";
 import type { Option } from "./options";
 
 const wayOn = (legs: Journey["legs"]): Option => ({
@@ -67,4 +67,13 @@ it("keeps the same route for another train that runs the same way", () => {
 it("replaces the route of another trip", () => {
 	const route = drawingFor(OTHER_WAY, routeFor(WAY));
 	expect(route).toEqual(routeFor(OTHER_WAY));
+});
+
+it("names every station, and only hides the ones with labels", () => {
+	const { stations } = tripNetwork(routeFor(WAY).rides);
+	expect(stations).toHaveLength(10);
+	expect(stations.every(({ name }) => name !== "")).toBe(true);
+	expect(
+		stations.filter(({ hidesName }) => hidesName).map(({ name }) => name)
+	).toEqual(["Pendle Hill", "Central", "Town Hall"]);
 });

@@ -6,14 +6,14 @@ import type { Position } from "@/lib/stations";
 /** A size in points at each zoom. Steady outside them, and even in between. */
 export type ZoomStops = [zoom: number, points: number][];
 
-/** Which stations are named from this zoom on. */
+/** Which stations are named from this zoom on. None are before the first. */
 export interface NameBand {
 	/** Leaves out names that would cover another station. */
 	clearOfDots: boolean;
 	gapAcross: number;
 	gapDown: number;
-	/** Only stations with this many lines get a name. */
-	minLines: number;
+	/** Only stations of this rank or higher get a name. */
+	minRank: number;
 	zoom: number;
 }
 
@@ -43,7 +43,7 @@ export interface MapMetrics {
 export interface MapPalette {
 	/** Behind names, so they read over lines. */
 	halo: string;
-	/** The outline of a station with several lines. */
+	/** The outline of a hub. */
 	hub: string;
 	/** The inside of every station. */
 	inside: string;
@@ -60,13 +60,21 @@ export interface CameraArea {
 	longitudeDelta: number;
 }
 
+export interface MapStation extends Pick<NetworkStation, "bundles"> {
+	/** For when something else shows its name. VoiceOver still reads it. */
+	hidesName: boolean;
+	/** Stands out from the rest, rather than being in its line's colour. */
+	isHub: boolean;
+	line: string;
+	name: string;
+	/** The highest get their names first. */
+	rank: number;
+}
+
 export interface MapNetwork {
 	origin: Position;
 	paths: NetworkPath[];
-	stations: (Pick<NetworkStation, "bundles"> & {
-		lines: string[];
-		name: string;
-	})[];
+	stations: MapStation[];
 }
 
 interface Props {

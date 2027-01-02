@@ -24,8 +24,14 @@ struct Network: Decodable {
 
   struct Station: Decodable {
     let bundles: [[Call]]
-    let lines: [String]
+    /// For when something else shows its name. VoiceOver still reads it.
+    let hidesName: Bool
+    /// Stands out from the rest, rather than being in its line's colour.
+    let isHub: Bool
+    let line: String
     let name: String
+    /// The highest get their names first.
+    let rank: Int
   }
 
   let origin: Origin
@@ -67,8 +73,8 @@ struct Metrics: Decodable {
     let clearOfDots: Bool
     let gapAcross: Double
     let gapDown: Double
-    /// Only stations with this many lines get a name.
-    let minLines: Int
+    /// Only stations of this rank or higher get a name.
+    let minRank: Int
     let zoom: Double
   }
 
@@ -81,7 +87,7 @@ struct Metrics: Decodable {
   let line: ZoomStops
   let maxZoom: Double
   let minZoom: Double
-  /// In order of zoom.
+  /// In order of zoom. Nothing is named before the first.
   let names: [NameBand]
   let nameFontSize: Double
   let nameMaxFontSize: Double

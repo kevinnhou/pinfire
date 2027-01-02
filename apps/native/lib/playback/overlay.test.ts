@@ -33,9 +33,8 @@ describe.each(Object.entries(MORNINGS))("the map of %s", (_, morning) => {
 		}
 	});
 
-	it("gives every station a line, and a path that exists", () => {
-		for (const { bundles, lines, name } of stations) {
-			expect(lines, name).not.toHaveLength(0);
+	it("gives every station a path that exists", () => {
+		for (const { bundles, name } of stations) {
 			expect(bundles, name).not.toHaveLength(0);
 			for (const bundle of bundles) {
 				expect(bundle, name).not.toHaveLength(0);

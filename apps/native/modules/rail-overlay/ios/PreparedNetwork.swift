@@ -90,7 +90,7 @@ struct PreparedLevel {
 
     let links = level.stations.flatMap(\.links).map { polyline($0) }
     let capsules = zip(stations, level.stations).flatMap { station, mark in
-      let ring: Colour = station.lines.count > 1 ? .hub : .line(station.lines[0])
+      let ring: Colour = station.isHub ? .hub : .line(station.line)
       return mark.capsules.map { (ring: ring, polyline: polyline($0)) }
     }
     let outlines = Dictionary(grouping: capsules, by: \.ring).map { ring, marks in

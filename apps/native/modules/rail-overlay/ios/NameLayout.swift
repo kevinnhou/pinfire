@@ -38,7 +38,7 @@ enum NameSide: CaseIterable {
 
 /// Decides which stations are named as the rider zooms in, and on which side.
 ///
-/// Busier stations go first. A name that has appeared stays, and keeps its side
+/// Higher ranks go first. A name that has appeared stays, and keeps its side
 /// where it can. The result depends only on the zoom, so panning never moves one.
 struct NameLayout {
   /// How far apart zooms with different names are.
@@ -49,12 +49,14 @@ struct NameLayout {
 
   init(geometry: NetworkGeometry, metrics: Metrics, network: Network, sizes: [CGSize]) {
     minZoom = metrics.minZoom
-    let busiestFirst = network.stations.indices.sorted { a, b in
-      let (first, second) = (network.stations[a], network.stations[b])
-      return first.lines.count == second.lines.count
-        ? (first.name.count, a) < (second.name.count, b)
-        : first.lines.count > second.lines.count
-    }
+    let highestFirst = network.stations.indices
+      .filter { !network.stations[$0].hidesName }
+      .sorted { a, b in
+        let (first, second) = (network.stations[a], network.stations[b])
+        return first.rank == second.rank
+          ? (first.name.count, a) < (second.name.count, b)
+          : first.rank > second.rank
+      }
 
     var placed: [Int: NameSide] = [:]
     bands = stride(from: metrics.minZoom, through: metrics.maxZoom, by: Self.step).map { zoom in
@@ -65,14 +67,16 @@ struct NameLayout {
       let marks = level.stations.map {
         Self.bounds(of: $0, metrics: metrics, scale: scale, zoom: zoom)
       }
-      let band = metrics.names.last { $0.zoom <= zoom } ?? metrics.names[0]
-
       let earlier = placed
       placed = [:]
+      guard let band = metrics.names.last(where: { $0.zoom <= zoom }) else {
+        return placed
+      }
+
       var boxes: [Box] = []
       let order =
-        busiestFirst.filter { earlier[$0] != nil } + busiestFirst.filter { earlier[$0] == nil }
-      for station in order where network.stations[station].lines.count >= band.minLines {
+        highestFirst.filter { earlier[$0] != nil } + highestFirst.filter { earlier[$0] == nil }
+      for station in order where network.stations[station].rank >= band.minRank {
         let sides = [earlier[station]].compactMap { $0 } + NameSide.allCases
         for side in sides {
           let size = sizes[station]

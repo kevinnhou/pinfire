@@ -43,13 +43,13 @@ export const PLAYBACK_METRICS: MapMetrics = {
 	// Where the rider gets on and off is always named, and other stops once
 	// there's room. Close in, the playback names them clear of the trains.
 	names: [
-		{ clearOfDots: false, gapAcross: 6, gapDown: 2, minLines: 2, zoom: 9 },
-		{ clearOfDots: true, gapAcross: 8, gapDown: 4, minLines: 1, zoom: 12 },
+		{ clearOfDots: false, gapAcross: 6, gapDown: 2, minRank: 2, zoom: 9 },
+		{ clearOfDots: true, gapAcross: 8, gapDown: 4, minRank: 1, zoom: 12 },
 		{
 			clearOfDots: true,
 			gapAcross: 0,
 			gapDown: 0,
-			minLines: 9,
+			minRank: 9,
 			zoom: NAMES_ZOOM,
 		},
 	],
@@ -124,7 +124,6 @@ export const playbackNetwork = ({
 	const stations = new Map<string, MapNetwork["stations"][number]>();
 	for (const [i, { line, route, stops }] of rides.entries()) {
 		for (const [n, { station }] of stops.entries()) {
-			const isUsed = n === 0 || n === stops.length - 1;
 			const bundle = [
 				{
 					at: route.stops[n],
@@ -133,15 +132,14 @@ export const playbackNetwork = ({
 				},
 			];
 			const known = stations.get(station);
+			const isUsed = n === 0 || n === stops.length - 1 || known?.isHub === true;
 			stations.set(station, {
 				bundles: [...(known?.bundles ?? []), bundle],
-				// Counts as a station with several lines, which the overlay makes
-				// stand out.
-				lines:
-					isUsed || (known && known.lines.length > 1)
-						? [taken(line), REST]
-						: [taken(line)],
+				hidesName: false,
+				isHub: isUsed,
+				line: taken(line),
 				name: stationName(station),
+				rank: isUsed ? 2 : 1,
 			});
 		}
 	}

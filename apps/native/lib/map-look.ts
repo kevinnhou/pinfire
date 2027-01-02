@@ -36,9 +36,9 @@ export const MAP_METRICS: MapMetrics = {
 	nameFontSize: 11,
 	nameMaxFontSize: 17,
 	names: [
-		{ clearOfDots: false, gapAcross: 14, gapDown: 8, minLines: 3, zoom: 9 },
-		{ clearOfDots: true, gapAcross: 8, gapDown: 4, minLines: 2, zoom: 12 },
-		{ clearOfDots: true, gapAcross: 3, gapDown: 1, minLines: 1, zoom: 13 },
+		{ clearOfDots: false, gapAcross: 14, gapDown: 8, minRank: 3, zoom: 9 },
+		{ clearOfDots: true, gapAcross: 8, gapDown: 4, minRank: 2, zoom: 12 },
+		{ clearOfDots: true, gapAcross: 3, gapDown: 1, minRank: 1, zoom: 13 },
 	],
 	ring: [
 		[9.5, 0.8],
