@@ -16,7 +16,7 @@ import {
 	canCatch,
 	checkChanges,
 	decide,
-	ENOUGH_AHEAD,
+	isFirstKnown,
 	searchFrom,
 	searchTrains,
 	stillAhead,
@@ -159,15 +159,16 @@ const findOwn = async (
 	if (
 		listed &&
 		isSameWay(listed, picked) &&
-		stillAhead(options, [listed]).length >= ENOUGH_AHEAD
+		isFirstKnown(stillAhead(options, [listed]), { found, options })
 	) {
 		return { after: [], train: listed };
 	}
 
-	const searching = searchFrom(at, query, (soFar) => {
+	const ahead = (soFar: Results) => {
 		const train = ownWith(soFar.found);
 		return stillAhead(soFar.options, train ? [train] : []);
-	});
+	};
+	const searching = searchFrom({ ahead, at, known: options }, query);
 	const search = await (listed
 		? searching.catch(ifSearchFails<Results>({ found: [], options: [] }))
 		: searching);

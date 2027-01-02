@@ -513,37 +513,59 @@ describe("how far it looks", () => {
 		["08:35", "09:15"],
 		["08:45", "09:25"],
 	].map(([departs, arrives]) => journey(ride(departs, arrives)));
-	/** A search can come back with only a couple. */
-	const inPairs = () =>
+	/** A search can come back with only a few. */
+	const inGroups = (size: number, journeys = trains) =>
 		vi.fn<Find>(async (search) => {
-			const few = await timetable(trains)(search);
-			return few.slice(0, 2);
+			const few = await timetable(journeys)(search);
+			return few.slice(0, size);
 		});
 
 	it("goes on until it's known which backup gets there first", async () => {
-		const own = await found(on(8 * 60 + 10, AROUND_EIGHT), inPairs());
+		const theirs = on(8 * 60 + 10, AROUND_EIGHT);
+		const listed = await found(theirs, inGroups(4));
+		expect(listed.backup?.departs).toBe(at("08:25"));
+		const own = await found(theirs, inGroups(2));
 		expect(own.journey.departs).toBe(at("08:10"));
 		expect(own.backup?.departs).toBe(at("08:25"));
 		const soon = trains.filter(({ departs }) => departs >= at("08:10"));
-		const suggested = await found(AROUND_EIGHT, async (search) => {
-			const few = await timetable(soon)(search);
-			return few.slice(0, 2);
-		});
+		const suggested = await found(AROUND_EIGHT, inGroups(2, soon));
 		expect(suggested.journey.departs).toBe(at("08:10"));
 		expect(suggested.backup?.departs).toBe(at("08:25"));
 	});
 
+	it("looks past any number of slow ones for a quicker one", async () => {
+		const slow = [10, 12, 14, 16, 18, 19].map((minute) =>
+			journey(ride(`08:${minute}`, `09:${minute}`))
+		);
+		const find = timetable([
+			journey(ride("08:00", "08:40")),
+			...slow,
+			journey(ride("08:20", "08:59")),
+		]);
+		const around = await found(AROUND_EIGHT, find);
+		expect(around.backup?.departs).toBe(at("08:20"));
+		const own = await found(on(8 * 60 + 10, AROUND_EIGHT), find);
+		expect(own.backup?.departs).toBe(at("08:20"));
+		// How quick one can be is known from the ones in time.
+		const by = tripFor("arrive-by", 8 * 60 + 50);
+		const settings = readSettings(null);
+		const planned = await planTrip(by, at("08:50"), settings, find);
+		assert(planned.pick !== "none");
+		expect(planned.journey.departs).toBe(at("08:00"));
+		expect(planned.backup?.departs).toBe(at("08:20"));
+	});
+
 	it("stops there, as each search keeps the rider waiting", async () => {
-		const suggested = inPairs();
+		// Even one as quick as these couldn't beat the 8:05.
+		const suggested = inGroups(2);
 		await found(AROUND_EIGHT, suggested);
-		expect(suggested).toHaveBeenCalledTimes(2);
-		// The two after it are already known.
-		const listed = inPairs();
+		expect(suggested).toHaveBeenCalledTimes(1);
+		const listed = vi.fn(timetable(trains));
 		await found(on(8 * 60 + 5, AROUND_EIGHT), listed);
-		expect(listed).toHaveBeenCalledTimes(2);
-		const missing = inPairs();
+		expect(listed).toHaveBeenCalledTimes(1);
+		const missing = inGroups(2);
 		await found(on(8 * 60 + 7, AROUND_EIGHT), missing);
-		expect(missing).toHaveBeenCalledTimes(3);
+		expect(missing).toHaveBeenCalledTimes(2);
 	});
 
 	it("gives up when the settings rule out one after another", async () => {
