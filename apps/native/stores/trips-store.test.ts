@@ -5,7 +5,7 @@ import { at, CHATSWOOD, HORNSBY, MARTIN_PLACE } from "../lib/trip/fixtures";
 
 const { alert, getItem, setItem } = vi.hoisted(() => ({
 	alert: vi.fn(),
-	getItem: vi.fn<() => string | null>(),
+	getItem: vi.fn<(key: string) => string | null>(),
 	setItem: vi.fn(),
 }));
 vi.mock("expo-secure-store", () => ({
@@ -81,6 +81,22 @@ it("keeps a trip until its train gets there, even through another save", async (
 	saveTrip(LUNCH, "late lunch");
 	expect(ids()).toEqual(["lunch", "late lunch"]);
 	expect(lastSaved().arrivals).toEqual({});
+});
+
+it("reads what an earlier version saved, and leaves it as it was", async () => {
+	const { when, ...stations } = TO_WORK;
+	const older = { trips: [{ ...when, ...stations, id: "work", usual: 480 }] };
+	vi.resetModules();
+	getItem.mockImplementation((key) =>
+		key === "trips" ? JSON.stringify(older) : null
+	);
+	const { deleteTrip, useTrips } = await import("./trips-store");
+	expect(useTrips.getState().trips).toMatchObject([
+		{ ...TO_WORK, train: { departs: 480 } },
+	]);
+	deleteTrip("work");
+	expect(setItem).toHaveBeenCalledOnce();
+	expect(setItem.mock.lastCall?.[0]).not.toBe("trips");
 });
 
 it("never erases a trip it can't read", async () => {

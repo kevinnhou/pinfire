@@ -12,7 +12,8 @@ const MOST_STOPS = 60;
 
 const { change, note, store } = createPhoneStore<Saved>({
 	failure: "Couldn't save your trips",
-	key: "trips",
+	key: "saved-trips",
+	olderKey: "trips",
 	read: readTrips,
 	toSave,
 });

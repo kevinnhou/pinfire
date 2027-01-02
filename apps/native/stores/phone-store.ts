@@ -10,6 +10,11 @@ interface Config<T> {
 	/** What to say when a change couldn't be saved. */
 	failure: string;
 	key: string;
+	/**
+	 * Where a version that saved it another way kept it. It's read until there's
+	 * something under `key`, and left as it is, for going back to that version.
+	 */
+	olderKey?: string;
 	/** Turns what was saved back into values, or gives the first ones. */
 	read: (saved: string | null) => T;
 	/** What to store. */
@@ -19,6 +24,7 @@ interface Config<T> {
 export const createPhoneStore = <T extends object>({
 	failure,
 	key,
+	olderKey,
 	read,
 	toSave = (values) => values,
 }: Config<T>) => {
@@ -27,7 +33,8 @@ export const createPhoneStore = <T extends object>({
 
 	const load = (): T => {
 		try {
-			const saved = read(SecureStore.getItem(key, OPTIONS));
+			const older = olderKey ? SecureStore.getItem(olderKey, OPTIONS) : null;
+			const saved = read(SecureStore.getItem(key, OPTIONS) ?? older);
 			isLoaded = true;
 			return saved;
 		} catch {
