@@ -2,43 +2,99 @@ import { MINUTE_MS } from "@pinfire/trips/sydney-time";
 import type { Trip, When } from "@pinfire/trips/trip";
 import { nextRun } from "@pinfire/trips/trip";
 import { z } from "zod";
+
 import { isStation } from "./station-index";
 
 /** A trip the rider has added. */
-export type SavedTrip = Trip & { id: string };
+export interface SavedTrip extends Trip {
+	id: string;
+	/**
+	 * When they added or last changed it. Trains that had gone by then were never
+	 * on offer, so they aren't suggested for it later either.
+	 */
+	since: number;
+}
+
+/** When a trip gets there, on one of the times it runs. */
+export interface Arrival {
+	arrives: number;
+	run: number;
+}
 
 /** What's kept on the phone. */
 export interface Saved {
+	/** By trip, for the last run a train was found for. */
+	arrivals: Record<string, Arrival>;
 	/** Where their last trips started and ended, the latest at the end. */
 	stops: string[];
 	trips: SavedTrip[];
+	/** Trips this version of the app can't read, for one that can. */
+	unread: unknown[];
 }
 
-const station = z.string().refine(isStation);
-const minuteOfDay = z
+const stationSchema = z.string().refine(isStation);
+const minuteSchema = z
 	.int()
 	.min(0)
 	.max(24 * 60 - 1);
 
-const tripSchema = z
+const goalSchema = z.object({
+	kind: z.literal(["arrive-by", "depart-around"]),
+	time: minuteSchema,
+});
+const whenSchema = z.union([
+	z.object({ date: z.iso.date(), goal: goalSchema }),
+	z.object({
+		days: z.array(z.literal([0, 1, 2, 3, 4, 5, 6])).min(1),
+		goal: goalSchema,
+	}),
+]);
+const trainSchema = z.object({
+	departs: minuteSchema,
+	rides: z.array(z.object({ from: z.string(), line: z.string() })),
+});
+
+const savedTripSchema = z.object({
+	from: stationSchema,
+	id: z.string(),
+	since: z.number(),
+	to: stationSchema,
+	train: trainSchema.optional().catch(undefined),
+	when: whenSchema,
+});
+
+/** How trips were kept until January 2027, with everything side by side. */
+const flatTripSchema = z
 	.object({
-		from: station,
-		goal: z.object({
-			kind: z.literal(["arrive-by", "depart-around"]),
-			time: minuteOfDay,
-		}),
+		from: stationSchema,
 		id: z.string(),
-		to: station,
-		usual: minuteOfDay.optional().catch(undefined),
+		to: stationSchema,
+		usual: minuteSchema.optional().catch(undefined),
 	})
-	.and(
-		z.union([
-			z.object({ date: z.iso.date() }),
-			z.object({ days: z.array(z.literal([0, 1, 2, 3, 4, 5, 6])).min(1) }),
-		])
+	.and(whenSchema)
+	.transform(
+		({ from, id, to, usual, ...rest }): SavedTrip => ({
+			from,
+			id,
+			since: 0,
+			to,
+			train: usual === undefined ? undefined : { departs: usual, rides: [] },
+			when: rest,
+		})
 	);
 
-/** Trips from storage. A damaged one doesn't take the others with it. */
+const tripSchema = z.union([savedTripSchema, flatTripSchema]);
+
+const list = z.array(z.unknown()).catch([]);
+const savedSchema = z.object({
+	arrivals: z
+		.record(z.string(), z.object({ arrives: z.number(), run: z.number() }))
+		.catch({}),
+	stops: list,
+	trips: list,
+});
+
+/** Trips from storage. One that can't be read doesn't take the others with it. */
 export const readTrips = (saved: string | null): Saved => {
 	let found: unknown;
 	try {
@@ -46,23 +102,55 @@ export const readTrips = (saved: string | null): Saved => {
 	} catch {
 		// Nothing saved yet, or it's damaged.
 	}
-	const list = z.array(z.unknown()).catch([]);
-	const { stops, trips } = z
-		.object({ stops: list, trips: list })
-		.catch({ stops: [], trips: [] })
+	const { arrivals, stops, trips } = savedSchema
+		.catch({ arrivals: {}, stops: [], trips: [] })
 		.parse(found);
+	const read = trips.map((trip) => tripSchema.safeParse(trip));
 	return {
-		stops: stops.flatMap((stop) => station.safeParse(stop).data ?? []),
-		trips: trips.flatMap((trip) => tripSchema.safeParse(trip).data ?? []),
+		arrivals,
+		stops: stops.flatMap((stop) => stationSchema.safeParse(stop).data ?? []),
+		trips: read.flatMap(({ data }) => data ?? []),
+		unread: trips.filter((_, index) => !read[index].success),
 	};
 };
 
-/** Around a time, the train can leave after it, so the trip isn't over yet. */
-const STILL_ON_MS = 30 * MINUTE_MS;
+/** What to store, with the trips it couldn't read put back among the rest. */
+export const toSave = ({ unread, trips, ...saved }: Saved) => ({
+	...saved,
+	trips: [...trips, ...unread],
+});
 
-/** The moment a trip is next for, or still on. Nothing once it's over. */
-export const currentRun = (when: When, now: number): number | undefined =>
-	nextRun(when, when.goal.kind === "depart-around" ? now - STILL_ON_MS : now);
+/**
+ * How long a trip around a time stays up when it's not known when its train gets
+ * there. The train can leave after the time.
+ */
+const STILL_ON_MS = 30 * MINUTE_MS;
+const DAY_MS = 24 * 60 * MINUTE_MS;
+
+/** A run is over once its train gets there, or its time if that's later. */
+const endOf = (when: When, run: number, arrival?: Arrival): number => {
+	if (arrival?.run === run) {
+		return Math.max(run, arrival.arrives);
+	}
+	return when.goal.kind === "depart-around" ? run + STILL_ON_MS : run;
+};
+
+/**
+ * The moment a trip is next for, or still on. Nothing once it's over. `arrival`
+ * is the last one known for it.
+ */
+export const currentRun = (
+	when: When,
+	now: number,
+	arrival?: Arrival
+): number | undefined => {
+	// From a day ago, as the last one may not be over.
+	let run = nextRun(when, now - DAY_MS);
+	while (run !== undefined && endOf(when, run, arrival) <= now) {
+		run = nextRun(when, run);
+	}
+	return run;
+};
 
 /** A trip and the moment it's next for. */
 export interface DueTrip {
@@ -78,10 +166,13 @@ export interface PickedTrip {
 }
 
 /** Trips in the order they come up, without the ones that are over. */
-export const inOrder = (trips: readonly SavedTrip[], now: number): DueTrip[] =>
+export const inOrder = (
+	{ arrivals, trips }: Pick<Saved, "arrivals" | "trips">,
+	now: number
+): DueTrip[] =>
 	trips
 		.flatMap((trip) => {
-			const run = currentRun(trip, now);
+			const run = currentRun(trip.when, now, arrivals[trip.id]);
 			return run === undefined ? [] : [{ run, trip }];
 		})
 		.sort((a, b) => a.run - b.run);
@@ -104,7 +195,7 @@ const POPULAR_COUNT = 5;
 
 /** The stations they use most, the most used first. */
 export const popularStops = (
-	{ stops, trips }: Saved,
+	{ stops, trips }: Pick<Saved, "stops" | "trips">,
 	except?: string
 ): string[] => {
 	const uses = new Map<string, number>();
@@ -114,10 +205,10 @@ export const popularStops = (
 	for (const stop of [...stops].reverse()) {
 		count(stop, 1);
 	}
-	for (const trip of trips) {
-		if ("days" in trip) {
-			count(trip.from, trip.days.length);
-			count(trip.to, trip.days.length);
+	for (const { from, to, when } of trips) {
+		if ("days" in when) {
+			count(from, when.days.length);
+			count(to, when.days.length);
 		}
 	}
 	const popular = [...uses]

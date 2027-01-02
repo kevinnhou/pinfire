@@ -35,7 +35,7 @@ import { TOP_COUNT, TopStations, topHeight } from "@/components/top-stations";
 import { STATION_DATA } from "@/data/stations.gen";
 import type { useCurrentPosition } from "@/hooks/use-current-position";
 import { allowJump, JUMPABLE } from "@/hooks/use-jumpable-scroll";
-import { missingStation } from "@/lib/draft";
+import { useStep } from "@/hooks/use-step";
 import type { Section } from "@/lib/station-sections";
 import {
 	MATCHES,
@@ -45,7 +45,7 @@ import {
 } from "@/lib/station-sections";
 import type { Station } from "@/lib/stations";
 import { byDistance, formatDistance } from "@/lib/stations";
-import { endDraft, pickStation, useDraft } from "@/stores/draft-store";
+import { endDraft, pickStation, useStage } from "@/stores/draft-store";
 import { clearSearch, useSearch } from "@/stores/search-store";
 import { useTrips } from "@/stores/trips-store";
 
@@ -66,9 +66,8 @@ const QUESTIONS = { from: "Where from?", to: "Where are you going?" };
 export function StationsHeader({ isSearchTab }: { isSearchTab: boolean }) {
 	const router = useRouter();
 	const ink = useThemeColor("foreground");
-	const draft = useDraft((s) => s.draft);
-	const step = missingStation(draft) ?? "to";
-	const question = QUESTIONS[step];
+	const isIdle = useStage(({ name }) => name === "idle");
+	const question = QUESTIONS[useStep()];
 
 	return (
 		<DrawerHeader>
@@ -88,7 +87,7 @@ export function StationsHeader({ isSearchTab }: { isSearchTab: boolean }) {
 					</View>
 				</Pressable>
 			)}
-			{draft ? (
+			{isIdle ? null : (
 				<Pressable
 					accessibilityLabel="Cancel"
 					accessibilityRole="button"
@@ -97,8 +96,8 @@ export function StationsHeader({ isSearchTab }: { isSearchTab: boolean }) {
 				>
 					<X color={ink} size={22} strokeWidth={1.75} />
 				</Pressable>
-			) : null}
-			{isSearchTab && !draft ? (
+			)}
+			{isSearchTab && isIdle ? (
 				<Link asChild href="/settings">
 					<Pressable
 						accessibilityLabel="Settings"
@@ -124,7 +123,7 @@ interface Props {
  * for the last one doesn't count.
  */
 export function StationList({ isSearchTab, location }: Props) {
-	const step = useDraft((s) => missingStation(s.draft)) ?? "to";
+	const step = useStep();
 	return (
 		<Stations
 			isSearchTab={isSearchTab}
@@ -152,9 +151,12 @@ function Stations({
 	const { fontScale } = useWindowDimensions();
 	const saved = useTrips();
 	/** The other end of the trip, which can't be this one too. */
-	const except = useDraft(({ draft }) =>
-		step === "to" ? draft?.from : draft?.to
-	);
+	const except = useStage((stage) => {
+		if (stage.name === "idle") {
+			return;
+		}
+		return step === "to" ? stage.draft.from : stage.draft.to;
+	});
 
 	const query = useSearch((s) => (isSearchTab ? s.typed : ""));
 	const position = location.status === "found" ? location.position : undefined;

@@ -1,12 +1,13 @@
 /** Works out which train a trip comes down to, from the timetable. */
 import { isKnown } from "@pinfire/trips/limits";
-import type { UsualTrain } from "@pinfire/trips/suggest";
-import { followUsual } from "@pinfire/trips/suggest";
+import type { Followed } from "@pinfire/trips/suggest";
+import { follow } from "@pinfire/trips/suggest";
 import { fromSydney, MINUTE_MS, toSydney } from "@pinfire/trips/sydney-time";
-import type { Trip } from "@pinfire/trips/trip";
+import type { Train, Trip } from "@pinfire/trips/trip";
 
-import { minuteOf } from "../clock";
+import { minuteOf, minuteOfDay } from "../clock";
 import type { Journey } from "../journey";
+import { ridesOf } from "../journey";
 import type { Settings } from "../settings";
 import { isStation } from "../station-index";
 import type { Find } from "./find-journeys";
@@ -22,21 +23,21 @@ import {
 } from "./options";
 
 /** The train to catch, and what the rider needs to know about it. */
-export interface Plan extends UsualTrain<Option> {
+export interface Plan extends Followed<Option> {
 	/** There's no backup because what leaves after it couldn't be looked up. */
 	backupIsUnchecked: boolean;
+	/** The train the rider picked doesn't run on this day. */
+	ownIsMissing: boolean;
 	/**
-	 * - `usual`: the train the rider always catches
+	 * - `own`: the train the rider picked
 	 * - `safe`: the one the app picked
 	 * - `too-late`: the first there is, as none gets in on time
 	 */
-	pick: "safe" | "too-late" | "usual";
+	pick: "own" | "safe" | "too-late";
 	/** The one they'd get without picking any. Nothing if a search for it failed. */
 	suggested?: Option;
 	/** The ones around it, one a minute, in order. */
 	trains: Option[];
-	/** The rider's usual train doesn't run on this day. */
-	usualIsMissing: boolean;
 }
 
 /** No train, and whether that's down to the rider's own settings. */
@@ -45,18 +46,35 @@ export interface NoPlan {
 	ruledOut: boolean;
 }
 
-export type PlannedTrip = Pick<Trip, "from" | "goal" | "to" | "usual">;
-
 const DAY_MINUTES = 24 * 60;
 /** How many trains to list before the safe one, and after it. */
 const LISTED = { after: 3, before: 2 };
 
 const byDeparture = (a: Journey, b: Journey) => a.departs - b.departs;
 
-/** The usual train's moment closest to the trip's time, such as 8:12 that day. */
-const momentOf = (usual: number, run: number) => {
+/** What to keep of a train the rider picks, to find it again on another day. */
+export const trainOf = ({ departs, legs }: Journey): Train => ({
+	departs: minuteOfDay(departs),
+	rides: ridesOf(legs).map(({ from, line }) => ({ from, line })),
+});
+
+/** Whether a journey takes the same services as a train, as far as that's known. */
+const isSameWay = ({ legs }: Journey, { rides }: Train): boolean => {
+	const taken = ridesOf(legs);
+	return (
+		rides.length === 0 ||
+		(rides.length === taken.length &&
+			rides.every(
+				({ from, line }, index) =>
+					from === taken[index].from && line === taken[index].line
+			))
+	);
+};
+
+/** A train's moment closest to the trip's time, such as 8:12 that day. */
+const momentOf = ({ departs }: Train, run: number) => {
 	const clock = toSydney(run) / MINUTE_MS;
-	const ahead = (((usual - clock) % DAY_MINUTES) + DAY_MINUTES) % DAY_MINUTES;
+	const ahead = (((departs - clock) % DAY_MINUTES) + DAY_MINUTES) % DAY_MINUTES;
 	const closest = ahead > DAY_MINUTES / 2 ? ahead - DAY_MINUTES : ahead;
 	// By the clock, as the night may have an hour more or less.
 	return fromSydney((clock + closest) * MINUTE_MS);
@@ -86,11 +104,11 @@ const listAround = (
 	);
 };
 
-/** With this many known after the usual train, its backup is there too. */
+/** With this many known after the rider's own train, its backup is there too. */
 const ENOUGH_AFTER = 2;
 
-/** The rider's usual train on the day. */
-interface Usual {
+/** The train the rider picked, on the day. */
+interface Own {
 	/** What leaves after it, past the options there already are. */
 	after: Option[];
 	/** What leaves after it couldn't be looked up. */
@@ -100,40 +118,47 @@ interface Usual {
 }
 
 /** Rejects if a failed search is why it can't be found. */
-const findUsual = async (
-	usual: number,
+const findOwn = async (
+	picked: Train,
 	{ found, options }: Results,
 	query: Query
-): Promise<Usual> => {
+): Promise<Own> => {
 	const { find, from, run, to } = query;
-	const at = momentOf(usual, run);
-	const leavesThen = ({ departs }: Journey) =>
-		minuteOf(departs) === minuteOf(at);
-	const listed = [...options].sort(byArrival).find(leavesThen);
-	const isAfter = ({ departs }: Journey) => minuteOf(departs) > minuteOf(at);
+	const at = momentOf(picked, run);
+	/** Another train can leave with it, so the one that goes the same way wins. */
+	const ownAmong = (trains: readonly Option[]) => {
+		const together = trains
+			.filter(({ departs }) => minuteOf(departs) === minuteOf(at))
+			.sort(byArrival);
+		return together.find((train) => isSameWay(train, picked)) ?? together[0];
+	};
+	// Their own may go past their settings, or leave far from the time they set.
+	const toOptions = (journeys: readonly Journey[]) =>
+		journeys.filter(({ legs }) => isKnown(legs, isStation)).map(toOption);
+
+	const known = [...options, ...toOptions(found)];
+	const listed: Option | undefined = ownAmong(known);
+	const after = options.filter(
+		({ departs }) => minuteOf(departs) > minuteOf(at)
+	);
 	// Picking a listed train doesn't keep the rider waiting.
-	if (listed && options.filter(isAfter).length >= ENOUGH_AFTER) {
+	if (listed && isSameWay(listed, picked) && after.length >= ENOUGH_AFTER) {
 		return { after: [], isCutShort: false, train: listed };
 	}
 
 	const [search] = await Promise.allSettled([
 		find({ at, from, kind: "depart-around", to }),
 	]);
-	const isCutShort = search.status === "rejected";
-	const later = isCutShort ? [] : search.value;
-	// Their own train may go past their settings, or leave at a time far from the
-	// one they set.
-	const train = [...found, ...later]
-		.filter(({ legs }) => isKnown(legs, isStation))
-		.sort(byArrival)
-		.find(leavesThen);
-	if (isCutShort && !train) {
-		throw search.reason;
+	if (search.status === "rejected") {
+		if (!listed) {
+			throw search.reason;
+		}
+		return { after: [], isCutShort: true, train: listed };
 	}
 	return {
-		after: optionsAmong(later, query),
-		isCutShort,
-		train: listed ?? (train && toOption(train)),
+		after: optionsAmong(search.value, query),
+		isCutShort: false,
+		train: ownAmong([...known, ...toOptions(search.value)]),
 	};
 };
 
@@ -158,45 +183,45 @@ const choose = async (
 
 /**
  * Searches as often as the trip needs: again just after the last train in time,
- * to see what missing it costs, from the rider's usual train, and from each
- * tight change that matters. Rejects with the reason if the timetable can't be
+ * to see what missing it costs, from the rider's own train, and from each tight
+ * change that matters. Rejects with the reason if the timetable can't be
  * reached. It never suggests a train that left before `earliest`.
  */
 export const planTrip = async (
-	{ from, goal: { kind }, to, usual }: PlannedTrip,
+	{ from, to, train, when }: Trip,
 	run: number,
 	settings: Settings,
 	find: Find,
 	earliest = 0
 ): Promise<NoPlan | Plan> => {
+	const { kind } = when.goal;
 	const query: Query = { earliest, find, from, kind, run, settings, to };
 	const results = await searchTrains(query);
-	const theirs =
-		usual === undefined ? null : await findUsual(usual, results, query);
+	const own = train && (await findOwn(train, results, query));
 
 	// Without a check, it can only say that there wasn't one.
-	const follow = (train: Option) =>
-		checkChanges(train, query).catch(() => train);
-	const following = theirs?.train && follow(theirs.train);
+	const check = (option: Option) =>
+		checkChanges(option, query).catch(() => option);
+	const checkingOwn = own?.train && check(own.train);
 	const choosing = choose(results, query);
 	// The rider still hears about their own train when nothing can be suggested.
-	const { options, pick, suggested }: Choice = following
-		? await choosing.catch(() => ({ options: results.options, pick: "usual" }))
+	const { options, pick, suggested }: Choice = checkingOwn
+		? await choosing.catch(() => ({ options: results.options, pick: "own" }))
 		: await choosing;
-	const followed = await (following ?? (suggested && follow(suggested)));
+	const followed = await (checkingOwn ?? (suggested && check(suggested)));
 	if (!followed) {
 		const ruledOut = results.found.some((journey) => canCatch(journey, query));
 		return { pick: "none", ruledOut };
 	}
 
-	const near = theirs ? [...options, ...theirs.after] : options;
-	const outlook = followUsual(followed, near, kind, run, settings);
+	const near = own ? [...options, ...own.after] : options;
+	const outlook = follow(followed, near, kind, run, settings);
 	return {
 		...outlook,
-		backupIsUnchecked: theirs?.isCutShort === true && !outlook.backup,
-		pick: theirs?.train ? "usual" : pick,
+		backupIsUnchecked: own?.isCutShort === true && !outlook.backup,
+		ownIsMissing: own !== undefined && !own.train,
+		pick: checkingOwn ? "own" : pick,
 		suggested,
 		trains: listAround(options, suggested ?? followed, followed),
-		usualIsMissing: theirs !== null && !theirs.train,
 	};
 };

@@ -31,7 +31,7 @@ const say = ({ now, run, search, travel, trip }: TripAnswer): Said => {
 	if (!search.planned) {
 		return { headline: "Finding trains", words: [] };
 	}
-	const { goal, plan } = search.planned;
+	const { plan, when } = search.planned;
 	if (plan.pick === "none") {
 		return {
 			headline: "No trains then",
@@ -53,7 +53,7 @@ const say = ({ now, run, search, travel, trip }: TripAnswer): Said => {
 	return {
 		headline: isNow ? "Leave now" : `Leave by ${clockTime(leaveBy)}`,
 		words: [
-			...planWords(plan, goal, search.planned.run),
+			...planWords(plan, when, search.planned.run),
 			...[breaksWords(plan), guess].filter(Boolean).map((text) => ({
 				text: ` ${text}`,
 			})),

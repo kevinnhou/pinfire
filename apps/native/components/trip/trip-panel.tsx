@@ -23,9 +23,8 @@ import { Answer } from "@/components/trip/answer";
 import { TimeEditor } from "@/components/trip/time-editor";
 import { TrainList } from "@/components/trip/train-list";
 import type { TripAnswer } from "@/hooks/use-active-trip";
-import { minuteOfDay } from "@/lib/clock";
-import type { Draft } from "@/lib/draft";
 import { stationName } from "@/lib/station-index";
+import { trainOf } from "@/lib/trip/plan";
 import { GOAL_NAMES, pickWords, whenWords } from "@/lib/trip/words";
 import { changeDraft, clearStation, endDraft } from "@/stores/draft-store";
 import { saveTrip } from "@/stores/trips-store";
@@ -117,14 +116,15 @@ function Row({ isDisabled = false, label, onPress, value }: RowProps) {
 
 interface Props {
 	answer: TripAnswer;
-	draft: Draft;
+	/** The trip being changed, if it isn't a new one. */
+	id?: string;
 	onHeight: (height: number) => void;
 }
 
 export function TripPanel({
 	answer: { now, run, search, trip },
 	answer,
-	draft: { id, when },
+	id,
 	onHeight,
 }: Props) {
 	const router = useRouter();
@@ -132,6 +132,7 @@ export function TripPanel({
 	const ink = useThemeColor("foreground");
 	const [open, setOpen] = useState<"time" | "train" | null>(null);
 	const close = () => setOpen(null);
+	const { when } = trip;
 
 	const { planned } = search;
 	const plan =
@@ -139,7 +140,7 @@ export function TripPanel({
 	// The last answer stays up while the next is found. Its trains are only right
 	// for the time they were found for.
 	const canPick =
-		plan !== undefined && planned?.goal === trip.goal && planned.run === run;
+		plan !== undefined && planned?.when === when && planned.run === run;
 	if (open === "train" && !canPick) {
 		setOpen(null);
 	}
@@ -150,18 +151,9 @@ export function TripPanel({
 	};
 	const changeWhen = (next: When) =>
 		// Another time is a new question, so it gets a new answer.
-		changeDraft({ usual: undefined, when: next });
+		changeDraft({ train: undefined, when: next });
 	const save = () => {
-		const shown = plan && !search.isSearching ? plan.journey : undefined;
-		const isSaved = saveTrip({
-			...trip,
-			id: id ?? String(Date.now()),
-			// On one day, the train they've just seen is the train they're taking.
-			usual:
-				trip.usual ??
-				("date" in trip && shown ? minuteOfDay(shown.departs) : undefined),
-		});
-		if (isSaved) {
+		if (saveTrip(trip, id)) {
 			Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 			endDraft();
 		}
@@ -255,9 +247,9 @@ export function TripPanel({
 						{open === "train" && planned && plan ? (
 							<TrainList
 								onDone={close}
-								onPick={({ departs }, isSuggested) => {
+								onPick={(option, isSuggested) => {
 									changeDraft({
-										usual: isSuggested ? undefined : minuteOfDay(departs),
+										train: isSuggested ? undefined : trainOf(option),
 									});
 									close();
 								}}

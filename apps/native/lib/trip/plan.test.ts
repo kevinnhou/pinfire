@@ -1,3 +1,4 @@
+import type { Goal, Trip } from "@pinfire/trips/trip";
 import { assert, describe, expect, it, vi } from "vitest";
 
 import { clockTime, minuteOfDay } from "../clock";
@@ -12,8 +13,7 @@ import {
 	ride,
 	timetable,
 } from "./fixtures";
-import type { PlannedTrip } from "./plan";
-import { planTrip } from "./plan";
+import { planTrip, trainOf } from "./plan";
 
 const QUARTER_HOURLY = [
 	["07:15", "07:55"],
@@ -27,23 +27,26 @@ const QUARTER_HOURLY = [
 	["09:15", "09:55"],
 ].map(([departs, arrives]) => journey(ride(departs, arrives)));
 
-const BY_NINE: PlannedTrip = {
+const tripFor = (kind: Goal["kind"], time: number): Trip => ({
 	from: HORNSBY,
-	goal: { kind: "arrive-by", time: 9 * 60 },
 	to: MARTIN_PLACE,
-};
-const AROUND_EIGHT: PlannedTrip = {
-	...BY_NINE,
-	goal: { kind: "depart-around", time: 8 * 60 },
-};
+	when: { date: "2027-01-04", goal: { kind, time } },
+});
+const BY_NINE = tripFor("arrive-by", 9 * 60);
+const AROUND_EIGHT = tripFor("depart-around", 8 * 60);
+/** With a train they picked, when it isn't known which way it went. */
+const on = (departs: number, trip = BY_NINE): Trip => ({
+	...trip,
+	train: { departs, rides: [] },
+});
 
 const plan = async (
-	trip: PlannedTrip,
+	trip: Trip,
 	find = timetable(QUARTER_HOURLY),
 	saved: object = {},
 	earliest?: number
 ) => {
-	const hour = `${String(trip.goal.time / 60).padStart(2, "0")}:00`;
+	const hour = `${String(trip.when.goal.time / 60).padStart(2, "0")}:00`;
 	const settings = readSettings(JSON.stringify(saved));
 	const planned = await planTrip(trip, at(hour), settings, find, earliest);
 	return planned;
@@ -76,10 +79,7 @@ describe("without a usual train", () => {
 	});
 
 	it("says which one it suggests, even when they pick another", async () => {
-		const { journey: theirs, suggested } = await found({
-			...BY_NINE,
-			usual: 7 * 60 + 45,
-		});
+		const { journey: theirs, suggested } = await found(on(7 * 60 + 45));
 		expect(theirs.departs).toBe(at("07:45"));
 		expect(suggested?.departs).toBe(at("08:00"));
 	});
@@ -176,10 +176,7 @@ describe("a tight change", () => {
 
 	it("is looked up for the train they follow, however late it gets in", async () => {
 		const usual = 8 * 60 + 25;
-		const planned = await found(
-			{ ...BY_NINE, usual },
-			timetable([...trains, ...metros])
-		);
+		const planned = await found(on(usual), timetable([...trains, ...metros]));
 		expect(planned.journey.arrivesIfChangeMissed).toBe(at("09:14"));
 		expect(planned.lateIfChangeMissed).toBe(14);
 	});
@@ -210,14 +207,14 @@ describe("a tight change", () => {
 			changing("07:30", "07:55", "07:58", "08:12"),
 		];
 		const find = vi.fn(timetable([...early, ...QUARTER_HOURLY.slice(2)]));
-		const searches = async (trip: PlannedTrip, saved?: object) => {
+		const searches = async (trip: Trip, saved?: object) => {
 			find.mockClear();
 			await found(trip, find, saved);
 			return find.mock.calls.filter(([{ from }]) => from === CHATSWOOD).length;
 		};
 		expect(await searches(BY_NINE)).toBe(0);
 		expect(await searches(BY_NINE, { backup: 45 })).toBe(1);
-		expect(await searches({ ...BY_NINE, usual: 7 * 60 + 30 })).toBe(1);
+		expect(await searches(on(7 * 60 + 30))).toBe(1);
 	});
 
 	it("is looked up around a time once being late is fine", async () => {
@@ -244,8 +241,8 @@ describe("a tight change", () => {
 				: timetabled(search);
 		await expect(plan(BY_NINE, find)).rejects.toThrow("Offline");
 
-		const planned = await found({ ...BY_NINE, usual: 8 * 60 + 5 }, find);
-		expect(planned.pick).toBe("usual");
+		const planned = await found(on(8 * 60 + 5), find);
+		expect(planned.pick).toBe("own");
 		expect(planned.lateIfChangeMissed).toBe("unchecked");
 		expect(planned.suggested).toBeUndefined();
 		expect(planned.trains).toContain(planned.journey);
@@ -254,10 +251,31 @@ describe("a tight change", () => {
 
 describe("with a usual train", () => {
 	it("follows it, even late, and lists it with the others", async () => {
-		const planned = await found({ ...BY_NINE, usual: 8 * 60 + 30 });
-		expect(planned.pick).toBe("usual");
+		const planned = await found(on(8 * 60 + 30));
+		expect(planned.pick).toBe("own");
 		expect(planned.minutesLate).toBe(10);
 		expect(planned.trains).toContain(planned.journey);
+	});
+
+	it("tells it from another that leaves in the same minute", async () => {
+		const direct = journey(ride("08:00", "08:40"));
+		const around = changing("08:00", "08:20", "08:30", "08:45");
+		const others = QUARTER_HOURLY.filter(
+			({ departs }) => departs !== at("08:00")
+		);
+		const find = timetable(
+			[...others, direct, around].sort((a, b) => a.departs - b.departs)
+		);
+		const picked = await found({ ...BY_NINE, train: trainOf(around) }, find);
+		expect(picked.journey.legs).toBe(around.legs);
+		expect(picked.ownIsMissing).toBe(false);
+		// Without its way, or when that isn't running, the time is what's known.
+		const byTime = await found(on(8 * 60), find);
+		expect(byTime.journey.legs).toBe(direct.legs);
+		const rides = [{ from: CHATSWOOD, line: "M1" }];
+		const train = { departs: 8 * 60, rides };
+		const closest = await found({ ...BY_NINE, train }, find);
+		expect(closest.journey.legs).toBe(direct.legs);
 	});
 
 	it("finds one far from the time they set", async () => {
@@ -267,7 +285,7 @@ describe("with a usual train", () => {
 		];
 		const usual = minuteOfDay(at("05:30"));
 		const planned = await found(
-			{ ...BY_NINE, usual },
+			on(usual),
 			timetable([...early, ...QUARTER_HOURLY])
 		);
 		expect(planned.journey.departs).toBe(at("05:30"));
@@ -278,7 +296,7 @@ describe("with a usual train", () => {
 	it("warns when it goes past their settings", async () => {
 		const intercity = journey(ride("08:05", "08:42", { mode: "intercity" }));
 		const planned = await found(
-			{ ...BY_NINE, usual: 8 * 60 + 5 },
+			on(8 * 60 + 5),
 			timetable([...QUARTER_HOURLY.slice(0, 4), intercity]),
 			{ intercity: false }
 		);
@@ -291,7 +309,7 @@ describe("with a usual train", () => {
 			journey(ride(`08:${minute}`, `09:${minute}`))
 		);
 		const planned = await found(
-			{ ...AROUND_EIGHT, usual: 8 * 60 + 40 },
+			on(8 * 60 + 40, AROUND_EIGHT),
 			timetable(often)
 		);
 		expect(planned.journey.departs).toBe(at("08:40"));
@@ -303,8 +321,8 @@ describe("with a usual train", () => {
 		await found(BY_NINE, find);
 		const before = find.mock.calls.map(([search]) => JSON.stringify(search));
 		find.mockClear();
-		const planned = await found({ ...BY_NINE, usual: 7 * 60 + 45 }, find);
-		expect(planned.pick).toBe("usual");
+		const planned = await found(on(7 * 60 + 45), find);
+		expect(planned.pick).toBe("own");
 		for (const [search] of find.mock.calls) {
 			expect(before).toContain(JSON.stringify(search));
 		}
@@ -319,11 +337,11 @@ describe("with a usual train", () => {
 				? Promise.reject(new Error("Offline"))
 				: timetabled(search);
 		const settings = { intercity: false };
-		const planned = await found({ ...BY_NINE, usual }, find, settings);
+		const planned = await found(on(usual), find, settings);
 		expect(planned.journey.departs).toBe(at("08:35"));
 		expect(planned.backupIsUnchecked).toBe(true);
 		// It can't say the train isn't running when it hasn't been able to look.
-		const gone = { ...BY_NINE, usual: 5 * 60 };
+		const gone = on(5 * 60);
 		const failing: typeof timetabled = (search) =>
 			search.at === at("05:00")
 				? Promise.reject(new Error("Offline"))
@@ -337,23 +355,19 @@ describe("with a usual train", () => {
 			search.kind === "depart-around"
 				? Promise.reject(new Error("Offline"))
 				: timetabled(search);
-		const planned = await found({ ...BY_NINE, usual: 8 * 60 }, find);
+		const planned = await found(on(8 * 60), find);
 		expect(planned.journey.departs).toBe(at("08:00"));
 		expect(planned.backup?.departs).toBe(at("08:15"));
 		expect(planned.suggested).toBeUndefined();
 		// The last one found has nothing known after it.
-		const last = await found({ ...BY_NINE, usual: 8 * 60 + 15 }, find);
+		const last = await found(on(8 * 60 + 15), find);
 		expect(last.backupIsUnchecked).toBe(true);
 		await expect(plan(BY_NINE, find)).rejects.toThrow("Offline");
 	});
 
 	it("is looked for by the clock on the night clocks change", async () => {
 		const find = vi.fn(timetable([]));
-		const trip: PlannedTrip = {
-			...BY_NINE,
-			goal: { kind: "arrive-by", time: 3 * 60 + 30 },
-			usual: 60 + 30,
-		};
+		const trip = on(60 + 30, tripFor("arrive-by", 3 * 60 + 30));
 		const run = Date.parse("2027-10-03T03:30:00+11:00");
 		await planTrip(trip, run, readSettings(null), find);
 		const times = find.mock.calls.map(([search]) => search.at);
@@ -361,8 +375,8 @@ describe("with a usual train", () => {
 	});
 
 	it("says so when it doesn't run that day", async () => {
-		const planned = await found({ ...BY_NINE, usual: 8 * 60 + 7 });
-		expect(planned.usualIsMissing).toBe(true);
+		const planned = await found(on(8 * 60 + 7));
+		expect(planned.ownIsMissing).toBe(true);
 		expect(planned.pick).toBe("safe");
 	});
 });

@@ -1,16 +1,16 @@
-import type { Goal } from "@pinfire/trips/trip";
+import type { Trip, When } from "@pinfire/trips/trip";
 import { useEffect, useMemo, useState } from "react";
 
 import { findJourneys } from "@/lib/trip/find-journeys";
-import type { NoPlan, Plan, PlannedTrip } from "@/lib/trip/plan";
+import type { NoPlan, Plan } from "@/lib/trip/plan";
 import { planTrip } from "@/lib/trip/plan";
 import { useSettings } from "@/stores/settings-store";
 
 /** A plan, with what it was worked out for. */
 export interface Planned {
-	goal: Goal;
 	plan: NoPlan | Plan;
 	run: number;
+	when: When;
 }
 
 export interface PlanSearch {
@@ -21,8 +21,7 @@ export interface PlanSearch {
 	retry: () => void;
 }
 
-const isSameWay = (a: PlannedTrip, b: PlannedTrip) =>
-	a.from === b.from && a.to === b.to;
+const isSameWay = (a: Trip, b: Trip) => a.from === b.from && a.to === b.to;
 
 /**
  * Keeps a plan up to date as the trip, the `run` it's for or the rider's
@@ -30,7 +29,7 @@ const isSameWay = (a: PlannedTrip, b: PlannedTrip) =>
  * train they may be on already.
  */
 export function usePlan(
-	trip: PlannedTrip | undefined,
+	trip: Trip | undefined,
 	run: number | undefined,
 	earliest?: number
 ): PlanSearch {
@@ -64,10 +63,10 @@ export function usePlan(
 					request.earliest
 				);
 				if (isWanted) {
-					const { goal } = request.trip;
+					const { when } = request.trip;
 					setAnswer({
 						hasFailed: false,
-						planned: { goal, plan, run: request.run },
+						planned: { plan, run: request.run, when },
 						request,
 					});
 				}

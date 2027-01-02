@@ -91,7 +91,7 @@ export function TripDrawer({ answer, others, shown: { run, trip } }: Props) {
 					className="text-foreground/70 font-body mt-1 text-[17px] leading-[23px] tracking-[-0.2px]"
 					maxFontSizeMultiplier={1.3}
 				>
-					{missWords(plan, planned.goal, planned.run)}
+					{missWords(plan, planned.when.goal, planned.run)}
 				</Text>
 			) : null}
 			<View className="mt-5">

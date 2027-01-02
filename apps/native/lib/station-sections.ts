@@ -37,7 +37,7 @@ interface Asked {
 	nearestFirst?: readonly StationDistance[];
 	/** What's typed. */
 	query: string;
-	saved: Saved;
+	saved: Pick<Saved, "stops" | "trips">;
 	/** The end of the trip they're picking. */
 	step: "from" | "to";
 	/** How many to offer first. */

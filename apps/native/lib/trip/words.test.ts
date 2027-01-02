@@ -1,3 +1,4 @@
+import type { When } from "@pinfire/trips/trip";
 import { assert, describe, expect, it } from "vitest";
 
 import { readSettings } from "../settings";
@@ -25,6 +26,8 @@ import {
 } from "./words";
 
 const BY_NINE = { kind: "arrive-by", time: 540 } as const;
+const MONDAY: When = { date: "2027-01-04", goal: BY_NINE };
+const WEEKDAYS: When = { days: [1, 2, 3, 4, 5], goal: BY_NINE };
 const AROUND_EIGHT = { kind: "depart-around", time: 480 } as const;
 const NINE = at("09:00");
 
@@ -32,10 +35,13 @@ const plain = (text: string) => text.replaceAll("\u00A0", " ");
 
 const planned = async (
 	times: readonly (readonly [string, string])[],
-	usual?: number
+	picked?: number,
+	when: When = MONDAY
 ) => {
+	const train =
+		picked === undefined ? undefined : { departs: picked, rides: [] };
 	const plan = await planTrip(
-		{ from: HORNSBY, goal: BY_NINE, to: MARTIN_PLACE, usual },
+		{ from: HORNSBY, to: MARTIN_PLACE, train, when },
 		NINE,
 		readSettings(null),
 		timetable(
@@ -49,7 +55,7 @@ const planned = async (
 		miss: plain(missWords(plan, BY_NINE, NINE)),
 		pick: pickWords(plan),
 		plan,
-		words: read(planWords(plan, BY_NINE, NINE)),
+		words: read(planWords(plan, when, NINE)),
 	};
 };
 
@@ -101,7 +107,11 @@ describe("a plan in words", () => {
 			"For the 8:30 from platform 3. In at 10:05, 1 h 5 min late."
 		);
 		const missing = await planned(trains, 8 * 60 + 15);
-		expect(missing.words).toContain("Your usual train doesn't run that day. ");
+		expect(missing.words).toContain(
+			"The train you picked doesn't run that day. "
+		);
+		const usual = await planned(trains, 8 * 60 + 15, WEEKDAYS);
+		expect(usual.words).toContain("Your usual train doesn't run that day. ");
 	});
 
 	it("says what a listed train means for the time set", async () => {
@@ -176,7 +186,7 @@ it("names the days", () => {
 });
 
 it("says which day a trip is for", () => {
-	const trip = { goal: BY_NINE, to: MARTIN_PLACE };
+	const trip = { to: MARTIN_PLACE, when: MONDAY };
 	const said = (now: number) => plain(tripWords(trip, NINE, now));
 	expect(said(at("07:00"))).toBe("Martin Place by 9:00 am");
 	expect(said(at("07:00") - 86_400_000)).toBe(
@@ -189,19 +199,17 @@ it("says which day a trip is for", () => {
 
 it("says when a trip is for, in full", () => {
 	const DAY = 86_400_000;
-	const once = { date: "2027-01-04", goal: BY_NINE };
 	const said = (daysAhead: number) =>
-		plain(whenWords(once, NINE, at("07:00") - daysAhead * DAY));
+		plain(whenWords(MONDAY, NINE, at("07:00") - daysAhead * DAY));
 	expect([0, 1, 2, 7].map(said)).toEqual([
 		"Today, 9:00 am",
 		"Tomorrow, 9:00 am",
 		"Monday, 9:00 am",
 		"Mon 4 Jan, 9:00 am",
 	]);
-	const weekly = { days: [1, 2, 3, 4, 5] as const, goal: BY_NINE };
-	expect(
-		plain(whenWords({ ...weekly, days: [...weekly.days] }, NINE, at("07:00")))
-	).toBe("Weekdays, 9:00 am");
+	expect(plain(whenWords(WEEKDAYS, NINE, at("07:00")))).toBe(
+		"Weekdays, 9:00 am"
+	);
 });
 
 it("writes lengths of time", () => {

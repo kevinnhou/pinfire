@@ -1,5 +1,5 @@
 import { arrivalIfChangeMissed, isWithin } from "@pinfire/trips/limits";
-import { followUsual, suggest } from "@pinfire/trips/suggest";
+import { follow, suggest } from "@pinfire/trips/suggest";
 import { assert, expect, it } from "vitest";
 
 import { lastOf } from "../last-of";
@@ -58,7 +58,7 @@ it("follows the usual train past the saved change time, with a warning", () => {
 	);
 	expect(choices).not.toContain(usual);
 	expect(
-		followUsual(usual, choices, "arrive-by", at("09:00:00"), settings)
+		follow(usual, choices, "arrive-by", at("09:00:00"), settings)
 	).toMatchObject({
 		backup: choices[0],
 		breaks: ["shortestChange"],

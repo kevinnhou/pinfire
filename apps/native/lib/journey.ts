@@ -27,3 +27,6 @@ export interface Journey {
 
 export const ridesOf = (legs: Journey["legs"]): Ride[] =>
 	legs.filter((leg) => leg.mode !== "walk");
+
+/** The first train of the way, which is how the rider knows it. */
+export const firstRide = (legs: Journey["legs"]): Ride => ridesOf(legs)[0];

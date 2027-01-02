@@ -1,91 +1,160 @@
+import type { Weekday, When } from "@pinfire/trips/trip";
 import { describe, expect, it } from "vitest";
 
 import { at, CHATSWOOD, HORNSBY, MARTIN_PLACE } from "./trip/fixtures";
-import type { PickedTrip, SavedTrip } from "./trips";
+import type { PickedTrip, Saved, SavedTrip } from "./trips";
 import {
 	currentRun,
 	inOrder,
 	popularStops,
 	readTrips,
 	shownTrip,
+	toSave,
 } from "./trips";
 
+const WEEKDAYS: Weekday[] = [1, 2, 3, 4, 5];
 const TO_WORK: SavedTrip = {
-	days: [1, 2, 3, 4, 5],
 	from: HORNSBY,
-	goal: { kind: "arrive-by", time: 540 },
 	id: "a",
+	since: at("07:00"),
 	to: MARTIN_PLACE,
-	usual: 492,
+	train: {
+		departs: 492,
+		rides: [
+			{ from: HORNSBY, line: "T1" },
+			{ from: CHATSWOOD, line: "M1" },
+		],
+	},
+	when: { days: WEEKDAYS, goal: { kind: "arrive-by", time: 540 } },
 };
 const HOME: SavedTrip = {
-	days: [1, 2, 3, 4, 5],
 	from: MARTIN_PLACE,
-	goal: { kind: "depart-around", time: 1050 },
 	id: "b",
+	since: at("07:00"),
 	to: HORNSBY,
+	when: { days: WEEKDAYS, goal: { kind: "depart-around", time: 1050 } },
 };
 const ONCE: SavedTrip = {
-	date: "2027-01-04",
 	from: HORNSBY,
-	goal: { kind: "arrive-by", time: 11 * 60 },
 	id: "c",
+	since: at("07:00"),
 	to: CHATSWOOD,
+	when: { date: "2027-01-04", goal: { kind: "arrive-by", time: 11 * 60 } },
 };
+const NOTHING: Saved = { arrivals: {}, stops: [], trips: [], unread: [] };
+const DAY_MS = 86_400_000;
+
+/** After closing the app and opening it again. */
+const reopened = (saved: Saved) => readTrips(JSON.stringify(toSave(saved)));
 
 it("reads back what was saved", () => {
-	const saved = { stops: [HORNSBY], trips: [TO_WORK, HOME, ONCE] };
-	expect(readTrips(JSON.stringify(saved))).toEqual(saved);
+	const saved = {
+		arrivals: { a: { arrives: at("09:10"), run: at("09:00") } },
+		stops: [HORNSBY],
+		trips: [TO_WORK, HOME, ONCE],
+		unread: [],
+	};
+	expect(reopened(saved)).toEqual(saved);
 });
 
-it("reads trips from before it kept their stations", () => {
-	const saved = JSON.stringify({ trips: [TO_WORK] });
-	expect(readTrips(saved)).toEqual({ stops: [], trips: [TO_WORK] });
+it("reads trips from before the time had a place of its own", () => {
+	const { days, goal } = { days: WEEKDAYS, goal: TO_WORK.when.goal };
+	const weekly = { days, from: HORNSBY, goal, id: "a", to: MARTIN_PLACE };
+	const once = { ...weekly, date: "2027-01-04", days: undefined, id: "c" };
+	const trips = [{ ...weekly, usual: 492 }, once];
+	const now = { from: HORNSBY, since: 0, to: MARTIN_PLACE };
+	expect(readTrips(JSON.stringify({ trips }))).toEqual({
+		...NOTHING,
+		trips: [
+			{
+				...now,
+				id: "a",
+				train: { departs: 492, rides: [] },
+				when: { days, goal },
+			},
+			{ ...now, id: "c", when: { date: "2027-01-04", goal } },
+		],
+	});
 });
 
-it("keeps the good trips beside a damaged one", () => {
+it("keeps what it can't read, without letting it near the good trips", () => {
 	const damaged = [
-		{ ...TO_WORK, days: [] },
+		{ ...TO_WORK, when: { ...TO_WORK.when, days: [] } },
 		{ ...TO_WORK, from: "nowhere" },
-		{ ...ONCE, date: "4 January" },
-		{ ...TO_WORK, goal: { kind: "arrive-by", time: 1440 } },
+		{ ...ONCE, when: { ...ONCE.when, date: "4 January" } },
+		{
+			...HOME,
+			when: { ...HOME.when, goal: { kind: "arrive-by", time: 1440 } },
+		},
 		null,
 	];
-	const saved = { stops: ["nowhere", HORNSBY], trips: [...damaged, HOME] };
-	expect(readTrips(JSON.stringify(saved))).toEqual({
-		stops: [HORNSBY],
-		trips: [HOME],
-	});
+	const file = { stops: ["nowhere", HORNSBY], trips: [...damaged, HOME] };
+	const saved = readTrips(JSON.stringify(file));
+	expect(saved).toMatchObject({ stops: [HORNSBY], trips: [HOME] });
+	expect(reopened({ ...saved, trips: [] }).unread).toEqual(damaged);
 	for (const nothing of [null, "", "{", "[]", '{"trips":1}']) {
-		expect(readTrips(nothing)).toEqual({ stops: [], trips: [] });
+		expect(readTrips(nothing)).toEqual(NOTHING);
 	}
 });
 
-it("keeps a trip but not a damaged usual train", () => {
-	const saved = JSON.stringify({ trips: [{ ...TO_WORK, usual: "8:12" }] });
-	expect(readTrips(saved).trips).toEqual([{ ...TO_WORK, usual: undefined }]);
+it("keeps a trip but not a damaged train", () => {
+	const trips = [{ ...TO_WORK, train: { departs: "8:12" } }];
+	expect(readTrips(JSON.stringify({ trips })).trips).toEqual([
+		{ ...TO_WORK, train: undefined },
+	]);
 });
 
-it("moves on once a trip is over", () => {
-	const morning = at("08:59");
-	expect(currentRun(TO_WORK, morning)).toBe(at("09:00"));
-	expect(currentRun(TO_WORK, at("09:00"))).toBe(at("09:00") + 86_400_000);
-	// The train around 5:30 may not have left yet.
-	expect(currentRun(HOME, at("17:45"))).toBe(at("17:30"));
-	expect(currentRun(HOME, at("18:00"))).toBe(at("17:30") + 86_400_000);
-});
+describe("when a trip is over", () => {
+	it("is at its time, until it's known when its train gets there", () => {
+		const { when } = TO_WORK;
+		expect(currentRun(when, at("08:59"))).toBe(at("09:00"));
+		expect(currentRun(when, at("09:00"))).toBe(at("09:00") + DAY_MS);
+	});
 
-it("drops a trip for one day once it's over", () => {
-	expect(currentRun(ONCE, at("10:59"))).toBe(at("11:00"));
-	expect(currentRun(ONCE, at("11:00"))).toBeUndefined();
-	const shown = (time: string) =>
-		inOrder([TO_WORK, HOME, ONCE], at(time)).map(({ trip }) => trip);
-	expect(shown("10:00")).toEqual([ONCE, HOME, TO_WORK]);
-	expect(shown("12:00")).toEqual([HOME, TO_WORK]);
+	it("is when its train gets there, if that's later", () => {
+		const late = { arrives: at("09:10"), run: at("09:00") };
+		const { when } = TO_WORK;
+		expect(currentRun(when, at("09:09"), late)).toBe(at("09:00"));
+		expect(currentRun(when, at("09:10"), late)).toBe(at("09:00") + DAY_MS);
+		const early = { arrives: at("08:40"), run: at("09:00") };
+		expect(currentRun(when, at("08:59"), early)).toBe(at("09:00"));
+		// The one for yesterday says nothing about today.
+		const old = { arrives: late.arrives - DAY_MS, run: late.run - DAY_MS };
+		expect(currentRun(when, at("09:00"), old)).toBe(at("09:00") + DAY_MS);
+	});
+
+	it("allows for a train that leaves after the time set", () => {
+		const { when } = HOME;
+		expect(currentRun(when, at("17:45"))).toBe(at("17:30"));
+		expect(currentRun(when, at("18:00"))).toBe(at("17:30") + DAY_MS);
+		const arrival = { arrives: at("18:14"), run: at("17:30") };
+		expect(currentRun(when, at("18:13"), arrival)).toBe(at("17:30"));
+	});
+
+	it("still counts after midnight", () => {
+		const when: When = { days: [1], goal: { kind: "arrive-by", time: 1430 } };
+		const arrival = { arrives: at("00:20") + DAY_MS, run: at("23:50") };
+		const next = at("23:50") + 7 * DAY_MS;
+		expect(currentRun(when, at("00:10") + DAY_MS, arrival)).toBe(at("23:50"));
+		expect(currentRun(when, at("00:20") + DAY_MS, arrival)).toBe(next);
+	});
+
+	it("is for good, on a single day", () => {
+		expect(currentRun(ONCE.when, at("10:59"))).toBe(at("11:00"));
+		expect(currentRun(ONCE.when, at("11:00"))).toBeUndefined();
+		const trips = [TO_WORK, HOME, ONCE];
+		const shown = (time: string, arrivals = {}) =>
+			inOrder({ arrivals, trips }, at(time)).map(({ trip }) => trip);
+		expect(shown("10:00")).toEqual([ONCE, HOME, TO_WORK]);
+		expect(shown("11:05")).toEqual([HOME, TO_WORK]);
+		const late = { c: { arrives: at("11:08"), run: at("11:00") } };
+		expect(shown("11:05", late)).toEqual([ONCE, HOME, TO_WORK]);
+	});
 });
 
 const shownAt = (time: string, picked: PickedTrip | null = null) =>
-	shownTrip(inOrder([TO_WORK, HOME], at(time)), picked)?.trip;
+	shownTrip(inOrder({ arrivals: {}, trips: [TO_WORK, HOME] }, at(time)), picked)
+		?.trip;
 
 it("shows the trip that comes up first", () => {
 	expect(shownAt("07:00")).toBe(TO_WORK);
@@ -100,7 +169,7 @@ it("keeps to the trip they switched to until the one due has passed", () => {
 	expect(shownAt("09:00", home)).toBe(HOME);
 	expect(shownAt("20:00", home)).toBe(TO_WORK);
 	// Yesterday's pick says nothing about today.
-	const work = { id: TO_WORK.id, insteadOf: at("17:30") - 86_400_000 };
+	const work = { id: TO_WORK.id, insteadOf: at("17:30") - DAY_MS };
 	expect(shownAt("10:00", work)).toBe(HOME);
 });
 

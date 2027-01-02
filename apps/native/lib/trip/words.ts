@@ -1,11 +1,11 @@
 /** What the app says about a trip. */
 import { tightChanges } from "@pinfire/trips/limits";
-import { MINUTE_MS, toSydney } from "@pinfire/trips/sydney-time";
+import { toSydney } from "@pinfire/trips/sydney-time";
 import type { Goal, Trip, Weekday, When } from "@pinfire/trips/trip";
 
-import { clockTime, minutesBetween, pickedTime } from "../clock";
+import { clockTime, dayOf, minutesBetween, pickedTime } from "../clock";
 import type { Journey, Ride } from "../journey";
-import { ridesOf } from "../journey";
+import { firstRide, ridesOf } from "../journey";
 import { stationName } from "../station-index";
 import type { Option } from "./options";
 import type { Plan } from "./plan";
@@ -79,10 +79,8 @@ export const daysWords = (days: readonly Weekday[]): string => {
 export const stationsWords = ({ from, to }: Pick<Trip, "from" | "to">) =>
 	`${stationName(from)} to ${stationName(to)}`;
 
-const DAY_MS = 24 * HOUR * MINUTE_MS;
 const WEEK_DAYS = 7;
 const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
-const dayOf = (at: number) => Math.floor(toSydney(at) / DAY_MS);
 
 /** Such as "Tomorrow", "Saturday" or "Sat 16 Jan". */
 const dayWords = (at: number, now: number): string => {
@@ -101,7 +99,7 @@ export const whenWords = (when: When, run: number, now: number): string =>
 
 /** Such as "Tomorrow, Martin Place by 9:00 am". */
 export const tripWords = (
-	{ goal, to }: Pick<Trip, "goal" | "to">,
+	{ to, when: { goal } }: Pick<Trip, "to" | "when">,
 	run: number,
 	now: number
 ): string => {
@@ -121,7 +119,7 @@ const platformWords = (ride: Ride, start: string) =>
 
 /** How a train is named: by when it leaves. */
 export const trainTime = ({ legs }: Pick<Journey, "legs">): string =>
-	clockTime(ridesOf(legs)[0].departs);
+	clockTime(firstRide(legs).departs);
 
 const landing = (arrives: number, { kind }: Goal, run: number): Words[] => {
 	const time = strong(clockTime(arrives));
@@ -143,12 +141,12 @@ const landing = (arrives: number, { kind }: Goal, run: number): Words[] => {
 
 /** What a plan comes down to, under the time to leave. */
 export const planWords = (
-	{ journey, pick, usualIsMissing }: Plan,
-	goal: Goal,
+	{ journey, ownIsMissing, pick }: Plan,
+	when: When,
 	run: number
 ): Words[] => {
 	const { arrives, legs } = journey;
-	const [ride] = ridesOf(legs);
+	const ride = firstRide(legs);
 	const platform = platformWords(ride, legs[0].from);
 	if (pick === "too-late") {
 		return [
@@ -160,13 +158,17 @@ export const planWords = (
 		];
 	}
 	return [
-		...(usualIsMissing
-			? [plain("Your usual train doesn't run that day. ")]
+		...(ownIsMissing
+			? [
+					plain(
+						`${"days" in when ? "Your usual train" : "The train you picked"} doesn't run that day. `
+					),
+				]
 			: []),
 		plain("For the "),
 		strong(trainTime(journey)),
 		plain(` from ${platform}. `),
-		...landing(arrives, goal, run),
+		...landing(arrives, when.goal, run),
 		plain("."),
 	];
 };

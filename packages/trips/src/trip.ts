@@ -12,32 +12,46 @@ export interface Goal {
 	time: number;
 }
 
-/** A trip on a single day. */
+/** On a single day. */
 export interface Once {
 	/** The day the goal's time falls on in Sydney, such as 2027-01-04. */
 	date: string;
+	goal: Goal;
 }
 
-/** A trip that comes round every week. */
+/** Every week. */
 export interface Weekly {
 	/** The days the goal's time falls on. */
 	days: Weekday[];
+	goal: Goal;
 }
 
 /** When a trip is for. */
-export type When = { goal: Goal } & (Once | Weekly);
+export type When = Once | Weekly;
 
-export type Trip = When & {
+/** A train the rider picked, as they'd know it again on another day. */
+export interface Train {
+	/** Minutes after midnight in Sydney. */
+	departs: number;
+	/**
+	 * The services on the way and where they get on each, in order. Another train
+	 * can leave at the same time and go a different way. Empty if it isn't known.
+	 */
+	rides: { from: string; line: string }[];
+}
+
+export interface Trip {
 	/** TfNSW stop ID. */
 	from: string;
 	/** TfNSW stop ID. */
 	to: string;
 	/**
-	 * When the train they always catch leaves, in minutes after midnight in
-	 * Sydney. Without one, they get a suggestion.
+	 * The one they catch: every time for a weekly trip, or on the day for a single
+	 * one. Without it, they get a suggestion.
 	 */
-	usual?: number;
-};
+	train?: Train;
+	when: When;
+}
 
 /** The next moment a trip's goal comes round, unless that was the last. */
 export const nextRun = (when: When, now: number): number | undefined => {

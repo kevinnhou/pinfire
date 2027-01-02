@@ -77,7 +77,8 @@ export interface Unchecked<T> {
 	unchecked: T[];
 }
 
-export interface UsualTrain<T> extends Outlook<T> {
+/** What the rider needs to know about the train they're on. */
+export interface Followed<T> extends Outlook<T> {
 	/** The rider's settings it goes past, to warn them about. */
 	breaks: (keyof Limits | "early")[];
 	/**
@@ -183,8 +184,8 @@ const outlookOf = <T extends Times>(
 
 /**
  * The best journey for a goal at a given moment, and what the rider needs to
- * know about it. Nothing if no journey meets the goal. For a rider with a usual
- * train, use `followUsual`.
+ * know about it. Nothing if no journey meets the goal. For a train the rider
+ * picked, use `follow`.
  *
  * Arriving by a time, a journey must arrive by then. Departing around a time,
  * it must leave no more than `early` minutes before it. One that's soon
@@ -281,34 +282,34 @@ export const suggest = <T extends Times>(
 };
 
 /**
- * What the rider needs to know about the train they usually catch. It's theirs,
- * so it's followed even if it gets in late or goes past their settings. When it's
- * late, `suggest` finds what to offer instead.
+ * What the rider needs to know about a train, such as the one they usually catch.
+ * Their own is followed even if it gets in late or goes past their settings. When
+ * it's late, `suggest` finds what to offer instead.
  *
  * It needn't be among `journeys`, which are the ones within their limits.
  */
-export const followUsual = <T extends Times>(
-	usual: T,
+export const follow = <T extends Times>(
+	train: T,
 	journeys: readonly T[],
 	kind: Goal["kind"],
 	at: number,
 	settings: Limits & Options
-): UsualTrain<T> => {
+): Followed<T> => {
 	const { early = PREFERENCES.early.standard } = settings;
-	const target = kind === "arrive-by" ? at : usual.arrives;
-	const breaks: UsualTrain<T>["breaks"] = brokenLimits(usual.legs, settings);
-	if (kind === "depart-around" && leaving(usual) < at / MINUTE_MS - early) {
+	const target = kind === "arrive-by" ? at : train.arrives;
+	const breaks: Followed<T>["breaks"] = brokenLimits(train.legs, settings);
+	if (kind === "depart-around" && leaving(train) < at / MINUTE_MS - early) {
 		breaks.push("early");
 	}
-	const { arrivesIfChangeMissed } = usual;
+	const { arrivesIfChangeMissed } = train;
 	const lateAfterChange =
 		arrivesIfChangeMissed === null
 			? null
 			: clockLateBy(arrivesIfChangeMissed, target);
 	return {
-		...outlookOf(usual, [...journeys].sort(soonest), target, settings),
+		...outlookOf(train, [...journeys].sort(soonest), target, settings),
 		breaks,
-		lateIfChangeMissed: isUnchecked(usual) ? "unchecked" : lateAfterChange,
-		minutesLate: clockLateBy(usual.arrives, target),
+		lateIfChangeMissed: isUnchecked(train) ? "unchecked" : lateAfterChange,
+		minutesLate: clockLateBy(train.arrives, target),
 	};
 };

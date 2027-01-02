@@ -2,14 +2,12 @@ import type { When } from "@pinfire/trips/trip";
 import { describe, expect, it } from "vitest";
 
 import {
-	draftOf,
-	missingStation,
 	movedTo,
 	newDraft,
+	stageOf,
 	swapped,
 	toggleDay,
 	toggleRepeat,
-	tripOf,
 } from "./draft";
 import { at, HORNSBY, journey, MARTIN_PLACE, ride } from "./trip/fixtures";
 
@@ -31,30 +29,31 @@ describe("a new trip", () => {
 
 	it("asks where to first, then where from", () => {
 		const draft = newDraft(NINE);
-		expect(missingStation(null)).toBe("to");
-		expect(missingStation(draft)).toBe("to");
-		expect(missingStation({ ...draft, to: MARTIN_PLACE })).toBe("from");
-		expect(tripOf({ ...draft, to: MARTIN_PLACE })).toBeUndefined();
-		const whole = { ...draft, from: HORNSBY, to: MARTIN_PLACE };
-		expect(missingStation(whole)).toBeNull();
-		expect(tripOf(whole)).toMatchObject({
-			...draft.when,
-			from: HORNSBY,
-			to: MARTIN_PLACE,
+		expect(stageOf(null)).toEqual({ name: "idle" });
+		expect(stageOf(draft)).toMatchObject({ missing: "to", name: "picking" });
+		expect(stageOf({ ...draft, to: MARTIN_PLACE })).toMatchObject({
+			missing: "from",
+			name: "picking",
+		});
+		const ends = { from: HORNSBY, to: MARTIN_PLACE };
+		expect(stageOf({ ...draft, ...ends })).toMatchObject({
+			name: "planning",
+			trip: { ...draft, ...ends },
 		});
 	});
 });
 
-it("changes a saved trip without losing any of it", () => {
-	const saved = {
-		...MONDAY,
+it("takes everything there is to a trip along with its draft", () => {
+	const trip = {
 		from: HORNSBY,
-		id: "a",
+		// Nothing here knows about this one.
+		note: "Window seat",
 		to: MARTIN_PLACE,
-		usual: 492,
+		train: { departs: 492, rides: [] },
+		when: MONDAY,
 	};
-	const draft = draftOf(saved);
-	expect({ ...tripOf(draft), id: draft.id }).toEqual(saved);
+	const draft = { ...trip, id: "a" };
+	expect(stageOf(draft)).toEqual({ draft, name: "planning", trip });
 });
 
 it("moves a single day's trip to another day, but keeps a weekly one's days", () => {
@@ -66,6 +65,27 @@ it("moves a single day's trip to another day, but keeps a weekly one's days", ()
 	expect(movedTo({ days: [1, 3], goal: BY_NINE }, later)).toEqual({
 		days: [1, 3],
 		goal: { kind: "arrive-by", time: 620 },
+	});
+});
+
+it("moves a weekly trip's days when its train crosses midnight", () => {
+	const late = at("23:15");
+	const night = { kind: "arrive-by", time: 15 } as const;
+	const train = journey(ride("23:40", "23:59"));
+	const around = swapped(
+		{ days: [2, 0], goal: night },
+		late + 3_600_000,
+		train
+	);
+	expect(around).toEqual({
+		days: [1, 6],
+		goal: { kind: "depart-around", time: 23 * 60 + 40 },
+	});
+	const overnight = { arrives: late + 2_700_000, departs: late, legs: [] };
+	const goal = { kind: "depart-around", time: 23 * 60 + 15 } as const;
+	expect(swapped({ days: [5, 6], goal }, late, overnight)).toEqual({
+		days: [6, 0],
+		goal: { kind: "arrive-by", time: 0 },
 	});
 });
 

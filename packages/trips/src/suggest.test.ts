@@ -3,7 +3,7 @@ import { assert, describe, expect, expectTypeOf, it } from "vitest";
 import mornings from "../fixtures/weekday-mornings.json";
 import type { Leg } from "./limits";
 import type { Preferences } from "./suggest";
-import { followUsual, PREFERENCES, suggest } from "./suggest";
+import { follow, PREFERENCES, suggest } from "./suggest";
 import { MINUTE_MS } from "./sydney-time";
 
 const at = (time: string) => Date.parse(`2027-01-04T${time}:00+11:00`);
@@ -459,7 +459,7 @@ describe("the train they usually catch", () => {
 
 	it("is followed over a safer one", () => {
 		expect(pick(all, "arrive-by", NINE)?.journey).toBe(safe);
-		expect(followUsual(usual, all, "arrive-by", NINE, SETTINGS)).toEqual({
+		expect(follow(usual, all, "arrive-by", NINE, SETTINGS)).toEqual({
 			backup: after,
 			breaks: [],
 			journey: usual,
@@ -471,7 +471,7 @@ describe("the train they usually catch", () => {
 	});
 
 	it("is still followed when it gets in late", () => {
-		expect(followUsual(after, all, "arrive-by", NINE, SETTINGS)).toMatchObject({
+		expect(follow(after, all, "arrive-by", NINE, SETTINGS)).toMatchObject({
 			journey: after,
 			minutesLate: 15,
 			spare: 10,
@@ -481,21 +481,22 @@ describe("the train they usually catch", () => {
 	it("isn't late by seconds the rider can't see", () => {
 		const arriving = (seconds: number) => {
 			const train = { ...usual, arrives: NINE + seconds * 1000 };
-			return followUsual(train, all, "arrive-by", NINE, SETTINGS);
+			return follow(train, all, "arrive-by", NINE, SETTINGS);
 		};
 		expect(arriving(59).minutesLate).toBe(0);
 		expect(arriving(60).minutesLate).toBe(1);
 	});
 
 	it("is never late when departing around a time", () => {
-		expect(
-			followUsual(usual, all, "depart-around", EIGHT, SETTINGS)
-		).toMatchObject({ lateIfMissed: 16, minutesLate: 0 });
+		expect(follow(usual, all, "depart-around", EIGHT, SETTINGS)).toMatchObject({
+			lateIfMissed: 16,
+			minutesLate: 0,
+		});
 	});
 
 	it("says when it leaves earlier than they like, only around a time", () => {
 		const breaks = (departs: string, kind: "arrive-by" | "depart-around") =>
-			followUsual(journey(departs, "08:25"), all, kind, EIGHT, SETTINGS).breaks;
+			follow(journey(departs, "08:25"), all, kind, EIGHT, SETTINGS).breaks;
 		expect(breaks("07:55", "depart-around")).toEqual([]);
 		expect(breaks("07:54", "depart-around")).toEqual(["early"]);
 		expect(breaks("07:54", "arrive-by")).toEqual([]);
@@ -508,8 +509,7 @@ describe("the train they usually catch", () => {
 				{ ...journey("08:48", "08:59"), from: "b", mode: "metro", to: "c" },
 			];
 			const train = { ...usual, arrivesIfChangeMissed, legs };
-			return followUsual(train, all, "arrive-by", NINE, SETTINGS)
-				.lateIfChangeMissed;
+			return follow(train, all, "arrive-by", NINE, SETTINGS).lateIfChangeMissed;
 		};
 		expect(change(at("09:40") + 30_000)).toBe(40);
 		expect(change(at("08:59"))).toBe(0);
@@ -519,7 +519,7 @@ describe("the train they usually catch", () => {
 
 	it("allows extra time when missing it costs a lot", () => {
 		const settings = { ...SETTINGS, extra: 15 };
-		const found = followUsual(usual, [usual], "arrive-by", NINE, settings);
+		const found = follow(usual, [usual], "arrive-by", NINE, settings);
 		expect(found).toMatchObject({
 			lateIfMissed: Number.POSITIVE_INFINITY,
 			spare: 15,

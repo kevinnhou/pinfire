@@ -127,7 +127,10 @@ export function TrainList({
 	onDone,
 	onPick,
 	plan,
-	planned: { goal, run },
+	planned: {
+		run,
+		when: { goal },
+	},
 }: Props) {
 	return (
 		<View className="flex-1">
