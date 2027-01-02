@@ -1,7 +1,8 @@
+import type { Journey } from "@pinfire/trips/journey";
 import { MINUTE_MS } from "@pinfire/trips/sydney-time";
 import type { Trip } from "@pinfire/trips/trip";
 import { act } from "react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
 import {
 	comeBack,
@@ -208,4 +209,31 @@ it("leaves nothing running once it's gone", async () => {
 	await comeBack();
 	expect(plan.all).toHaveLength(ran);
 	expect(findJourneys).toHaveBeenCalledTimes(searches);
+});
+
+it("shows a mistake in the app to whoever's working on it", async () => {
+	const report = vi.spyOn(console, "error").mockReturnValue();
+	onTestFinished(() => report.mockRestore());
+	const mistake = new TypeError("Not a function");
+	findJourneys.mockRejectedValue(mistake);
+	const plan = await start();
+	expect(report).toHaveBeenCalledExactlyOnceWith(mistake);
+	expect(plan.latest()).toMatchObject({
+		failure: "timetable",
+		isSearching: false,
+	});
+});
+
+it("stops searching for a plan that's been replaced", async () => {
+	const report = vi.spyOn(console, "error").mockReturnValue();
+	onTestFinished(() => report.mockRestore());
+	const { promise, resolve } = Promise.withResolvers<Journey[]>();
+	findJourneys.mockReturnValueOnce(promise);
+	const plan = await start();
+	await plan.render({ minute: at("07:31"), planned: { ...TRIP } });
+	const searches = findJourneys.mock.calls.length;
+	await settled(() => resolve([]));
+	expect(findJourneys).toHaveBeenCalledTimes(searches);
+	expect(plan.latest().current?.plan.pick).toBe("safe");
+	expect(report).not.toHaveBeenCalled();
 });

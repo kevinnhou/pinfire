@@ -23,8 +23,13 @@ const lookUp = async (request: Request, find: Find): Promise<Outcome> => {
 			request,
 		};
 	} catch (error) {
-		const failure = error instanceof SearchError ? error.failure : "timetable";
-		return { askedAt, failure, request };
+		if (error instanceof SearchError) {
+			return { askedAt, failure: error.failure, request };
+		}
+		// A mistake in the app. All the rider can do is try again, but it should show
+		// while it's being worked on.
+		console.error(error);
+		return { askedAt, failure: "timetable", request };
 	}
 };
 
@@ -59,11 +64,9 @@ export function usePlan(
 			return;
 		}
 		let isWanted = true;
-		// One that's been replaced has no more searches to make.
+		// One that's been replaced never hears back, so it goes no further.
 		const find: Find = (search) =>
-			isWanted
-				? findJourneys(search)
-				: Promise.reject(new Error("This plan has been replaced"));
+			isWanted ? findJourneys(search) : new Promise(() => undefined);
 		const work = async () => {
 			const outcome = await lookUp(request, find);
 			if (isWanted) {
