@@ -179,7 +179,6 @@ describe("a tight change", () => {
 		const usual = 8 * 60 + 25;
 		const planned = await found(on(usual), timetable([...trains, ...metros]));
 		expect(planned.journey.arrivesIfChangeMissed).toBe(at("09:14"));
-		expect(planned.lateIfChangeMissed).toBe(14);
 	});
 
 	it("keeps what missing each one means apart", async () => {
@@ -228,7 +227,7 @@ describe("a tight change", () => {
 
 		const planned = await found(on(8 * 60 + 5), find);
 		expect(planned.pick).toBe("own");
-		expect(planned.lateIfChangeMissed).toBe("unchecked");
+		expect(planned.journey.arrivesIfChangeMissed).toBeNull();
 		expect(planned.suggested).toBeUndefined();
 		expect(planned.trains).toContain(planned.journey);
 	});

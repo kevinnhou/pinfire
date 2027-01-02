@@ -1,7 +1,6 @@
 import { assert, describe, expect, expectTypeOf, it } from "vitest";
 
 import mornings from "../fixtures/weekday-mornings.json";
-import type { Leg } from "./limits";
 import type { Preferences } from "./suggest";
 import { follow, PREFERENCES, suggest } from "./suggest";
 import { MINUTE_MS } from "./sydney-time";
@@ -466,7 +465,6 @@ describe("the train they usually catch", () => {
 			backup: after,
 			breaks: [],
 			journey: usual,
-			lateIfChangeMissed: null,
 			lateIfMissed: 15,
 			minutesLate: 0,
 			spare: 2,
@@ -503,21 +501,6 @@ describe("the train they usually catch", () => {
 		expect(breaks("07:55", "depart-around")).toEqual([]);
 		expect(breaks("07:54", "depart-around")).toEqual(["early"]);
 		expect(breaks("07:54", "arrive-by")).toEqual([]);
-	});
-
-	it("says what missing a tight change costs, or that nobody has checked", () => {
-		const change = (arrivesIfChangeMissed: number | null) => {
-			const legs: Leg[] = [
-				{ ...journey("08:30", "08:45"), from: "a", mode: "train", to: "b" },
-				{ ...journey("08:48", "08:59"), from: "b", mode: "metro", to: "c" },
-			];
-			const train = { ...usual, arrivesIfChangeMissed, legs };
-			return follow(train, all, "arrive-by", NINE, SETTINGS).lateIfChangeMissed;
-		};
-		expect(change(at("09:40") + 30_000)).toBe(40);
-		expect(change(at("08:59"))).toBe(0);
-		expect(change(Number.POSITIVE_INFINITY)).toBe(Number.POSITIVE_INFINITY);
-		expect(change(null)).toBe("unchecked");
 	});
 
 	it("allows extra time when missing it costs a lot", () => {

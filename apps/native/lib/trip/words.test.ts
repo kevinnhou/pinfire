@@ -21,6 +21,7 @@ import {
 	pickWords,
 	planWords,
 	rideWords,
+	tightChangeWords,
 	tripWords,
 	whenWords,
 } from "./words";
@@ -69,7 +70,7 @@ describe("a plan in words", () => {
 			"For the 8:04 from platform 3. Arriving at 8:44, 16 min early."
 		);
 		expect(pick).toBe("The 8:04, suggested");
-		expect(miss).toBe("Miss it and the 8:12 gets you there at 8:48.");
+		expect(miss).toBe("Miss the 8:04 and the 8:12 gets you there at 8:48.");
 	});
 
 	it("says right on the time within its minute, never on time", async () => {
@@ -81,13 +82,13 @@ describe("a plan in words", () => {
 			8 * 60 + 20
 		);
 		expect(words).toBe("For the 8:20 from platform 3. Arriving right on 9:00.");
-		expect(miss).toBe("Nothing leaves after it.");
+		expect(miss).toBe("Nothing leaves after the 8:20.");
 		const safe = await planned([
 			["08:10", "08:50"],
 			["08:20", "09:00:48"],
 		]);
 		expect(safe.miss).toBe(
-			"Miss it and the 8:20 gets you there right on 9:00."
+			"Miss the 8:10 and the 8:20 gets you there right on 9:00."
 		);
 	});
 
@@ -103,7 +104,7 @@ describe("a plan in words", () => {
 		const { pick, words } = await planned([["08:20", "09:00:48"]]);
 		expect(pick).toBe("The 8:20");
 		expect(words).toBe(
-			"The 8:20 from platform 3 is the first there, arriving right on 9:00."
+			"The first is the 8:20 from platform 3, arriving right on 9:00."
 		);
 	});
 
@@ -115,7 +116,7 @@ describe("a plan in words", () => {
 		const missAt = async (time: string) =>
 			(await planned(trains, 8 * 60 + 4, { now: at(time) })).miss;
 		expect(await missAt("08:04")).toBe(
-			"Miss it and the 8:12 gets you there at 8:48."
+			"Miss the 8:04 and the 8:12 gets you there at 8:48."
 		);
 		expect(await missAt("08:05")).toBe(
 			"Missed it? The 8:12 gets you there at 8:48."
@@ -133,9 +134,9 @@ describe("a plan in words", () => {
 				NINE,
 				at("07:00")
 			);
-		expect(miss(false)).toBe("Couldn't check what leaves after it.");
+		expect(miss(false)).toBe("Couldn't check what leaves after the 8:20.");
 		expect(miss(true)).toBe(
-			"Couldn't check what leaves after it, so this allows extra time."
+			"Couldn't check what leaves after the 8:20, so this allows extra time."
 		);
 	});
 
@@ -150,9 +151,7 @@ describe("a plan in words", () => {
 			"For the 8:30 from platform 3. Arriving at 10:05, 1 h 5 min late."
 		);
 		const missing = await planned(trains, 8 * 60 + 15);
-		expect(missing.words).toContain(
-			"The train you picked doesn't run that day. "
-		);
+		expect(missing.words).toContain("Your train doesn't run that day. ");
 		const usual = await planned(trains, 8 * 60 + 15, { when: WEEKDAYS });
 		expect(usual.words).toContain("Your usual train doesn't run that day. ");
 	});
@@ -188,7 +187,7 @@ it("describes a tight change, checked or not", () => {
 	const option = withArrival(at("08:52"));
 	expect(changeWords(option, "206710").map(plain)).toEqual([
 		"3 min to change",
-		"Miss it, arrive at 8:52",
+		"Miss it and arrive at 8:52",
 	]);
 	const last = withArrival(Number.POSITIVE_INFINITY);
 	expect(changeWords(last, "206710")[1]).toBe("Nothing after it");
@@ -199,6 +198,20 @@ it("describes a tight change, checked or not", () => {
 	};
 	expect(changeWords(unchecked, "206710")[1]).toBe("Missing it isn't checked");
 	expect(changeWords(option, HORNSBY)).toEqual([]);
+
+	const sentence = (of: typeof option | typeof unchecked, run = NINE) =>
+		plain(tightChangeWords(of, BY_NINE, run, at("07:00")));
+	const change = "Only 3 min to change at Chatswood";
+	expect(sentence(option)).toBe(
+		`${change}. If you miss it, the next one gets you there at 8:52.`
+	);
+	expect(sentence(option, at("08:40"))).toBe(
+		`${change}. If you miss it, the next one gets you there 12 min late.`
+	);
+	expect(sentence(last)).toBe(`${change}, with nothing after it.`);
+	expect(sentence(unchecked)).toBe(
+		`${change}. Couldn't check what comes after it.`
+	);
 });
 
 it("says how long a ride is and where it changes", () => {

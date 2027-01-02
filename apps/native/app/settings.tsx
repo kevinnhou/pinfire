@@ -54,7 +54,7 @@ export default function SettingsScreen() {
 					detail={
 						settings.travel === "set"
 							? undefined
-							: "Used until an hour before you leave, and whenever your location doesn't help"
+							: "Used until an hour before you leave, or if your location can't be used"
 					}
 					onChange={(travelTime) => changeSettings({ travelTime })}
 					value={settings.travelTime}

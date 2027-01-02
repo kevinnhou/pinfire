@@ -63,7 +63,6 @@ it("follows the usual train past the saved change time, with a warning", () => {
 		backup: choices[0],
 		breaks: ["shortestChange"],
 		journey: usual,
-		lateIfChangeMissed: 0,
 		minutesLate: 0,
 	});
 });

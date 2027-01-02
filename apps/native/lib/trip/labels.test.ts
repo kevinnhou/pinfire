@@ -41,7 +41,7 @@ it("says when and where to get on, change and get off", () => {
 	const labels = routeLabels(journey, rides);
 	expect(labels.map(({ time }) => time)).toEqual(["7:49", "8:30", "8:32"]);
 	expect(labels[1].lines.map((text) => text.replaceAll("\u00A0", " "))).toEqual(
-		["Central, platform 16", "3 min to change", "Miss it, arrive at 8:52"]
+		["Central, platform 16", "3 min to change", "Miss it and arrive at 8:52"]
 	);
 
 	const spots = routeSpots(rides);
@@ -136,7 +136,7 @@ it("leaves out a change with no room, but never an end", () => {
 				spot,
 				`Station ${index}`,
 				"4 min to change",
-				"Miss it, arrive at 8:52"
+				"Miss it and arrive at 8:52"
 			)
 		),
 		crowded,

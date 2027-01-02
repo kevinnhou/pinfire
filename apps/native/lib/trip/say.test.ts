@@ -5,6 +5,8 @@ import { planSettings, readSettings } from "../settings";
 import { planIn } from "./answer";
 import {
 	at,
+	CHATSWOOD,
+	changing,
 	HORNSBY,
 	journey,
 	MARTIN_PLACE,
@@ -59,8 +61,25 @@ it("says when to leave, then that it's time, then that the train has left", asyn
 	]);
 	expect(await saidAt("08:40")).toEqual([
 		"The 8:00 has left",
-		"It was due there at 8:40.",
+		"It was due at Martin Place at 8:40.",
 	]);
+});
+
+it("warns about a tight change until it's behind them", async () => {
+	const missed = journey(
+		ride("08:32", "08:44", { from: CHATSWOOD, line: "M1", mode: "metro" })
+	);
+	const find = timetable([
+		changing("08:00", "08:20", "08:22", "08:34"),
+		missed,
+	]);
+	const change =
+		"Only 2 min to change at Chatswood. If you miss it, the next one gets you there at 8:44.";
+	expect((await saidAt("07:30", { estimate: 15 }, find))[1]).toBe(
+		`For the 8:00 from platform 3. Arriving at 8:34, 26 min early. ${change}`
+	);
+	expect((await saidAt("08:22", {}, find))[1]).toContain(change);
+	expect((await saidAt("08:23", {}, find))[1]).not.toContain("change");
 });
 
 it("says how long it allows when it can't tell", async () => {
@@ -75,7 +94,8 @@ it("keeps the answer beside a failure to check it again", async () => {
 		failure: "network",
 	});
 	expect(headline).toBe("Leave by 7:43");
-	expect(words.endsWith(" Last checked at 7:41.")).toBe(true);
+	const since = " Last checked at 7:41. Check your network, then try again.";
+	expect(words.endsWith(since)).toBe(true);
 });
 
 it("says what's wrong when there's no answer", async () => {

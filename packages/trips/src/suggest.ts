@@ -83,11 +83,6 @@ export interface Unchecked<T> {
 export interface Followed<T> extends Outlook<T> {
 	/** The rider's settings it goes past, to warn them about. */
 	breaks: (keyof Limits | "early")[];
-	/**
-	 * How late they'd be if they miss a tight change, in minutes. Infinity if
-	 * nothing gets them there. Null if no change is that tight.
-	 */
-	lateIfChangeMissed: number | "unchecked" | null;
 	/** How late it gets in. */
 	minutesLate: number;
 }
@@ -304,15 +299,9 @@ export const follow = <T extends Times>(
 	if (kind === "depart-around" && leaving(train) < at / MINUTE_MS - early) {
 		breaks.push("early");
 	}
-	const { arrivesIfChangeMissed } = train;
-	const lateAfterChange =
-		arrivesIfChangeMissed === null
-			? null
-			: clockLateBy(arrivesIfChangeMissed, target);
 	return {
 		...outlookOf(train, [...journeys].sort(soonest), target, settings),
 		breaks,
-		lateIfChangeMissed: isUnchecked(train) ? "unchecked" : lateAfterChange,
 		minutesLate: clockLateBy(train.arrives, target),
 	};
 };
