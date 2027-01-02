@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { STATION_DATA } from "../../data/stations.gen";
+import type { Ride } from "../journey";
 import { lastOf } from "../last-of";
 import { between } from "../track";
 import { MORNINGS } from "./fixtures";
-import type { Ride } from "./morning";
 import type { Route } from "./route";
 import { RUN_ON_METRES, routeOf } from "./route";
 

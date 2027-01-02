@@ -7,7 +7,7 @@ import {
 	SwitchSetting,
 } from "@/components/setting-row";
 import { MINUTES, TRAVEL_TIME } from "@/lib/settings";
-import { useSettings } from "@/stores/settings-store";
+import { changeSettings, useSettings } from "@/stores/settings-store";
 
 const TRAVEL = [
 	{ label: "Walk", value: "walk" },
@@ -29,7 +29,7 @@ const APPEARANCE = [
 
 /** Every setting in one plain list. Groups come once the product settles. */
 export default function SettingsScreen() {
-	const { change, ...settings } = useSettings();
+	const settings = useSettings();
 
 	return (
 		<ScrollView
@@ -45,14 +45,14 @@ export default function SettingsScreen() {
 							: "Walk and Drive send your location to Apple Maps to work out the time. It never goes to PINFIRE's server."
 					}
 					label="Getting to your station"
-					onChange={(travel) => change({ travel })}
+					onChange={(travel) => changeSettings({ travel })}
 					options={TRAVEL}
 					value={settings.travel}
 				/>
 				{settings.travel === "set" ? (
 					<MinutesSetting
 						{...TRAVEL_TIME}
-						onChange={(travelTime) => change({ travelTime })}
+						onChange={(travelTime) => changeSettings({ travelTime })}
 						value={settings.travelTime}
 					/>
 				) : null}
@@ -60,32 +60,32 @@ export default function SettingsScreen() {
 					<MinutesSetting
 						{...setting}
 						key={name}
-						onChange={(value) => change({ [name]: value })}
+						onChange={(value) => changeSettings({ [name]: value })}
 						value={settings[name]}
 					/>
 				))}
 				<SwitchSetting
 					detail="Central Coast, Blue Mountains and South Coast lines"
 					label="Intercity trains"
-					onChange={(intercity) => change({ intercity })}
+					onChange={(intercity) => changeSettings({ intercity })}
 					value={settings.intercity}
 				/>
 				<SwitchSetting
 					detail="Tell me even when I don't need to do anything"
 					label="Small delays"
-					onChange={(smallDelays) => change({ smallDelays })}
+					onChange={(smallDelays) => changeSettings({ smallDelays })}
 					value={settings.smallDelays}
 				/>
 				<ChoiceSetting
 					detail="How fast your trip plays on the map"
 					label="Playback speed"
-					onChange={(playbackSpeed) => change({ playbackSpeed })}
+					onChange={(playbackSpeed) => changeSettings({ playbackSpeed })}
 					options={PLAYBACK_SPEED}
 					value={settings.playbackSpeed}
 				/>
 				<ChoiceSetting
 					label="Appearance"
-					onChange={(appearance) => change({ appearance })}
+					onChange={(appearance) => changeSettings({ appearance })}
 					options={APPEARANCE}
 					value={settings.appearance}
 				/>

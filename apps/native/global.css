@@ -80,3 +80,11 @@
 		var(--surface-clear) 100%
 	);
 }
+
+/* Keeps words readable over the map's own, without an edge around them. */
+@utility map-glow {
+	--map-glow: color-mix(in srgb, var(--surface) 50%, transparent);
+	background-color: var(--map-glow);
+	border-radius: 12px;
+	box-shadow: 0 0 10px 4px var(--map-glow);
+}

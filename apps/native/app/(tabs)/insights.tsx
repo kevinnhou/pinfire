@@ -1,5 +1,4 @@
-import { EmptyTab } from "@/components/empty-tab";
-
+/** Its drawer comes from `MapTabs`. */
 export default function InsightsScreen() {
-	return <EmptyTab title="Insights" />;
+	return null;
 }

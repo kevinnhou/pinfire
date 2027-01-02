@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import type { Trip, Weekday } from "./trip";
+import type { Weekday, When } from "./trip";
 import { nextRun } from "./trip";
 
 const WEEKDAYS: Weekday[] = [1, 2, 3, 4, 5];
-const at = (days: Weekday[], time: number): Pick<Trip, "days" | "goal"> => ({
+const at = (days: Weekday[], time: number): When => ({
 	days,
 	goal: { kind: "arrive-by", time },
 });
@@ -55,5 +55,16 @@ describe("nextRun", () => {
 		expect(nextRun(at([], NINE), sydney("2027-01-04T08:00:00"))).toBe(
 			undefined
 		);
+	});
+
+	it("runs once on a single day", () => {
+		const once: When = {
+			date: "2027-01-09",
+			goal: { kind: "arrive-by", time: NINE },
+		};
+		const run = sydney("2027-01-09T09:00:00");
+		expect(nextRun(once, sydney("2027-01-04T10:00:00"))).toBe(run);
+		expect(nextRun(once, run - 1)).toBe(run);
+		expect(nextRun(once, run)).toBe(undefined);
 	});
 });

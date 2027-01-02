@@ -73,7 +73,7 @@ export const lineColour = (line: string, theme: Theme): string =>
 	MAP_PALETTES[theme].lines[line] ?? MAP_PALETTES[theme].name;
 
 export const playbackPalette = (
-	{ legs }: Morning,
+	{ legs }: Pick<Morning, "legs">,
 	theme: Theme
 ): MapPalette => {
 	const { name, ...palette } = MAP_PALETTES[theme];
@@ -111,7 +111,7 @@ const toChanges = (points: readonly Vec[]): number[] => {
 export const playbackNetwork = ({
 	legs,
 	missedInView,
-}: TracedMorning): MapNetwork => {
+}: Pick<TracedMorning, "legs" | "missedInView">): MapNetwork => {
 	const rides = legs.filter((leg) => leg.mode !== "walk");
 	const lines = new Set(rides.map(({ line }) => line));
 	const rest = NETWORK.paths

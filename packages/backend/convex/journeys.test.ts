@@ -58,12 +58,12 @@ const viaChatswood = {
 };
 
 /** Runs the action against a made-up Trip Planner. */
-const findWhen = (answer: () => Response) => {
+const findWhen = (answer: () => Response, time = at("09:00:00")) => {
 	const request = vi.fn(async (_url: string, _init: RequestInit) => answer());
 	vi.stubGlobal("fetch", request);
 	vi.stubEnv("TFNSW_API_KEY", "secret");
 	const found = convexTest(schema, modules).action(api.journeys.find, {
-		at: at("09:00:00"),
+		at: time,
 		from: HORNSBY,
 		kind: "arrive-by",
 		to: MARTIN_PLACE,
@@ -136,6 +136,14 @@ describe("finding journeys", () => {
 		const [journey] = structuredClone(hornsbyToMartinPlace.journeys).slice(-1);
 		journey.legs = journey.legs.slice(-1);
 		const { found } = findWhen(() => Response.json({ journeys: [journey] }));
+		expect(await found).toEqual([]);
+	});
+
+	it("leaves out other days, which it gives when there are no trains", async () => {
+		const { found } = findWhen(
+			() => Response.json(hornsbyToMartinPlace),
+			at("09:00:00") + 3 * 24 * 60 * 60_000
+		);
 		expect(await found).toEqual([]);
 	});
 

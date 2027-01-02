@@ -2,8 +2,9 @@
 
 import { tightChanges } from "@pinfire/trips/limits";
 import { clockTime, minutesBetween } from "../clock";
+import type { Ride } from "../journey";
 import { lastOf } from "../last-of";
-import type { Morning, Ride } from "./morning";
+import type { Morning } from "./morning";
 import { stationName } from "./stations";
 import type { Phase, Timeline } from "./timeline";
 import { SET_OFF_SECONDS } from "./timeline";

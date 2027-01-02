@@ -10,9 +10,33 @@ export const minuteOf = (at: number): number => {
 export const minutesBetween = (from: number, to: number): number =>
 	minuteOf(to) - minuteOf(from);
 
-/** What Sydney's clocks show, such as 7:50. */
-export const clockTime = (at: number): string => {
-	const clock = new Date(toSydney(minuteOf(at) * MINUTE_MS));
-	const hour = (clock.getUTCHours() + 11) % 12;
-	return `${hour + 1}:${String(clock.getUTCMinutes()).padStart(2, "0")}`;
+let is24Hour = false;
+
+/** Follows the phone's 24-Hour Time setting. For launch, before any time shows. */
+export const setClock = (clock: { is24Hour: boolean }): void => {
+	({ is24Hour } = clock);
 };
+
+/** Minutes after midnight as the phone's clock shows them: 7:50, or 07:50. */
+export const timeOfDay = (minutes: number): string => {
+	const hour = Math.floor(minutes / 60);
+	const shown = is24Hour
+		? String(hour).padStart(2, "0")
+		: ((hour + 11) % 12) + 1;
+	return `${shown}:${String(minutes % 60).padStart(2, "0")}`;
+};
+
+/** With am or pm if the clock needs it, for when the rider picks a time. */
+export const pickedTime = (minutes: number): string => {
+	const time = timeOfDay(minutes);
+	return is24Hour ? time : `${time}\u00A0${minutes < 12 * 60 ? "am" : "pm"}`;
+};
+
+/** How many minutes after midnight it is in Sydney. */
+export const minuteOfDay = (at: number): number => {
+	const clock = new Date(toSydney(minuteOf(at) * MINUTE_MS));
+	return clock.getUTCHours() * 60 + clock.getUTCMinutes();
+};
+
+/** The time in Sydney, such as 7:50. */
+export const clockTime = (at: number): string => timeOfDay(minuteOfDay(at));

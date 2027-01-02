@@ -1,14 +1,20 @@
 import { STATION_DATA } from "../../data/stations.gen";
+import type { Station } from "../stations";
 
-const NAMES = new Map(STATION_DATA.stations.map(({ id, name }) => [id, name]));
+const STATIONS = new Map(
+	STATION_DATA.stations.map((station) => [station.id, station])
+);
 
-export const isStation = (id: string): boolean => NAMES.has(id);
+export const isStation = (id: string): boolean => STATIONS.has(id);
 
 /** Throws if the app doesn't know the station. */
-export const stationName = (id: string): string => {
-	const name = NAMES.get(id);
-	if (name === undefined) {
+export const stationOf = (id: string): Station => {
+	const station = STATIONS.get(id);
+	if (!station) {
 		throw new Error(`No station ${id}`);
 	}
-	return name;
+	return station;
 };
+
+/** Throws if the app doesn't know the station. */
+export const stationName = (id: string): string => stationOf(id).name;

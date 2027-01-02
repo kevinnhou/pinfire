@@ -1,20 +1,5 @@
 /** What a playback shows: the trip a rider makes, and the train they miss. */
-import type { Leg } from "@pinfire/trips/limits";
-import type { Position } from "../stations";
-
-export interface Ride extends Leg {
-	line: string;
-	mode: "intercity" | "metro" | "train";
-	platform: string;
-	/** Everywhere it stops, from getting on to getting off. */
-	stops: readonly { arrives: number; departs: number; station: string }[];
-}
-
-/** Between two stations, on the way. */
-export interface Walk extends Leg {
-	mode: "walk";
-	path: readonly Position[];
-}
+import type { Ride, Walk } from "../journey";
 
 /** All times are in epoch milliseconds. */
 export interface Morning {

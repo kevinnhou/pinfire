@@ -3,9 +3,10 @@ const NARROW_LETTER = 0.34;
 const OTHER_LETTER = 0.62;
 const NARROW = /[Ifijlrt-]/u;
 
-const wordWidth = (word: string): number => {
+/** About how wide some text is, as a share of its type size. */
+export const textWidth = (text: string): number => {
 	let width = 0;
-	for (const letter of word) {
+	for (const letter of text) {
 		width += NARROW.test(letter) ? NARROW_LETTER : OTHER_LETTER;
 	}
 	return width;
@@ -20,6 +21,6 @@ export function wrappedNameSize(
 	width: number,
 	largest: number
 ): number {
-	const widest = Math.max(...name.split(" ").map(wordWidth));
+	const widest = Math.max(...name.split(" ").map(textWidth));
 	return Math.min(largest, width / widest);
 }
