@@ -185,11 +185,33 @@ const searchArrivingBy = async (query: Query): Promise<Results> => {
 	};
 };
 
+/** With this many known after a train, its backup is among them. */
+export const ENOUGH_AFTER = 2;
+
+/** From just before the time they set, until the closest and its backup. */
 const searchAround = async (query: Query): Promise<Results> => {
 	const { earliest, find, from, kind, run, settings, to } = query;
 	const at = Math.max(earliest, run - settings.early * MINUTE_MS);
 	const found = await find({ at, from, kind, to });
-	return { found, options: optionsAmong(found, query) };
+	const options = optionsAmong(found, query);
+	const after = options.filter(({ departs }) => departs >= run);
+	// The closest may be the first of these, which leaves the rest behind it.
+	if (found.length === 0 || after.length > ENOUGH_AFTER) {
+		return { found, options };
+	}
+	// Each search gives a few trains. Where they're minutes apart, those can all
+	// leave before the time they set.
+	const last = Math.max(...found.map(({ departs }) => departs));
+	const [search] = await Promise.allSettled([
+		find({ at: Math.max(run, last + MINUTE_MS), from, kind, to }),
+	]);
+	if (search.status === "rejected") {
+		return { failure: search, found, options };
+	}
+	return {
+		found: [...found, ...search.value],
+		options: [...options, ...optionsAmong(search.value, query)],
+	};
 };
 
 /**

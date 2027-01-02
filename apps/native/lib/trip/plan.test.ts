@@ -123,6 +123,42 @@ describe("without a usual train", () => {
 		expect(planned.journey.departs).toBe(at("08:00"));
 	});
 
+	describe("between stations with one every other minute", () => {
+		const clock = (minutes: number) => `08:${String(minutes).padStart(2, "0")}`;
+		const often = timetable(
+			Array.from({ length: 20 }, (_, index) => index * 2).map((minute) =>
+				journey(ride(clock(minute), clock(minute + 5)))
+			)
+		);
+		const aroundTwenty = (find: typeof often, train?: Trip["train"]) =>
+			planTrip(
+				{ ...tripFor("depart-around", 8 * 60 + 20), train },
+				at("08:20"),
+				readSettings(JSON.stringify({ early: 15 })),
+				find
+			);
+		const failing: typeof often = (search) =>
+			search.at >= at("08:20")
+				? Promise.reject(new SearchError("network"))
+				: often(search);
+
+		it("still takes the closest, and knows what's behind it", async () => {
+			const planned = await aroundTwenty(often);
+			assert(planned.pick !== "none");
+			expect(planned.journey.departs).toBe(at("08:20"));
+			expect(planned.backup?.departs).toBe(at("08:22"));
+			expect(timesOf(planned.trains).slice(-3)).toEqual([
+				"8:22",
+				"8:24",
+				"8:26",
+			]);
+		});
+
+		it("doesn't pass off an early one as the closest", async () => {
+			await expect(aroundTwenty(failing)).rejects.toThrow(SearchError);
+		});
+	});
+
 	it("says when there's no train, and when the settings rule them out", async () => {
 		expect(await plan(BY_NINE, timetable([]))).toEqual({
 			pick: "none",

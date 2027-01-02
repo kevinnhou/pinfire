@@ -16,6 +16,7 @@ import {
 	canCatch,
 	checkChanges,
 	decide,
+	ENOUGH_AFTER,
 	optionsAmong,
 	searchTrains,
 	toOption,
@@ -113,9 +114,6 @@ const listAround = (
 			(index >= at - LISTED.before && index <= at + LISTED.after)
 	);
 };
-
-/** With this many known after the rider's own train, its backup is there too. */
-const ENOUGH_AFTER = 2;
 
 /** The train the rider picked, on the day. */
 interface Own {
