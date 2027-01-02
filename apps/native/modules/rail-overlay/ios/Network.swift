@@ -39,6 +39,13 @@ struct Network: Decodable {
     let name: String
     /// The highest get their names first.
     let rank: Int
+
+    fileprivate func isOn(_ paths: [Path]) -> Bool {
+      !bundles.isEmpty
+        && bundles.allSatisfy { bundle in
+          !bundle.isEmpty && bundle.allSatisfy { paths.indices.contains($0.path) }
+        }
+    }
   }
 
   private enum CodingKeys: CodingKey {
@@ -60,12 +67,9 @@ struct Network: Decodable {
       throw DecodingError.dataCorruptedError(
         forKey: .paths, in: values, debugDescription: "Path \(index) doesn't go anywhere")
     }
-    for station in stations {
-      for bundle in station.bundles
-      where bundle.isEmpty || !bundle.allSatisfy({ paths.indices.contains($0.path) }) {
-        throw DecodingError.dataCorruptedError(
-          forKey: .stations, in: values, debugDescription: "\(station.name) isn't on a path")
-      }
+    if let station = stations.first(where: { !$0.isOn(paths) }) {
+      throw DecodingError.dataCorruptedError(
+        forKey: .stations, in: values, debugDescription: "\(station.name) isn't on a path")
     }
   }
 }
