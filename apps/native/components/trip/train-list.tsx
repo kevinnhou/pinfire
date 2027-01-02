@@ -1,11 +1,11 @@
 /** The trains around the one they're on. Tapping one makes it theirs. */
+
+import { ridesOf } from "@pinfire/trips/journey";
 import * as Haptics from "expo-haptics";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useUniwind } from "uniwind";
-
 import { DoneButton } from "@/components/trip/done-button";
 import { minuteOf } from "@/lib/clock";
-import { ridesOf } from "@/lib/journey";
 import { lineColour } from "@/lib/playback/overlay";
 import type { Found } from "@/lib/trip/answer";
 import type { Option } from "@/lib/trip/options";

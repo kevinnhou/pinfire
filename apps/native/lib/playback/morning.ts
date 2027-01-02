@@ -1,5 +1,5 @@
 /** What a playback shows: the trip a rider makes, and the train they miss. */
-import type { Ride, Walk } from "../journey";
+import type { Ride, Walk } from "@pinfire/trips/journey";
 
 /** All times are in epoch milliseconds. */
 export interface Morning {

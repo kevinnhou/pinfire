@@ -1,5 +1,5 @@
 /** Which lines the map draws: a trip's, the whole network's or none. */
-import { ridesOf } from "../journey";
+import { ridesOf } from "@pinfire/trips/journey";
 import type { TracedRide } from "../playback/traced";
 import { traceLegs } from "../playback/traced";
 import type { Option } from "./options";

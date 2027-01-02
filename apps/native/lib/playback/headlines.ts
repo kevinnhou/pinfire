@@ -1,8 +1,8 @@
 /** What a playback says as it goes. */
 
+import type { Ride } from "@pinfire/trips/journey";
 import { tightChanges } from "@pinfire/trips/limits";
 import { clockTime, minutesBetween } from "../clock";
-import type { Ride } from "../journey";
 import { lastOf } from "../last-of";
 import { stationName } from "../station-index";
 import type { Morning } from "./morning";

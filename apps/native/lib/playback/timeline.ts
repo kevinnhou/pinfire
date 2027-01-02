@@ -6,8 +6,8 @@
  * pausing and sliding back and forth are exact.
  */
 
+import type { Ride, Walk } from "@pinfire/trips/journey";
 import { MINUTE_MS } from "@pinfire/trips/sydney-time";
-import type { Ride, Walk } from "../journey";
 import { lastOf } from "../last-of";
 import { toVec } from "../track";
 import type { Spot } from "./map-space";

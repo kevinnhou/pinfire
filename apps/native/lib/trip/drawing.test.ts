@@ -1,6 +1,5 @@
+import type { Journey } from "@pinfire/trips/journey";
 import { assert, expect, it } from "vitest";
-
-import type { Journey } from "../journey";
 import { lastOf } from "../last-of";
 import { LONG_RIDE, TIGHT_CHANGE } from "../playback/fixtures";
 import type { Route } from "./drawing";

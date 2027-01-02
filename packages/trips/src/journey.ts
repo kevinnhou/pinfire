@@ -1,8 +1,10 @@
-/** A way between two stations, as the timetable gives it. */
-import type { Leg } from "@pinfire/trips/limits";
+/**
+ * A way between two stations, as PINFIRE's server sends it to the phone. All times
+ * are when it's due, in epoch milliseconds.
+ */
+import type { Leg } from "./limits";
 
-import type { Position } from "./stations";
-
+/** One service, from getting on to getting off. */
 export interface Ride extends Leg {
 	line: string;
 	mode: "intercity" | "metro" | "train";
@@ -15,10 +17,9 @@ export interface Ride extends Leg {
 /** Between two stations, on the way. */
 export interface Walk extends Leg {
 	mode: "walk";
-	path: readonly Position[];
+	path: readonly { lat: number; lon: number }[];
 }
 
-/** All times are in epoch milliseconds. */
 export interface Journey {
 	arrives: number;
 	departs: number;
@@ -29,4 +30,10 @@ export const ridesOf = (legs: Journey["legs"]): Ride[] =>
 	legs.filter((leg) => leg.mode !== "walk");
 
 /** The first train of the way, which is how the rider knows it. */
-export const firstRide = (legs: Journey["legs"]): Ride => ridesOf(legs)[0];
+export const firstRide = (legs: Journey["legs"]): Ride => {
+	const [first] = ridesOf(legs);
+	if (!first) {
+		throw new Error("Expected a way to have at least one train");
+	}
+	return first;
+};

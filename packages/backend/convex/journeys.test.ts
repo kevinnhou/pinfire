@@ -1,13 +1,15 @@
 /// <reference types="vite/client" />
+import type { Journey } from "@pinfire/trips/journey";
 import { isWithin } from "@pinfire/trips/limits";
 import { convexTest } from "convex-test";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 
 // Trip Planner's answer for arriving by 9:00 on Monday 4 January 2027, cut down
 // to four journeys: one all Sydney Trains and Metro, two that start on an
 // intercity train and one that ends with a walk from Wynyard.
 import hornsbyToMartinPlace from "../fixtures/hornsby-to-martin-place.json";
 import { api } from "./_generated/api";
+import type { SentJourney } from "./journeys";
 import schema from "./schema";
 
 // Leaves out multi-dot files: tests, type declarations and config.
@@ -59,14 +61,14 @@ const viaChatswood = {
 
 type Answer = typeof hornsbyToMartinPlace;
 type Leg = Answer["journeys"][number]["legs"][number];
-interface Journey {
+interface TwoLegs {
 	legs: [Leg, Leg];
 }
 
 /** A copy of the answer to change. Each of its four journeys has two legs. */
 const copyAnswer = () =>
 	structuredClone(hornsbyToMartinPlace) as Answer & {
-		journeys: [Journey, Journey, Journey, Journey];
+		journeys: [TwoLegs, TwoLegs, TwoLegs, TwoLegs];
 	};
 
 /** Runs the action against a made-up Trip Planner. */
@@ -82,6 +84,10 @@ const findWhen = (answer: () => Response, time = at("09:00:00")) => {
 	});
 	return { found, request };
 };
+
+it("sends everything the phone reads", () => {
+	expectTypeOf<SentJourney>().toExtend<Journey>();
+});
 
 describe("finding journeys", () => {
 	afterEach(() => {

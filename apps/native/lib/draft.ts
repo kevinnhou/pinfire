@@ -1,9 +1,9 @@
 /** A trip the rider is putting together. */
+
+import type { Journey } from "@pinfire/trips/journey";
 import { MINUTE_MS, toSydney } from "@pinfire/trips/sydney-time";
 import type { Goal, Trip, Weekday, When } from "@pinfire/trips/trip";
-
 import { dayOf, minuteOfDay } from "./clock";
-import type { Journey } from "./journey";
 
 /** A trip whose stations may still be missing. */
 export interface Draft extends Omit<Trip, "from" | "to"> {

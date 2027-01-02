@@ -2,7 +2,7 @@
  * Real mornings to test with, from the timetable for Tuesday 5 January 2027.
  * Data: Transport for NSW, CC BY 4.0.
  */
-import type { Ride, Walk } from "../journey";
+import type { Ride, Walk } from "@pinfire/trips/journey";
 import { lastOf } from "../last-of";
 import type { Morning } from "./morning";
 import type { TracedMorning } from "./traced";

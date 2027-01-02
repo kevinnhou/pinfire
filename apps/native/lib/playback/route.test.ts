@@ -1,7 +1,6 @@
+import type { Ride } from "@pinfire/trips/journey";
 import { describe, expect, it } from "vitest";
-
 import { STATION_DATA } from "../../data/stations.gen";
-import type { Ride } from "../journey";
 import { lastOf } from "../last-of";
 import { between } from "../track";
 import { MORNINGS } from "./fixtures";

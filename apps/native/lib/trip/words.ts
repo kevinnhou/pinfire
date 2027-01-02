@@ -1,11 +1,11 @@
 /** What the app says about a trip. */
+
+import type { Journey, Ride } from "@pinfire/trips/journey";
+import { firstRide, ridesOf } from "@pinfire/trips/journey";
 import { tightChanges } from "@pinfire/trips/limits";
 import { toSydney } from "@pinfire/trips/sydney-time";
 import type { Goal, Trip, Weekday, When } from "@pinfire/trips/trip";
-
 import { clockTime, dayOf, minutesBetween, pickedTime } from "../clock";
-import type { Journey, Ride } from "../journey";
-import { firstRide, ridesOf } from "../journey";
 import { stationName } from "../station-index";
 import { hasLeft } from "./leave";
 import type { Option } from "./options";

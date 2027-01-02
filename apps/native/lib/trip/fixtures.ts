@@ -1,5 +1,5 @@
 /** A made-up timetable from Hornsby to Martin Place, for testing plans. */
-import type { Journey, Ride } from "../journey";
+import type { Journey, Ride } from "@pinfire/trips/journey";
 import type { Find } from "./find-journeys";
 
 export const HORNSBY = "207720";

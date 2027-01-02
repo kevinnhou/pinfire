@@ -1,9 +1,9 @@
 /** When to set off for a train. It all goes by the minutes a clock shows. */
-import { MINUTE_MS } from "@pinfire/trips/sydney-time";
 
+import type { Journey } from "@pinfire/trips/journey";
+import { firstRide } from "@pinfire/trips/journey";
+import { MINUTE_MS } from "@pinfire/trips/sydney-time";
 import { minuteOf } from "../clock";
-import type { Journey } from "../journey";
-import { firstRide } from "../journey";
 import type { Settings } from "../settings";
 
 /** One to leave for. */

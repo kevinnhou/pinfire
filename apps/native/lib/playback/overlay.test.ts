@@ -1,7 +1,6 @@
+import type { Ride } from "@pinfire/trips/journey";
+import { ridesOf } from "@pinfire/trips/journey";
 import { describe, expect, it } from "vitest";
-
-import type { Ride } from "../journey";
-import { ridesOf } from "../journey";
 import { lastOf } from "../last-of";
 import type { NetworkPath } from "../network";
 import { stationName, stationOf } from "../station-index";

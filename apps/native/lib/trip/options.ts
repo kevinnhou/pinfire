@@ -1,4 +1,6 @@
 /** Finds the trains a trip could take, and which one the app would pick. */
+
+import type { Journey, Ride, Walk } from "@pinfire/trips/journey";
 import {
 	arrivalIfChangeMissed,
 	isKnown,
@@ -9,9 +11,7 @@ import type { Suggestion } from "@pinfire/trips/suggest";
 import { suggest } from "@pinfire/trips/suggest";
 import { MINUTE_MS } from "@pinfire/trips/sydney-time";
 import type { Goal } from "@pinfire/trips/trip";
-
 import { minuteOf } from "../clock";
-import type { Journey, Ride, Walk } from "../journey";
 import type { PlanSettings } from "../settings";
 import { isStation } from "../station-index";
 import type { Find } from "./find-journeys";

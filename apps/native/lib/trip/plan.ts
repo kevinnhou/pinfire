@@ -1,13 +1,13 @@
 /** Works out which train a trip comes down to, from the timetable. */
+
+import type { Journey } from "@pinfire/trips/journey";
+import { ridesOf } from "@pinfire/trips/journey";
 import { isKnown } from "@pinfire/trips/limits";
 import type { Followed } from "@pinfire/trips/suggest";
 import { follow } from "@pinfire/trips/suggest";
 import { fromSydney, MINUTE_MS, toSydney } from "@pinfire/trips/sydney-time";
 import type { Train, Trip } from "@pinfire/trips/trip";
-
 import { minuteOf, minuteOfDay } from "../clock";
-import type { Journey } from "../journey";
-import { ridesOf } from "../journey";
 import type { PlanSettings } from "../settings";
 import { isStation } from "../station-index";
 import type { Find } from "./find-journeys";

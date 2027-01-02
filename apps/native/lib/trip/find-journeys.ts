@@ -1,9 +1,8 @@
 /** Asks PINFIRE's server for timetabled journeys. It only sends the stations and the time. */
 import { env } from "@pinfire/env/native";
+import type { Journey } from "@pinfire/trips/journey";
 import type { Goal } from "@pinfire/trips/trip";
 import { z } from "zod";
-
-import type { Journey } from "../journey";
 
 export interface Search {
 	at: number;
