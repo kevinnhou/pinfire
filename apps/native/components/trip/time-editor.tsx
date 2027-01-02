@@ -4,7 +4,7 @@ import type { Goal, Weekday, When } from "@pinfire/trips/trip";
 import { nextRun } from "@pinfire/trips/trip";
 import * as Haptics from "expo-haptics";
 import { useThemeColor } from "heroui-native";
-import { Repeat } from "lucide-react-native";
+import Repeat from "lucide-react-native/icons/repeat";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useUniwind } from "uniwind";

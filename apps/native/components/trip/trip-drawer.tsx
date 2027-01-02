@@ -3,7 +3,10 @@ import { BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import { useRouter } from "expo-router";
 import { useThemeColor } from "heroui-native";
 import type { LucideIcon } from "lucide-react-native";
-import { ArrowRightLeft, Pencil, Plus, Trash2 } from "lucide-react-native";
+import ArrowRightLeft from "lucide-react-native/icons/arrow-right-left";
+import Pencil from "lucide-react-native/icons/pencil";
+import Plus from "lucide-react-native/icons/plus";
+import Trash2 from "lucide-react-native/icons/trash-2";
 import { Alert, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 

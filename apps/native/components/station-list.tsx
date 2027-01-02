@@ -4,7 +4,9 @@ import { BottomSheetSectionList, useBottomSheet } from "@gorhom/bottom-sheet";
 import * as Haptics from "expo-haptics";
 import { Link, useRouter } from "expo-router";
 import { useThemeColor } from "heroui-native";
-import { Search, Settings, X } from "lucide-react-native";
+import Search from "lucide-react-native/icons/search";
+import Settings from "lucide-react-native/icons/settings";
+import X from "lucide-react-native/icons/x";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
 	Linking,

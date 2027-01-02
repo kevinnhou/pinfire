@@ -5,7 +5,7 @@
 import { useBottomSheet } from "@gorhom/bottom-sheet";
 import * as Haptics from "expo-haptics";
 import { useThemeColor } from "heroui-native";
-import { Navigation } from "lucide-react-native";
+import Navigation from "lucide-react-native/icons/navigation";
 import { useMemo, useState } from "react";
 import { Pressable, Text, useWindowDimensions, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";

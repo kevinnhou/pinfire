@@ -6,7 +6,8 @@ import type { When } from "@pinfire/trips/trip";
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import { useThemeColor } from "heroui-native";
-import { ChevronRight, X } from "lucide-react-native";
+import ChevronRight from "lucide-react-native/icons/chevron-right";
+import X from "lucide-react-native/icons/x";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import Animated, {
