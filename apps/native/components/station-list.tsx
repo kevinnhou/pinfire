@@ -35,7 +35,7 @@ import { TOP_COUNT, TopStations, topHeight } from "@/components/top-stations";
 import { STATION_DATA } from "@/data/stations.gen";
 import type { useCurrentPosition } from "@/hooks/use-current-position";
 import { allowJump, JUMPABLE } from "@/hooks/use-jumpable-scroll";
-import { useStep } from "@/hooks/use-step";
+import { useQuestion } from "@/hooks/use-question";
 import type { Section } from "@/lib/station-sections";
 import {
 	MATCHES,
@@ -67,7 +67,7 @@ export function StationsHeader({ isSearchTab }: { isSearchTab: boolean }) {
 	const router = useRouter();
 	const ink = useThemeColor("foreground");
 	const isIdle = useStage(({ name }) => name === "idle");
-	const question = QUESTIONS[useStep()];
+	const question = QUESTIONS[useQuestion().step];
 
 	return (
 		<DrawerHeader>
@@ -119,15 +119,15 @@ interface Props {
 }
 
 /**
- * Another question is a new list. It starts from the top, and a tap on the arrow
- * for the last one doesn't count.
+ * Each question gets a new list. It starts from the top, and a tap on the arrow for
+ * the last one doesn't count.
  */
 export function StationList({ isSearchTab, location }: Props) {
-	const step = useStep();
+	const { count, step } = useQuestion();
 	return (
 		<Stations
 			isSearchTab={isSearchTab}
-			key={step}
+			key={count}
 			location={location}
 			step={step}
 		/>
