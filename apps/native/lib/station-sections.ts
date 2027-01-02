@@ -30,6 +30,9 @@ const byLetter = (stations: readonly Station[]): Section[] => {
 	return sections;
 };
 
+const topSection = (top: readonly Station[]): Section[] =>
+	top.length > 0 ? [{ data: [], key: TOP }] : [];
+
 interface Asked {
 	/** The other end of the trip, which can't be this one too. A TfNSW stop ID. */
 	except?: string;
@@ -61,8 +64,8 @@ interface Choices {
 }
 
 /**
- * Every station from A to Z, or the ones that match what's typed. The ones to
- * offer first go on top of A to Z, and stand in when nothing matches.
+ * Every station from A to Z with the ones to offer first on top, or the ones that
+ * match what's typed. What's nearby stands in when nothing matches.
  */
 export const stationChoices = ({
 	except,
@@ -78,21 +81,21 @@ export const stationChoices = ({
 	const closest = nearestFirst?.map(({ station }) => station).filter(canPick);
 
 	const nearby = closest?.slice(0, topCount) ?? [];
-	const popular = popularStops(saved, except).map(stationOf);
-	// A trip most likely starts from around here.
-	const isNearbyFirst = step === "from" || wantsNearby;
-	const [first, second] = isNearbyFirst ? [nearby, popular] : [popular, nearby];
-	const top = first.length > 0 ? first : second;
-	const topSection = top.length > 0 ? [{ data: [], key: TOP }] : [];
-
+	const popular = popularStops(saved, topCount, except).map(stationOf);
 	const aToZ = byLetter(stations);
 	const letters = aToZ.map(({ key }) => key).join("");
 	if (!query.trim()) {
+		// A trip most likely starts from around here.
+		const isNearbyFirst = step === "from" || wantsNearby;
+		const [first, second] = isNearbyFirst
+			? [nearby, popular]
+			: [popular, nearby];
+		const top = first.length > 0 ? first : second;
 		return {
 			hasNoMatches: false,
 			isSearching: false,
 			letters,
-			sections: [...topSection, ...aToZ],
+			sections: [...topSection(top), ...aToZ],
 			top,
 		};
 	}
@@ -104,8 +107,10 @@ export const stationChoices = ({
 		hasNoMatches,
 		isSearching: true,
 		letters,
-		sections: hasNoMatches ? topSection : [{ data: matches, key: MATCHES }],
-		top,
+		sections: hasNoMatches
+			? topSection(nearby)
+			: [{ data: matches, key: MATCHES }],
+		top: nearby,
 	};
 };
 

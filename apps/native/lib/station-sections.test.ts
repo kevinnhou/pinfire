@@ -77,6 +77,14 @@ describe("what goes on top", () => {
 	});
 });
 
+it("offers as many as there's room for", () => {
+	const saved = usedMost(FAVOURITES);
+	for (const step of ["from", "to"] as const) {
+		const asked = { nearestFirst, saved, step, topCount: 3 };
+		expect(ask(asked).top).toHaveLength(3);
+	}
+});
+
 describe("the other end of the trip", () => {
 	it("isn't listed, or found by typing", () => {
 		const { id, name } = named("Central");
@@ -122,15 +130,15 @@ describe("typing", () => {
 		expect(ask({ query: "park" }).listed[0].name).toBe("Bardwell Park");
 	});
 
-	it("shows what's on top when nothing matches", () => {
+	it("shows what's nearby when nothing matches, even with favourites", () => {
 		const unmatched = { hasNoMatches: true, listed: [] };
-		const query = "zzz";
-		expect(ask({ nearestFirst, query })).toMatchObject({
+		const asked = { query: "zzz", saved: usedMost(FAVOURITES) };
+		expect(ask({ ...asked, nearestFirst })).toMatchObject({
 			...unmatched,
 			keys: [TOP],
 			top: NEARBY,
 		});
-		expect(ask({ query })).toMatchObject({ ...unmatched, keys: [] });
+		expect(ask(asked)).toMatchObject({ ...unmatched, keys: [] });
 	});
 
 	it("only says nothing matches when that's so", () => {

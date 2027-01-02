@@ -209,31 +209,32 @@ export const shownTrip = (
 	);
 };
 
-/** With fewer stations than this, there's no telling which they use most. */
-const POPULAR_COUNT = 5;
-
-/** The stations they use most, the most used first. */
+/**
+ * The stations they use most, the most used first. With fewer than `count`, there's
+ * no telling which those are.
+ */
 export const popularStops = (
 	{ stops, trips }: Pick<Saved, "stops" | "trips">,
+	count: number,
 	except?: string
 ): string[] => {
 	const uses = new Map<string, number>();
-	const count = (stop: string, times: number) =>
+	const add = (stop: string, times: number) =>
 		uses.set(stop, (uses.get(stop) ?? 0) + times);
 	// The latest first, which then wins a tie.
 	for (const stop of [...stops].reverse()) {
-		count(stop, 1);
+		add(stop, 1);
 	}
 	for (const { from, to, when } of trips) {
 		if ("days" in when) {
-			count(from, when.days.length);
-			count(to, when.days.length);
+			add(from, when.days.length);
+			add(to, when.days.length);
 		}
 	}
 	const popular = [...uses]
 		.filter(([stop]) => stop !== except)
 		.sort(([, a], [, b]) => b - a);
-	return popular.length < POPULAR_COUNT
+	return popular.length < count
 		? []
-		: popular.slice(0, POPULAR_COUNT).map(([stop]) => stop);
+		: popular.slice(0, count).map(([stop]) => stop);
 };

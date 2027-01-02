@@ -214,21 +214,21 @@ describe("the stations they use most", () => {
 	];
 
 	it("needs five to go by", () => {
-		expect(popularStops({ stops: [a, b, c, d], trips: [] })).toEqual([]);
-		expect(popularStops({ stops: [a, b, c, d, e], trips: [] }, a)).toEqual([]);
+		expect(popularStops({ stops: [a, b, c, d], trips: [] }, 5)).toEqual([]);
+		expect(popularStops({ stops: [a, b, c, d, e], trips: [] }, 5, a)).toEqual(
+			[]
+		);
 	});
 
 	it("puts the most used first, then the latest", () => {
 		const stops = [a, b, c, d, e, f, b];
-		expect(popularStops({ stops, trips: [] })).toEqual([b, f, e, d, c]);
-		expect(popularStops({ stops, trips: [] }, b)).toEqual([f, e, d, c, a]);
+		expect(popularStops({ stops, trips: [] }, 5)).toEqual([b, f, e, d, c]);
+		expect(popularStops({ stops, trips: [] }, 5, b)).toEqual([f, e, d, c, a]);
 	});
 
 	it("counts a trip for each day a week it runs", () => {
-		const popular = popularStops({
-			stops: [a, a, b, c, d],
-			trips: [TO_WORK, ONCE],
-		});
+		const saved = { stops: [a, a, b, c, d], trips: [TO_WORK, ONCE] };
+		const popular = popularStops(saved, 5);
 		expect(popular).toEqual([HORNSBY, MARTIN_PLACE, a, d, c]);
 	});
 });
