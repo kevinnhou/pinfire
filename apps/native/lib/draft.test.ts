@@ -8,6 +8,7 @@ import {
 	swapped,
 	toggleDay,
 	toggleRepeat,
+	withWhen,
 } from "./draft";
 import { at, HORNSBY, journey, MARTIN_PLACE, ride } from "./trip/fixtures";
 
@@ -98,6 +99,19 @@ it("keeps to the same train when the kind of time changes", () => {
 		kind: "depart-around",
 		time: 540,
 	});
+});
+
+it("only lets go of the train they picked for another time", () => {
+	const train = { departs: 492, rides: [] };
+	const trip = { train, when: MONDAY };
+	const weekly = toggleRepeat(MONDAY, NINE);
+	expect(withWhen(trip, weekly)).toEqual({ train, when: weekly });
+	const nextDay = movedTo(MONDAY, NINE + 86_400_000);
+	expect(withWhen(trip, nextDay).train).toBe(train);
+	const around = swapped(MONDAY, NINE, journey(ride("08:12", "08:51")));
+	expect(withWhen(trip, around).train).toBe(train);
+	const later = movedTo(MONDAY, at("10:00"));
+	expect(withWhen(trip, later)).toEqual({ train: undefined, when: later });
 });
 
 describe("repeating", () => {

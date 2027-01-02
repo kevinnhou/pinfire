@@ -22,6 +22,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Answer } from "@/components/trip/answer";
 import { TimeEditor } from "@/components/trip/time-editor";
 import { TrainList } from "@/components/trip/train-list";
+import { withWhen } from "@/lib/draft";
 import { stationName } from "@/lib/station-index";
 import type { TripAnswer } from "@/lib/trip/answer";
 import { planIn } from "@/lib/trip/answer";
@@ -146,9 +147,7 @@ export function TripPanel({
 		clearStation(station);
 		router.navigate("/search");
 	};
-	const changeWhen = (next: When) =>
-		// Another time is a new question, so it gets a new answer.
-		changeDraft({ train: undefined, when: next });
+	const changeWhen = (next: When) => changeDraft(withWhen(trip, next));
 	const save = () => {
 		if (saveTrip(tripToSave(trip, plan), id)) {
 			Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);

@@ -102,6 +102,19 @@ export const toggleRepeat = (when: When, run: number): When => {
 	return { days: WEEKDAYS.includes(day) ? WEEKDAYS : [day], goal };
 };
 
+/**
+ * What changes when the rider sets another time or other days. Another time is a
+ * new question, so it lets go of the train they picked. Other days don't, and
+ * neither does the other kind of goal, which is worked out from that train.
+ */
+export const withWhen = (
+	{ train, when: { goal } }: Pick<Trip, "train" | "when">,
+	when: When
+): Pick<Trip, "train" | "when"> => {
+	const isMoved = when.goal.kind === goal.kind && when.goal.time !== goal.time;
+	return { train: isMoved ? undefined : train, when };
+};
+
 /** Adds or takes away a day. Without any left, it no longer repeats. */
 export const toggleDay = (
 	{ days, goal }: Extract<When, { days: Weekday[] }>,
