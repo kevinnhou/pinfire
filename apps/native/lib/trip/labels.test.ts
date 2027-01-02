@@ -1,7 +1,8 @@
 import { assert, expect, it } from "vitest";
 
 import { clockTime } from "../clock";
-import { TIGHT_CHANGE } from "../playback/fixtures";
+import { lastOf } from "../last-of";
+import { MORNINGS, TIGHT_CHANGE } from "../playback/fixtures";
 import type { Spot } from "../playback/map-space";
 import { stationName } from "../station-index";
 import { tracedRides } from "./drawing";
@@ -53,6 +54,29 @@ it("says when and where to get on, change and get off", () => {
 		expect(spot[1]).toBeLessThanOrEqual(bottom + 0.001);
 	}
 });
+
+it.each(Object.entries(MORNINGS))(
+	"names everywhere the rider gets on or off, once each: %s",
+	(_, { legs }) => {
+		const journey = {
+			arrivalsIfMissed: new Map(),
+			arrives: lastOf(legs).arrives,
+			arrivesIfChangeMissed: null,
+			departs: legs[0].departs,
+			legs,
+		};
+		const rides = tracedRides(journey);
+		assert.isDefined(rides);
+		const named = routeLabels(journey, rides).map(
+			({ lines: [name] }) => name.split(",")[0]
+		);
+		const used = rides.flatMap(({ from, to }) => [from, to]);
+		if (lastOf(legs).mode === "walk") {
+			used.push(lastOf(legs).to);
+		}
+		expect(named).toEqual([...new Set(used.map(stationName))]);
+	}
+);
 
 it("says where to get off before a walk, and where the walk ends", () => {
 	const [first, second] = TIGHT_CHANGE.legs;

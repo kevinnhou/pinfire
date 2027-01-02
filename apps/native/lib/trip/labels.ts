@@ -57,8 +57,9 @@ export const routeSpots = (rides: readonly TracedRide[]): Spot[] =>
 	});
 
 /**
- * Where the rider gets on, changes, gets off and walks to, in that order, with
- * what missing a tight change means. `rides` are the journey's own.
+ * Everywhere the rider gets on, gets off and walks to, in that order, with what
+ * missing a tight change means. Getting off where the next train goes from is one
+ * label. `rides` are the journey's own.
  */
 export const routeLabels = (
 	journey: Option,
@@ -67,21 +68,23 @@ export const routeLabels = (
 	const spotAt = ({ route: { points, spacing } }: TracedRide, at: number) =>
 		toSpot(points[Math.round(at / spacing)]);
 	const end = lastOf(journey.legs);
-	const last = lastOf(rides);
 	return [
-		...rides.map((ride, index) => ({
-			at: spotAt(ride, ride.route.stops[0]),
-			lines: [
-				`${stationName(ride.from)}, ${platformName(ride)}`,
-				...(index > 0 ? changeWords(journey, ride.from) : []),
-			],
-			time: clockTime(ride.departs),
-		})),
-		{
-			at: spotAt(last, lastOf(last.route.stops)),
-			lines: [stationName(last.to)],
-			time: clockTime(last.arrives),
-		},
+		...rides.flatMap((ride, index) => {
+			const on = {
+				at: spotAt(ride, ride.route.stops[0]),
+				lines: [
+					`${stationName(ride.from)}, ${platformName(ride)}`,
+					...(index > 0 ? changeWords(journey, ride.from) : []),
+				],
+				time: clockTime(ride.departs),
+			};
+			const off = {
+				at: spotAt(ride, lastOf(ride.route.stops)),
+				lines: [stationName(ride.to)],
+				time: clockTime(ride.arrives),
+			};
+			return rides[index + 1]?.from === ride.to ? [on] : [on, off];
+		}),
 		...(end.mode === "walk"
 			? [
 					{
