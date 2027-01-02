@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Station } from "../lib/stations";
+import { toVec } from "../lib/track";
 import type { Row, Timetable } from "./timetable";
 import { buildStations, serviceDates } from "./timetable";
 
@@ -201,6 +202,94 @@ describe("buildStations", () => {
 			Ashfield: ["T1"],
 			Croydon: ["T1"],
 		});
+	});
+
+	it("joins a station that's in two timetables", async () => {
+		const trains = timetable(service("T1", "Ashfield", "Croydon"));
+		const metro = {
+			...timetable(service("M1", "Ashfield", "Burwood")),
+			mode: "metro" as const,
+		};
+		const { data } = await buildStations([trains, metro], []);
+
+		expect(data.lines.map(({ id, mode }) => [id, mode])).toEqual([
+			["M1", "metro"],
+			["T1", "train"],
+		]);
+		expect(await linesAt(trains, metro)).toEqual({
+			Ashfield: ["M1", "T1"],
+			Burwood: ["M1"],
+			Croydon: ["T1"],
+		});
+	});
+
+	it("judges every timetable on the weeks the first one starts with", async () => {
+		const trains = timetable(service("T1", "Ashfield", "Croydon"));
+		const ended = {
+			...timetable(service("M1", "Ashfield", "Burwood")),
+			calendar: [{ ...WEEKDAYS, end_date: "20270103", start_date: "20261201" }],
+		};
+
+		expect(await linesAt(trains, ended)).toEqual({
+			Ashfield: ["T1"],
+			Croydon: ["T1"],
+		});
+	});
+
+	it("only counts numbered routes, and only the operator's own", async () => {
+		const trains = timetable(
+			service("T1", "Ashfield", "Croydon"),
+			service("T2", "Ashfield", "Burwood", "Croydon"),
+			service("T3", "Ashfield", "Burwood", "Croydon")
+		);
+		const [own, unnumbered, other] = trains.routes;
+		const routes = [
+			own,
+			{ ...unnumbered, route_short_name: "" },
+			{ ...other, agency_id: "SomeoneElse" },
+		];
+
+		const { data } = await buildStations([{ ...trains, routes }], []);
+
+		expect(data.lines.map(({ id }) => id)).toEqual(["T1"]);
+		expect(data.stations.map(({ lines, name }) => [name, lines])).toEqual([
+			["Ashfield", ["T1"]],
+			["Croydon", ["T1"]],
+		]);
+	});
+
+	it("leaves out a line that only looks regular", async () => {
+		const olympicPark = "212710";
+		const trains = {
+			...timetable(
+				service("T1", "Ashfield", olympicPark),
+				service("T7", "Ashfield", olympicPark)
+			),
+			stops: [
+				...platform("Ashfield", 151.01),
+				...platform(olympicPark, 151.02),
+			],
+		};
+
+		expect(await linesAt(trains)).toEqual({
+			[olympicPark]: ["T7"],
+			Ashfield: ["T1", "T7"],
+		});
+	});
+
+	it("puts track in order, and cuts it off at the last stations", async () => {
+		const trains = timetable(service("T1", "Ashfield", "Croydon"));
+		const order = ["151.03", "150.95", "151.02", "151.09", "151.01"];
+		const shapes = order.map((lon) => ({
+			...trains.shapes[0],
+			shape_pt_lon: lon,
+			shape_pt_sequence: `${Number(lon) * 100}`,
+		}));
+		const { tracks } = await buildStations([{ ...trains, shapes }], []);
+
+		expect(tracks.map(({ points }) => points)).toEqual([
+			[151.01, 151.02, 151.03].map((lon) => toVec({ lat: -33.9, lon })),
+		]);
 	});
 
 	it("counts a station where trains only set down", async () => {
