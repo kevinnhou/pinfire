@@ -14,7 +14,7 @@ import type { Goal } from "@pinfire/trips/trip";
 import { minuteOf } from "../clock";
 import type { PlanSettings } from "../settings";
 import { isStation } from "../station-index";
-import type { Find } from "./find-journeys";
+import type { Find } from "./search";
 
 /** A journey, and when the rider gets there if they miss a tight change. */
 export interface Option extends Journey {

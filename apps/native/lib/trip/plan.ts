@@ -10,7 +10,6 @@ import type { Train, Trip } from "@pinfire/trips/trip";
 import { minuteOf, minuteOfDay } from "../clock";
 import type { PlanSettings } from "../settings";
 import { isStation } from "../station-index";
-import type { Find } from "./find-journeys";
 import type { Option, Query, Results } from "./options";
 import {
 	byArrival,
@@ -21,6 +20,8 @@ import {
 	searchTrains,
 	toOption,
 } from "./options";
+import type { Find } from "./search";
+import { ifSearchFails } from "./search";
 
 /** The train to catch, and what the rider needs to know about it. */
 export interface Plan extends Followed<Option> {
@@ -201,13 +202,15 @@ export const planTrip = async (
 
 	// Without a check, it can only say that there wasn't one.
 	const check = (option: Option) =>
-		checkChanges(option, query).catch(() => option);
+		checkChanges(option, query).catch(ifSearchFails(option));
 	const checkingOwn = own?.train && check(own.train);
 	const choosing = choose(results, query);
 	// The rider still hears about their own train when nothing can be suggested.
-	const { options, pick, suggested }: Choice = checkingOwn
-		? await choosing.catch(() => ({ options: results.options, pick: "own" }))
-		: await choosing;
+	const { options, pick, suggested } = await (checkingOwn
+		? choosing.catch(
+				ifSearchFails<Choice>({ options: results.options, pick: "own" })
+			)
+		: choosing);
 	const followed = await (checkingOwn ?? (suggested && check(suggested)));
 	if (!followed) {
 		const ruledOut = results.found.some((journey) => canCatch(journey, query));

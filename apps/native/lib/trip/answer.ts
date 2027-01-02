@@ -2,9 +2,9 @@
 import type { Trip } from "@pinfire/trips/trip";
 
 import type { PlanSettings } from "../settings";
-import type { Failure } from "./find-journeys";
 import type { Leave } from "./leave";
 import type { NoPlan, Plan } from "./plan";
+import type { Failure } from "./search";
 
 /** What a plan is worked out from. */
 export interface Question {
@@ -21,11 +21,11 @@ export interface Found extends Question {
 }
 
 /** How a search went. */
-export interface Outcome<Q extends Question = Question> {
+export interface Outcome {
 	failure?: Failure;
 	/** The last plan there was, which a failed search doesn't take away. */
 	found?: Found;
-	question: Q;
+	question: Question;
 }
 
 export interface Answer {
@@ -55,9 +55,9 @@ const isSameQuestion = (a: Question, b: Question) =>
 const isSameWay = (a: Trip, b: Trip) => a.from === b.from && a.to === b.to;
 
 /** What there is to say to a question, from how the last search went. */
-export const answerTo = <Q extends Question>(
-	question: Q | null,
-	last: Outcome<Q> | null
+export const answerTo = (
+	question: Question | null,
+	last: Outcome | null
 ): Answer => {
 	if (!(question && last)) {
 		return { isSearching: question !== null };

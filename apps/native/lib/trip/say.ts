@@ -1,9 +1,9 @@
 import { clockTime, minuteOf } from "../clock";
 import { stationName } from "../station-index";
 import type { Found, TripAnswer } from "./answer";
-import type { Failure } from "./find-journeys";
 import type { Leave } from "./leave";
 import type { Plan } from "./plan";
+import type { Failure } from "./search";
 import type { Words } from "./words";
 import { arriving, breaksWords, duration, planWords, trainTime } from "./words";
 

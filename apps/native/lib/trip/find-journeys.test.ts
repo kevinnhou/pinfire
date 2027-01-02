@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import type { Search } from "./find-journeys";
 import { at, HORNSBY, journey, MARTIN_PLACE, ride } from "./fixtures";
+import type { Search } from "./search";
 
 const SEARCH: Search = {
 	at: at("09:00"),
@@ -18,14 +18,15 @@ const WALK = {
 	path: [],
 	to: MARTIN_PLACE,
 };
+const ON_FOOT = { ...FOUND[0], legs: [WALK] };
 const answer = (body: unknown) => Response.json(body);
 
 const fetched = vi.fn<typeof fetch>();
 
 const load = async () => {
 	vi.resetModules();
-	const { failureOf, findJourneys } = await import("./find-journeys");
-	return Object.assign(findJourneys, { failureOf });
+	const { findJourneys } = await import("./find-journeys");
+	return findJourneys;
 };
 
 beforeEach(() => {
@@ -71,33 +72,21 @@ it("asks again after a failure", async () => {
 	expect(await find(SEARCH)).toEqual(FOUND);
 });
 
-it("fails when the server does, or answers with something else", async () => {
+it.each([
+	["fails", { errorMessage: "Server Error", status: "error" }],
+	["finds no way there", { status: "success", value: [{ legs: [] }] }],
+	["has them walk it all", { status: "success", value: [ON_FOOT] }],
+	["answers with a page", "<html>"],
+])("blames the timetable when the server %s", async (_, body) => {
 	const find = await load();
-	fetched.mockResolvedValueOnce(
-		answer({ errorMessage: "Server Error", status: "error" })
-	);
-	await expect(find(SEARCH)).rejects.toThrow("Server Error");
-	fetched.mockResolvedValueOnce(
-		answer({ status: "success", value: [{ legs: [] }] })
-	);
-	await expect(find(SEARCH)).rejects.toThrow();
-	const onFoot = { ...journey(ride("08:04", "08:44")), legs: [WALK] };
-	fetched.mockResolvedValueOnce(answer({ status: "success", value: [onFoot] }));
-	await expect(find(SEARCH)).rejects.toThrow();
+	fetched.mockResolvedValueOnce(answer(body));
+	await expect(find(SEARCH)).rejects.toMatchObject({ failure: "timetable" });
 });
 
-it("tells the network from what's behind it", async () => {
+it("blames the network when the server can't be reached", async () => {
 	const find = await load();
-	const reasonWhen = async (respond: () => Promise<Response>) => {
-		fetched.mockImplementationOnce(respond);
-		return await find(SEARCH).then(() => "none", find.failureOf);
-	};
-	const offline = () => Promise.reject(new TypeError("Network request failed"));
-	expect(await reasonWhen(offline)).toBe("network");
-	const refused = { errorMessage: "Server Error", status: "error" };
-	expect(await reasonWhen(async () => answer(refused))).toBe("timetable");
-	const page = new Response("<html>", { status: 502 });
-	expect(await reasonWhen(async () => page)).toBe("timetable");
+	fetched.mockRejectedValueOnce(new TypeError("Network request failed"));
+	await expect(find(SEARCH)).rejects.toMatchObject({ failure: "network" });
 });
 
 it("gives up on a server that never answers", async () => {
@@ -111,7 +100,9 @@ it("gives up on a server that never answers", async () => {
 				);
 			})
 	);
-	const search = expect(find(SEARCH)).rejects.toThrow("Couldn't reach");
+	const search = expect(find(SEARCH)).rejects.toMatchObject({
+		failure: "network",
+	});
 	await vi.advanceTimersByTimeAsync(15_000);
 	await search;
 });

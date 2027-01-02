@@ -1,30 +1,10 @@
 /** Asks PINFIRE's server for timetabled journeys. It only sends the stations and the time. */
 import { env } from "@pinfire/env/native";
 import type { Journey } from "@pinfire/trips/journey";
-import type { Goal } from "@pinfire/trips/trip";
 import { z } from "zod";
 
-export interface Search {
-	at: number;
-	from: string;
-	kind: Goal["kind"];
-	to: string;
-}
-
-export type Find = (search: Search) => Promise<Journey[]>;
-
-/** PINFIRE's server couldn't be reached. */
-class NetworkError extends Error {}
-
-/**
- * Why a search failed:
- * - `network`: the phone couldn't reach PINFIRE's server
- * - `timetable`: the server answered, but not with any journeys
- */
-export type Failure = "network" | "timetable";
-
-export const failureOf = (error: unknown): Failure =>
-	error instanceof NetworkError ? "network" : "timetable";
+import type { Find, Search } from "./search";
+import { SearchError } from "./search";
 
 const LONGEST_WAIT_MS = 15_000;
 /** Timetables rarely change, so going back to a time doesn't ask again. */
@@ -82,18 +62,27 @@ const post = async (search: Search): Promise<string> => {
 		});
 		return await response.text();
 	} catch (cause) {
-		throw new NetworkError("Couldn't reach the server", { cause });
+		throw new SearchError("network", { cause });
 	} finally {
 		clearTimeout(timer);
 	}
 };
 
-const ask: Find = async (search) => {
-	const answer = answerSchema.parse(JSON.parse(await post(search)));
-	if (answer.status === "error") {
-		throw new Error(answer.errorMessage);
+const read = (answer: string): Journey[] => {
+	const result = answerSchema.parse(JSON.parse(answer));
+	if (result.status === "error") {
+		throw new Error(result.errorMessage);
 	}
-	return answer.value;
+	return result.value;
+};
+
+const ask: Find = async (search) => {
+	const answer = await post(search);
+	try {
+		return read(answer);
+	} catch (cause) {
+		throw new SearchError("timetable", { cause });
+	}
 };
 
 const kept = new Map<string, { at: number; journeys: Promise<Journey[]> }>();

@@ -6,9 +6,10 @@ import { useShallow } from "zustand/react/shallow";
 import { planSettings } from "@/lib/settings";
 import type { Answer, Found, Outcome, Question } from "@/lib/trip/answer";
 import { answerTo } from "@/lib/trip/answer";
-import type { Find } from "@/lib/trip/find-journeys";
-import { failureOf, findJourneys, KEEP_MS } from "@/lib/trip/find-journeys";
+import { findJourneys, KEEP_MS } from "@/lib/trip/find-journeys";
 import { planTrip } from "@/lib/trip/plan";
+import type { Find } from "@/lib/trip/search";
+import { SearchError } from "@/lib/trip/search";
 import { useSettings } from "@/stores/settings-store";
 
 interface Request extends Question {
@@ -44,7 +45,7 @@ export function usePlan(
 				: null,
 		[attempt, earliest, run, settings, trip]
 	);
-	const [last, setLast] = useState<Outcome<Request> | null>(null);
+	const [last, setLast] = useState<Outcome | null>(null);
 	const retry = () => setAttempt((made) => made + 1);
 
 	useEffect(() => {
@@ -66,7 +67,7 @@ export function usePlan(
 			} catch (error) {
 				if (isWanted) {
 					setLast((before) => ({
-						failure: failureOf(error),
+						failure: error instanceof SearchError ? error.failure : "timetable",
 						found: before?.found,
 						question: request,
 					}));

@@ -14,6 +14,7 @@ import {
 	timetable,
 } from "./fixtures";
 import { planTrip, trainOf } from "./plan";
+import { SearchError } from "./search";
 
 const QUARTER_HOURLY = [
 	["07:15", "07:55"],
@@ -143,8 +144,8 @@ describe("without a usual train", () => {
 	});
 
 	it("fails when the timetable can't be reached", async () => {
-		const offline = () => Promise.reject(new Error("Offline"));
-		await expect(plan(BY_NINE, offline)).rejects.toThrow("Offline");
+		const offline = () => Promise.reject(new SearchError("network"));
+		await expect(plan(BY_NINE, offline)).rejects.toThrow(SearchError);
 	});
 });
 
@@ -221,9 +222,9 @@ describe("a tight change", () => {
 		const timetabled = timetable([...trains, ...metros]);
 		const find: typeof timetabled = (search) =>
 			search.from === CHATSWOOD
-				? Promise.reject(new Error("Offline"))
+				? Promise.reject(new SearchError("network"))
 				: timetabled(search);
-		await expect(plan(BY_NINE, find)).rejects.toThrow("Offline");
+		await expect(plan(BY_NINE, find)).rejects.toThrow(SearchError);
 
 		const planned = await found(on(8 * 60 + 5), find);
 		expect(planned.pick).toBe("own");
@@ -318,7 +319,7 @@ describe("with a usual train", () => {
 		const usual = 8 * 60 + 35;
 		const find: typeof timetabled = (search) =>
 			search.at === at("08:35")
-				? Promise.reject(new Error("Offline"))
+				? Promise.reject(new SearchError("network"))
 				: timetabled(search);
 		const settings = { intercity: false };
 		const planned = await found(on(usual), find, settings);
@@ -328,16 +329,16 @@ describe("with a usual train", () => {
 		const gone = on(5 * 60);
 		const failing: typeof timetabled = (search) =>
 			search.at === at("05:00")
-				? Promise.reject(new Error("Offline"))
+				? Promise.reject(new SearchError("network"))
 				: timetabled(search);
-		await expect(plan(gone, failing)).rejects.toThrow("Offline");
+		await expect(plan(gone, failing)).rejects.toThrow(SearchError);
 	});
 
 	it("follows it when only the first search works", async () => {
 		const timetabled = timetable(QUARTER_HOURLY);
 		const find: typeof timetabled = (search) =>
 			search.kind === "depart-around"
-				? Promise.reject(new Error("Offline"))
+				? Promise.reject(new SearchError("network"))
 				: timetabled(search);
 		const planned = await found(on(8 * 60), find);
 		expect(planned.journey.departs).toBe(at("08:00"));
@@ -346,7 +347,18 @@ describe("with a usual train", () => {
 		// The last one found has nothing known after it.
 		const last = await found(on(8 * 60 + 15), find);
 		expect(last.backupIsUnchecked).toBe(true);
-		await expect(plan(BY_NINE, find)).rejects.toThrow("Offline");
+		await expect(plan(BY_NINE, find)).rejects.toThrow(SearchError);
+	});
+
+	it("doesn't hide a mistake in the app as a search that failed", async () => {
+		const timetabled = timetable(QUARTER_HOURLY);
+		const find: typeof timetabled = async (search) => {
+			if (search.kind === "depart-around") {
+				throw new TypeError("Not a function");
+			}
+			return await timetabled(search);
+		};
+		await expect(found(on(8 * 60), find)).rejects.toThrow(TypeError);
 	});
 
 	it("is looked for by the clock on the night clocks change", async () => {
