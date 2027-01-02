@@ -1,7 +1,6 @@
 import { clockTime, minuteOf } from "../clock";
 import { stationName } from "../station-index";
 import type { Found, TripAnswer } from "./answer";
-import { whatFailed } from "./answer";
 import type { Leave } from "./leave";
 import type { Plan } from "./plan";
 import type { Failure } from "./search";
@@ -104,13 +103,14 @@ const sayFound = (
 
 export const say = ({
 	failure,
+	gap,
 	now,
 	run,
 	shown,
 	toCatch,
 }: Pick<
 	TripAnswer,
-	"failure" | "now" | "run" | "shown" | "toCatch"
+	"failure" | "gap" | "now" | "run" | "shown" | "toCatch"
 >): Answered => {
 	if (run === undefined) {
 		return {
@@ -119,7 +119,7 @@ export const say = ({
 			words: [plain("Pick a later time.")],
 		};
 	}
-	const failed = whatFailed({ failure, found: shown });
+	const failed = failure ?? gap;
 	const canRetry = failed !== undefined;
 	if (!shown) {
 		return failed

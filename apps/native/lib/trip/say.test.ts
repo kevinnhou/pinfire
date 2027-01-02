@@ -49,6 +49,7 @@ const saidAt = async (
 	};
 	const { canRetry, headline, words } = say({
 		failure,
+		gap: found?.gap,
 		now,
 		run,
 		shown,

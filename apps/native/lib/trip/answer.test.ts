@@ -14,6 +14,7 @@ import {
 	timetable,
 } from "./fixtures";
 import { planTrip } from "./plan";
+import { SearchError } from "./search";
 
 const TRIP: Trip = {
 	from: HORNSBY,
@@ -107,6 +108,25 @@ it("only forgets what went wrong once the rider asks again", () => {
 	expect(failureOf({ ...NINE, run: at("18:00") })).toBeUndefined();
 });
 
+it("says what's missing until the rider asks again", async () => {
+	const timetabled = timetable([journey(ride("08:00", "08:40"))]);
+	const find: typeof timetabled = (search) =>
+		search.kind === "depart-around"
+			? Promise.reject(new SearchError("slow"))
+			: timetabled(search);
+	const trip = { ...TRIP, train: { departs: 480, rides: [] } };
+	const request = { ...NINE, trip };
+	const plan = await planTrip(trip, NINE.run, NINE.settings, find);
+	const last: Outcome = { found: foundFor(request, plan), request };
+	expect(answerTo(request, last, NOW).gap).toBe("slow");
+	expect(answerTo({ ...request, earliest: NOW }, last, NOW).gap).toBe("slow");
+	expect(answerTo({ ...request, attempt: 1 }, last, NOW)).toMatchObject({
+		current: last.found,
+		gap: undefined,
+	});
+	expect(answerTo(NINE, last, NOW).gap).toBeUndefined();
+});
+
 it("doesn't pass off the last answer as one that failed", () => {
 	const request = { ...NINE, run: at("18:00") };
 	const last: Outcome = {
@@ -117,5 +137,10 @@ it("doesn't pass off the last answer as one that failed", () => {
 	expect(answerTo(request, last, NOW)).toEqual({
 		failure: "timetable",
 		isSearching: false,
+	});
+	// Nor each time the app checks again by itself.
+	expect(answerTo({ ...request, earliest: NOW }, last, NOW)).toEqual({
+		failure: "timetable",
+		isSearching: true,
 	});
 });

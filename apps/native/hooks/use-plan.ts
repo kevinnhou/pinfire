@@ -5,7 +5,7 @@ import { useShallow } from "zustand/react/shallow";
 
 import { planSettings } from "@/lib/settings";
 import type { Answer, Outcome, Request } from "@/lib/trip/answer";
-import { answerTo, whatFailed } from "@/lib/trip/answer";
+import { answerTo, planIn } from "@/lib/trip/answer";
 import { findJourneys, KEEP_MS } from "@/lib/trip/find-journeys";
 import { planTrip } from "@/lib/trip/plan";
 import type { Find } from "@/lib/trip/search";
@@ -69,7 +69,8 @@ export function usePlan(
 			setLast((before) => ({ found: before?.found, ...outcome }));
 			// iOS cuts a search off while the phone is locked, which says nothing
 			// about the network.
-			if (whatFailed(outcome) && leftAt.current >= startedAt) {
+			const failed = outcome.failure ?? planIn(outcome.found)?.gap;
+			if (failed && leftAt.current >= startedAt) {
 				setAttempt((made) => made + 1);
 			}
 		};
@@ -81,9 +82,9 @@ export function usePlan(
 
 	const answer = answerTo(request, last, now);
 	const refresh = useEffectEvent(() => {
-		const { failure, shown } = answer;
+		const { failure, gap, shown } = answer;
 		const isOld = shown && Date.now() - shown.at >= KEEP_MS;
-		if (whatFailed({ failure, found: shown }) || isOld) {
+		if (failure || gap || isOld) {
 			retry();
 		}
 	});

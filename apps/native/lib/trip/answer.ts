@@ -40,8 +40,10 @@ export interface Outcome {
 export interface Answer {
 	/** For the trip as it is now. Only this one is safe to pick or change from. */
 	current?: Found;
-	/** Why the last search didn't work. */
+	/** Why the last look didn't work. */
 	failure?: Failure;
+	/** Why it only worked in part. */
+	gap?: Failure;
 	isSearching: boolean;
 	/** What to show: the current one, or the last one until the next is found. */
 	shown?: Found;
@@ -64,13 +66,6 @@ const isSameQuestion = (a: Question, b: Question) =>
 /** The train a plan comes down to, if it has one. */
 export const planIn = (found: Found | undefined): Plan | undefined =>
 	found && found.plan.pick !== "none" ? found.plan : undefined;
-
-/** Why there's more to find out by asking again, if there is. */
-export const whatFailed = ({
-	failure,
-	found,
-}: Pick<Outcome, "failure" | "found">): Failure | undefined =>
-	failure ?? planIn(found)?.gap;
 
 /**
  * Whether an answer can stay up until there's one for another question. It has to
@@ -103,7 +98,8 @@ export const answerTo = (
 		!isSameQuestion(last.request, request);
 	const failure = isNew ? undefined : last.failure;
 	if (found && isSameQuestion(found, request)) {
-		return { current: found, failure, isSearching, shown: found };
+		const gap = isNew || failure ? undefined : planIn(found)?.gap;
+		return { current: found, failure, gap, isSearching, shown: found };
 	}
 	const shown =
 		isNew && found && canStandIn(found, request, now) ? found : undefined;
