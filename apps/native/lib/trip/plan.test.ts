@@ -16,6 +16,7 @@ import {
 	timetable,
 } from "./fixtures";
 import { planTrip, trainOf, tripToSave } from "./plan";
+import type { Find } from "./search";
 import { SearchError } from "./search";
 
 const QUARTER_HOURLY = [
@@ -498,6 +499,65 @@ describe("with a usual train", () => {
 		const planned = await found(on(8 * 60 + 7));
 		expect(planned.ownIsMissing).toBe(true);
 		expect(planned.pick).toBe("safe");
+	});
+});
+
+describe("how far it looks", () => {
+	const trains = [
+		["08:00", "08:40"],
+		["08:05", "08:45"],
+		["08:10", "08:50"],
+		["08:20", "09:10"],
+		// Gets there before the one that leaves ahead of it.
+		["08:25", "09:00"],
+		["08:35", "09:15"],
+		["08:45", "09:25"],
+	].map(([departs, arrives]) => journey(ride(departs, arrives)));
+	/** A search can come back with only a couple. */
+	const inPairs = () =>
+		vi.fn<Find>(async (search) => {
+			const few = await timetable(trains)(search);
+			return few.slice(0, 2);
+		});
+
+	it("goes on until it's known which backup gets there first", async () => {
+		const own = await found(on(8 * 60 + 10, AROUND_EIGHT), inPairs());
+		expect(own.journey.departs).toBe(at("08:10"));
+		expect(own.backup?.departs).toBe(at("08:25"));
+		const soon = trains.filter(({ departs }) => departs >= at("08:10"));
+		const suggested = await found(AROUND_EIGHT, async (search) => {
+			const few = await timetable(soon)(search);
+			return few.slice(0, 2);
+		});
+		expect(suggested.journey.departs).toBe(at("08:10"));
+		expect(suggested.backup?.departs).toBe(at("08:25"));
+	});
+
+	it("stops there, as each search keeps the rider waiting", async () => {
+		const suggested = inPairs();
+		await found(AROUND_EIGHT, suggested);
+		expect(suggested).toHaveBeenCalledTimes(2);
+		// The two after it are already known.
+		const listed = inPairs();
+		await found(on(8 * 60 + 5, AROUND_EIGHT), listed);
+		expect(listed).toHaveBeenCalledTimes(2);
+		const missing = inPairs();
+		await found(on(8 * 60 + 7, AROUND_EIGHT), missing);
+		expect(missing).toHaveBeenCalledTimes(3);
+	});
+
+	it("gives up when the settings rule out one after another", async () => {
+		const intercity = Array.from({ length: 50 }, (_, index) =>
+			journey(
+				ride(`08:${String(index).padStart(2, "0")}`, "09:30", {
+					mode: "intercity",
+				})
+			)
+		);
+		const find = vi.fn(timetable(intercity));
+		const planned = await plan(AROUND_EIGHT, find, { intercity: false });
+		expect(planned).toEqual({ pick: "none", ruledOut: true });
+		expect(find).toHaveBeenCalledTimes(4);
 	});
 });
 
