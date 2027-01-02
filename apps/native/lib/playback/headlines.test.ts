@@ -25,10 +25,10 @@ it("tells the morning as it goes", () => {
 		"Leave at 7:37 / 10 min to walk, 2 min to spare",
 		"Walking to Pendle Hill / There at 7:47",
 		"Waiting for the 7:49 / Platform 1, 2 min to wait",
-		"On the 7:49 / 38 min, in at 8:27",
+		"On the 7:49 / 38 min, arriving at 8:27",
 		"Changing at Central / Platform 16, next one in 3 min",
-		"On the 8:30 / 2 min, in at 8:32",
-		"In at 8:32 / On the 7:49, 28 min early. Only 3 min to change at Central.",
+		"On the 8:30 / 2 min, arriving at 8:32",
+		"Arriving at 8:32 / On the 7:49, 28 min early. Only 3 min to change at Central.",
 	]);
 });
 
@@ -48,10 +48,10 @@ it("cuts in when the train leaves without them, then carries on", () => {
 		"Walking to Pendle Hill / You left 3 min late",
 		"The 7:49 leaves without you / You're 1 min behind it",
 		"Waiting for the 8:06 / Platform 1, 16 min to wait",
-		"On the 8:06 / 5 min, in at 8:11",
+		"On the 8:06 / 5 min, arriving at 8:11",
 	]);
 	expect(all.at(-1)).toBe(
-		"You miss the 7:49 / The 8:06 gets you in at 8:57, 3 min early."
+		"You miss the 7:49 / The 8:06 gets you there at 8:57, 3 min early."
 	);
 });
 
@@ -65,7 +65,7 @@ it("says so when they're late and still make it", () => {
 		"Waiting for the 8:38 / Platform 2, just in time"
 	);
 	expect(words(late).at(-1)).toBe(
-		"In at 8:54 / You leave 2 min late and still make the 8:38. 6 min early."
+		"Arriving at 8:54 / You leave 2 min late and still make the 8:38. 6 min early."
 	);
 });
 
@@ -100,7 +100,7 @@ it.each([
 it("mentions a tight change however the rest of the morning goes", () => {
 	const mention = "Only 3 min to change at Central.";
 	expect(words({ ...TIGHT_CHANGE, minutesLate: 1 }).at(-1)).toBe(
-		`In at 8:32 / You leave 1 min late and still make the 7:49. 28 min early. ${mention}`
+		`Arriving at 8:32 / You leave 1 min late and still make the 7:49. 28 min early. ${mention}`
 	);
 	expect(
 		words({ ...TIGHT_CHANGE, missed: MISSED_TRAIN.missed }).at(-1)
@@ -108,11 +108,11 @@ it("mentions a tight change however the rest of the morning goes", () => {
 });
 
 it("covers a walk at the end", () => {
-	expect(words(WALK_AT_END)).toContain("A short walk / In at 8:54");
+	expect(words(WALK_AT_END)).toContain("A short walk / Arriving at 8:54");
 });
 
 it("doesn't judge a trip with no time to be there by", () => {
-	expect(words(INTERCITY).at(-1)).toBe("In at 9:17 / On the 8:39.");
+	expect(words(INTERCITY).at(-1)).toBe("Arriving at 9:17 / On the 8:39.");
 });
 
 it("counts a connecting walk from the time the rider gets off", () => {

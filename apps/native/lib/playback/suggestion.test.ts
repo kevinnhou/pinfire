@@ -46,7 +46,7 @@ it("uses the saved change time when picking a train to play", () => {
 
 	const picked = standard.journey.morning;
 	const ending = lastOf(headlinesOf(picked, timelineOf(picked)));
-	expect(ending.title).toBe("In at 8:32");
+	expect(ending.title).toBe("Arriving at 8:32");
 	expect(ending.body).toContain("to change at Central.");
 });
 

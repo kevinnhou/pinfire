@@ -155,7 +155,7 @@ const searchAfter = (
 		return Math.max(...inTime.map(({ departs }) => departs)) + MINUTE_MS;
 	}
 	if (before.length > 0) {
-		// The rider's settings rule these out. Any that leave later get in late.
+		// The rider's settings rule these out. Any that leave later get there late.
 		const lengths = before.map(({ arrives, departs }) => arrives - departs);
 		return deadline - Math.min(...lengths);
 	}
