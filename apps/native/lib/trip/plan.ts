@@ -4,7 +4,7 @@ import type { Journey } from "@pinfire/trips/journey";
 import { ridesOf } from "@pinfire/trips/journey";
 import { isKnown, isWithin } from "@pinfire/trips/limits";
 import type { Followed } from "@pinfire/trips/suggest";
-import { follow } from "@pinfire/trips/suggest";
+import { follow, isStillAhead } from "@pinfire/trips/suggest";
 import { fromSydney, MINUTE_MS, toSydney } from "@pinfire/trips/sydney-time";
 import type { Train, Trip } from "@pinfire/trips/trip";
 import { minuteOf, minuteOfDay } from "../clock";
@@ -154,11 +154,13 @@ const findOwn = async (
 
 	const known = [...options, ...toOptions(found)];
 	const listed: Option | undefined = ownAmong(known);
-	const after = options.filter(
-		({ departs }) => minuteOf(departs) > minuteOf(at)
-	);
 	// Picking a listed train doesn't keep the rider waiting.
-	if (listed && isSameWay(listed, picked) && after.length >= ENOUGH_AFTER) {
+	if (
+		listed &&
+		isSameWay(listed, picked) &&
+		options.filter((option) => isStillAhead(option, listed)).length >=
+			ENOUGH_AFTER
+	) {
 		return { after: [], isCutShort: false, train: listed };
 	}
 

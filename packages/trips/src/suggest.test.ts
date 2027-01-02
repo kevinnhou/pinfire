@@ -104,6 +104,41 @@ describe("arriving by", () => {
 		expect(found).toMatchObject({ journey: slow, reason: "last-in-time" });
 	});
 
+	it("only counts a backup the rider can take once the train has gone", () => {
+		const leg = (from: string, departs: string, arrives: string) => ({
+			arrives: at(arrives),
+			departs: at(departs),
+			from,
+			to: "b",
+		});
+		/** Both walk to the same station first. */
+		const walking = (departs: string, boards: string, arrives: string) => ({
+			...journey(departs, arrives),
+			legs: [
+				{ ...leg("a", departs, boards), mode: "walk" as const },
+				{ ...leg("next", boards, arrives), mode: "train" as const },
+			],
+		});
+		const direct = (departs: string, arrives: string) => ({
+			...journey(departs, arrives),
+			legs: [{ ...leg("a", departs, arrives), mode: "train" as const }],
+		});
+		const backupOf = (train: Candidate, ...others: Candidate[]) =>
+			follow(train, [train, ...others], "arrive-by", NINE, {
+				intercity: true,
+				longestWalk: 20,
+				shortestChange: 0,
+			}).backup;
+
+		const missed = walking("08:00", "08:10", "08:40");
+		const during = direct("08:05", "08:45");
+		const later = direct("08:15", "08:55");
+		expect(backupOf(missed, during, later)).toBe(later);
+		// Already at that station, they can take the next one from it.
+		const nextThere = walking("08:08", "08:18", "08:48");
+		expect(backupOf(missed, nextThere, later)).toBe(nextThere);
+	});
+
 	const onLine = (line: string) => ({
 		...last,
 		legs: [
