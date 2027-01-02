@@ -119,17 +119,38 @@ interface Props {
 	location: ReturnType<typeof useCurrentPosition>;
 }
 
-export function StationList({
+/**
+ * Another question is a new list. It starts from the top, and a tap on the arrow
+ * for the last one doesn't count.
+ */
+export function StationList({ isSearchTab, location }: Props) {
+	const step = useDraft((s) => missingStation(s.draft)) ?? "to";
+	return (
+		<Stations
+			isSearchTab={isSearchTab}
+			key={step}
+			location={location}
+			step={step}
+		/>
+	);
+}
+
+interface StationsProps extends Props {
+	/** The end of the trip they're picking. */
+	step: "from" | "to";
+}
+
+function Stations({
 	isSearchTab,
 	location: { current: location, refresh },
-}: Props) {
+	step,
+}: StationsProps) {
 	const router = useRouter();
 	const drawer = useBottomSheet();
 	const list = useRef<BottomSheetSectionListMethods | null>(null);
 	const insets = useSafeAreaInsets();
 	const { fontScale } = useWindowDimensions();
 	const saved = useTrips();
-	const step = useDraft((s) => missingStation(s.draft)) ?? "to";
 	/** The other end of the trip, which can't be this one too. */
 	const except = useDraft(({ draft }) =>
 		step === "to" ? draft?.from : draft?.to
@@ -250,9 +271,8 @@ export function StationList({
 				// Only a few screens of cards are kept. By default the list builds
 				// nearly all of them, which made switching to this tab slow.
 				initialNumToRender={8}
-				// Another question is a new list, and so are results. They start from
-				// the top.
-				key={isSearching ? "results" : step}
+				// Results are a new list, which starts from the top.
+				key={isSearching ? "results" : "stations"}
 				keyboardDismissMode="on-drag"
 				keyboardShouldPersistTaps="handled"
 				keyExtractor={(station: Station) => station.id}
