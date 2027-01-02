@@ -25,6 +25,7 @@ final class RailOverlayView: ExpoView {
   var networkJSON = ""
   var palette = Palette()
 
+  /// Nothing while newer props are being prepared.
   private var prepared: PreparedNetwork?
   /// The props `prepared` comes from, or will once it's ready.
   private var preparedFrom: [String] = []
@@ -113,8 +114,10 @@ final class RailOverlayView: ExpoView {
     )
   }
 
+  /// What's on the map stays there until this is done.
   private func prepare() {
     preparedFrom = [networkJSON, metricsJSON]
+    prepared = nil
     preparation += 1
     let (json, preparation) = (networkJSON, preparation)
     do {
@@ -126,19 +129,32 @@ final class RailOverlayView: ExpoView {
           let sizes = network.stations.map { nameSize($0.name, font: font) }
           let prepared = PreparedNetwork(network: network, metrics: metrics, nameSizes: sizes)
           DispatchQueue.main.async { [weak self] in
-            // Newer props or a new text size may have started another since.
-            guard let self, self.preparation == preparation else {
-              return
-            }
-            self.prepared = prepared
-            self.draw()
+            self?.finish(preparation, with: prepared)
           }
         } catch {
           log.error("RailOverlay can't read its network: \(error)")
+          DispatchQueue.main.async { [weak self] in
+            self?.finish(preparation, with: nil)
+          }
         }
       }
     } catch {
       log.error("RailOverlay can't read its metrics: \(error)")
+      finish(preparation, with: nil)
+    }
+  }
+
+  private func finish(_ preparation: Int, with prepared: PreparedNetwork?) {
+    // Newer props or a new text size may have started another since.
+    guard preparation == self.preparation else {
+      return
+    }
+    self.prepared = prepared
+    if prepared == nil {
+      // No lines beats the last ones, which are for something else.
+      rail?.clear()
+    } else {
+      draw()
     }
   }
 

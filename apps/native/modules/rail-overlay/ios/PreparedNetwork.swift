@@ -1,7 +1,7 @@
 import MapKit
 
 /// Every zoom's shapes, worked out ahead of time so zooming only swaps them.
-struct PreparedNetwork {
+final class PreparedNetwork {
   let geometry: NetworkGeometry
   let levels: [PreparedLevel]
   let metrics: Metrics

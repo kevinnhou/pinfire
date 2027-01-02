@@ -77,3 +77,7 @@ it("names every station, and only hides the ones with labels", () => {
 		stations.filter(({ hidesName }) => hidesName).map(({ name }) => name)
 	).toEqual(["Pendle Hill", "Central", "Town Hall"]);
 });
+
+it("has no lines or stations to draw without a train", () => {
+	expect(tripNetwork([])).toMatchObject({ paths: [], stations: [] });
+});

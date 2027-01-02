@@ -71,6 +71,7 @@ export interface MapStation extends Pick<NetworkStation, "bundles"> {
 	rank: number;
 }
 
+/** Nothing is drawn for one without paths or stations. */
 export interface MapNetwork {
 	origin: Position;
 	paths: NetworkPath[];
@@ -92,9 +93,10 @@ interface NativeProps extends Pick<Props, "area" | "palette"> {
 const NativeRailOverlay = requireNativeView<NativeProps>("RailOverlay");
 
 /**
- * Draws the network on the map beside it, so put both in one parent. It takes
- * no space itself. The network and metrics go over as text, which is far
- * quicker than handing native code thousands of separate values.
+ * Draws the network on the map beside it, so put both in one parent, and keeps
+ * the map's middle in the area. It takes no space itself. The network and
+ * metrics go over as text, which is far quicker than handing native code
+ * thousands of separate values.
  */
 export function RailOverlay({ area, metrics, network, palette }: Props) {
 	return (

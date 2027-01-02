@@ -56,11 +56,7 @@ const TRIP_METRICS: MapMetrics = {
 /** The map's middle can be well away from a trip near the top of the screen. */
 const TRIP_AREA = { ...MAP_AREA, latitudeDelta: 4, longitudeDelta: 4 };
 
-/** What the overlay needs for the lines it's to draw, if there are any. */
 const overlayFor = (drawing: Drawing, mode: "dark" | "light") => {
-	if (drawing === "nothing") {
-		return;
-	}
 	if (drawing === "network") {
 		return {
 			area: MAP_AREA,
@@ -69,11 +65,13 @@ const overlayFor = (drawing: Drawing, mode: "dark" | "light") => {
 			palette: MAP_PALETTES[mode],
 		};
 	}
+	// Without lines, it still keeps the map around Sydney.
+	const rides = drawing === "nothing" ? [] : drawing.rides;
 	return {
 		area: TRIP_AREA,
 		metrics: TRIP_METRICS,
-		network: tripNetwork(drawing.rides),
-		palette: playbackPalette({ legs: drawing.rides }, mode),
+		network: tripNetwork(rides),
+		palette: playbackPalette({ legs: rides }, mode),
 	};
 };
 
@@ -110,13 +108,7 @@ function SydneyMap({ drawing, focus, onPlaced, padding, position }: Props) {
 				showsUserLocation={Boolean(position)}
 				style={[StyleSheet.absoluteFill, { top: -ABOVE_SCREEN }]}
 			/>
-			{/* It keeps the names it starts with, so another way to go is another one. */}
-			{overlay && (
-				<RailOverlay
-					key={typeof drawing === "object" ? drawing.key : drawing}
-					{...overlay}
-				/>
-			)}
+			<RailOverlay {...overlay} />
 		</View>
 	);
 }
