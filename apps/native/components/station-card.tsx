@@ -7,7 +7,7 @@ import type { Station } from "@/lib/stations";
 
 /** What VoiceOver reads for a station. */
 const describe = ({ lines, name }: Station, distance?: string): string =>
-	`${name}, lines ${lines.join(", ")}${distance ? `, ${distance} away` : ""}`;
+	`${name}, ${lines.length > 1 ? "lines" : "line"} ${lines.join(", ")}${distance ? `, ${distance} away` : ""}`;
 
 interface Props {
 	children: ReactNode;
