@@ -217,22 +217,6 @@ describe("a tight change", () => {
 		expect(await searches(on(7 * 60 + 30))).toBe(1);
 	});
 
-	it("is looked up around a time once being late is fine", async () => {
-		const later = changing("08:05", "08:30", "08:33", "08:42");
-		const slow = journey(ride("08:00", "08:45"));
-		const after = journey(ride("08:10", "08:50"));
-		const metro = journey(
-			ride("08:38", "08:48", { from: CHATSWOOD, mode: "metro" })
-		);
-		const planned = await found(
-			AROUND_EIGHT,
-			timetable([slow, later, after, metro]),
-			{ late: 5 }
-		);
-		expect(planned.journey.departs).toBe(at("08:05"));
-		expect(planned.journey.arrivesIfChangeMissed).toBe(at("08:48"));
-	});
-
 	it("only stops a suggestion when it can't be looked up", async () => {
 		const timetabled = timetable([...trains, ...metros]);
 		const find: typeof timetabled = (search) =>

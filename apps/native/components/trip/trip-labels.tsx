@@ -6,7 +6,7 @@ import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { toSpot } from "@/lib/playback/map-space";
 import type { Position } from "@/lib/stations";
 import { toVec } from "@/lib/track";
-import type { Route } from "@/lib/trip/drawing";
+import { tracedRides } from "@/lib/trip/drawing";
 import {
 	LABEL_SIZES,
 	placeLabels,
@@ -23,18 +23,15 @@ interface Props {
 	journey: Option;
 	position?: Position;
 	projection: Projection;
-	rides: Route["rides"];
 	window: Window;
 }
 
-export function TripLabels({
-	journey,
-	position,
-	projection,
-	rides,
-	window,
-}: Props) {
+export function TripLabels({ journey, position, projection, window }: Props) {
 	const surface = useThemeColor("surface");
+	const rides = tracedRides(journey);
+	if (!rides) {
+		return null;
+	}
 	const labels = placeLabels(
 		routeLabels(journey, rides),
 		routeSpots(rides),

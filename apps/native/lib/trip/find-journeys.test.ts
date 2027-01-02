@@ -16,8 +16,8 @@ const fetched = vi.fn<typeof fetch>();
 
 const load = async () => {
 	vi.resetModules();
-	const { findJourneys } = await import("./find-journeys");
-	return findJourneys;
+	const { failureOf, findJourneys } = await import("./find-journeys");
+	return Object.assign(findJourneys, { failureOf });
 };
 
 beforeEach(() => {
@@ -59,7 +59,7 @@ it("asks once for the same search, until it's old", async () => {
 it("asks again after a failure", async () => {
 	const find = await load();
 	fetched.mockRejectedValueOnce(new Error("Offline"));
-	await expect(find(SEARCH)).rejects.toThrow("Offline");
+	await expect(find(SEARCH)).rejects.toThrow();
 	expect(await find(SEARCH)).toEqual(FOUND);
 });
 
@@ -75,6 +75,20 @@ it("fails when the server does, or answers with something else", async () => {
 	await expect(find(SEARCH)).rejects.toThrow();
 });
 
+it("tells the network from what's behind it", async () => {
+	const find = await load();
+	const reasonWhen = async (respond: () => Promise<Response>) => {
+		fetched.mockImplementationOnce(respond);
+		return await find(SEARCH).then(() => "none", find.failureOf);
+	};
+	const offline = () => Promise.reject(new TypeError("Network request failed"));
+	expect(await reasonWhen(offline)).toBe("network");
+	const refused = { errorMessage: "Server Error", status: "error" };
+	expect(await reasonWhen(async () => answer(refused))).toBe("timetable");
+	const page = new Response("<html>", { status: 502 });
+	expect(await reasonWhen(async () => page)).toBe("timetable");
+});
+
 it("gives up on a server that never answers", async () => {
 	vi.useFakeTimers();
 	const find = await load();
@@ -86,7 +100,7 @@ it("gives up on a server that never answers", async () => {
 				);
 			})
 	);
-	const search = expect(find(SEARCH)).rejects.toThrow("Aborted");
+	const search = expect(find(SEARCH)).rejects.toThrow("Couldn't reach");
 	await vi.advanceTimersByTimeAsync(15_000);
 	await search;
 });

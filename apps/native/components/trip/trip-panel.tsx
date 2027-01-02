@@ -22,8 +22,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Answer } from "@/components/trip/answer";
 import { TimeEditor } from "@/components/trip/time-editor";
 import { TrainList } from "@/components/trip/train-list";
-import type { TripAnswer } from "@/hooks/use-active-trip";
 import { stationName } from "@/lib/station-index";
+import type { TripAnswer } from "@/lib/trip/answer";
+import { planIn } from "@/lib/trip/answer";
 import { trainOf } from "@/lib/trip/plan";
 import { GOAL_NAMES, pickWords, whenWords } from "@/lib/trip/words";
 import { changeDraft, clearStation, endDraft } from "@/stores/draft-store";
@@ -122,7 +123,7 @@ interface Props {
 }
 
 export function TripPanel({
-	answer: { now, run, search, trip },
+	answer: { current, now, run, train, trip },
 	answer,
 	id,
 	onHeight,
@@ -134,14 +135,10 @@ export function TripPanel({
 	const close = () => setOpen(null);
 	const { when } = trip;
 
-	const { planned } = search;
-	const plan =
-		planned && planned.plan.pick !== "none" ? planned.plan : undefined;
-	// The last answer stays up while the next is found. Its trains are only right
-	// for the time they were found for.
-	const canPick =
-		plan !== undefined && planned?.when === when && planned.run === run;
-	if (open === "train" && !canPick) {
+	// The last answer stays up while the next is found, but only the current one
+	// has trains for this time.
+	const plan = planIn(current);
+	if (open === "train" && !plan) {
 		setOpen(null);
 	}
 
@@ -217,10 +214,10 @@ export function TripPanel({
 						/>
 						<View className="bg-separator h-px" />
 						<Row
-							isDisabled={!canPick}
+							isDisabled={!plan}
 							label="Train"
 							onPress={() => setOpen("train")}
-							value={plan && pickWords(plan)}
+							value={train && pickWords(train.plan)}
 						/>
 					</View>
 					<Pressable
@@ -244,8 +241,10 @@ export function TripPanel({
 						entering={APPEAR}
 						exiting={DISAPPEAR}
 					>
-						{open === "train" && planned && plan ? (
+						{open === "train" && current && plan ? (
 							<TrainList
+								found={current}
+								now={now}
 								onDone={close}
 								onPick={(option, isSuggested) => {
 									changeDraft({
@@ -254,7 +253,6 @@ export function TripPanel({
 									close();
 								}}
 								plan={plan}
-								planned={planned}
 							/>
 						) : (
 							<TimeEditor

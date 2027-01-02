@@ -5,37 +5,32 @@ import { stationOf } from "@/lib/station-index";
 import type { Position } from "@/lib/stations";
 import type { TravelMode } from "@/modules/travel-time";
 import { estimateTravelTime } from "@/modules/travel-time";
-import { useSettings } from "@/stores/settings-store";
 
-/** Any longer and the rider isn't where this trip starts from. */
-const LONGEST_MINUTES = 30;
-
-export interface TravelTime {
-	/** The rider's location didn't help, so it's the time from their settings. */
-	isGuess: boolean;
-	minutes: number;
+interface Request {
+	/** When to be there by. */
+	arriveAt: number;
+	from: Position;
+	mode: TravelMode;
+	/** TfNSW stop ID. */
+	to: string;
 }
 
-/** How long the rider takes to get to a station, to be there by a moment. */
+/**
+ * How many minutes the rider takes to get to a station. Nothing until it's known,
+ * or without a request.
+ */
 export function useTravelTime(
-	stationId: string | undefined,
-	arriveAt: number | undefined,
-	position: Position | undefined
-): TravelTime {
-	const travel = useSettings((s) => s.travel);
-	const travelTime = useSettings((s) => s.travelTime);
+	request: Request | undefined
+): number | undefined {
+	const { arriveAt, from, mode, to } = request ?? {};
 	const [estimate, setEstimate] = useState<{
 		minutes: number;
 		mode: TravelMode;
-		stationId: string;
+		to: string;
 	} | null>(null);
 
 	useEffect(() => {
-		if (
-			travel === "set" ||
-			!(position && stationId) ||
-			arriveAt === undefined
-		) {
+		if (!(arriveAt && from && mode && to)) {
 			return;
 		}
 		let isWanted = true;
@@ -43,13 +38,12 @@ export function useTravelTime(
 			try {
 				const ms = await estimateTravelTime({
 					arriveAt,
-					from: position,
-					mode: travel,
-					to: stationOf(stationId),
+					from,
+					mode,
+					to: stationOf(to),
 				});
 				if (isWanted) {
-					const minutes = Math.ceil(ms / MINUTE_MS);
-					setEstimate({ minutes, mode: travel, stationId });
+					setEstimate({ minutes: Math.ceil(ms / MINUTE_MS), mode, to });
 				}
 			} catch {
 				// No network or no way there. The last one was for another time or place.
@@ -62,15 +56,9 @@ export function useTravelTime(
 		return () => {
 			isWanted = false;
 		};
-	}, [arriveAt, position, stationId, travel]);
+	}, [arriveAt, from, mode, to]);
 
-	const isUseful =
-		estimate !== null &&
-		position !== undefined &&
-		estimate.mode === travel &&
-		estimate.stationId === stationId &&
-		estimate.minutes <= LONGEST_MINUTES;
-	return isUseful
-		? { isGuess: false, minutes: estimate.minutes }
-		: { isGuess: travel !== "set", minutes: travelTime };
+	return estimate && estimate.mode === mode && estimate.to === to
+		? estimate.minutes
+		: undefined;
 }

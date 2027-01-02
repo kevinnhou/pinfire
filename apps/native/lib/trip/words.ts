@@ -7,6 +7,7 @@ import { clockTime, dayOf, minutesBetween, pickedTime } from "../clock";
 import type { Journey, Ride } from "../journey";
 import { firstRide, ridesOf } from "../journey";
 import { stationName } from "../station-index";
+import { hasLeft } from "./leave";
 import type { Option } from "./options";
 import type { Plan } from "./plan";
 
@@ -121,17 +122,22 @@ const platformWords = (ride: Ride, start: string) =>
 export const trainTime = ({ legs }: Pick<Journey, "legs">): string =>
 	clockTime(firstRide(legs).departs);
 
-const landing = (arrives: number, { kind }: Goal, run: number): Words[] => {
+/** Such as "Arriving at 8:40, 20 min early". */
+export const arriving = (
+	{ arrives }: Pick<Journey, "arrives">,
+	{ kind }: Goal,
+	run: number
+): Words[] => {
 	const time = strong(clockTime(arrives));
 	if (kind !== "arrive-by") {
-		return [plain("In at "), time];
+		return [plain("Arriving at "), time];
 	}
 	const early = minutesBetween(arrives, run);
 	if (early === 0) {
-		return [plain("In right on "), time];
+		return [plain("Arriving right on "), time];
 	}
 	return [
-		plain("In at "),
+		plain("Arriving at "),
 		time,
 		plain(
 			`, ${duration(Math.abs(early))}\u00A0${early > 0 ? "early" : "late"}`
@@ -141,18 +147,27 @@ const landing = (arrives: number, { kind }: Goal, run: number): Words[] => {
 
 /** What a plan comes down to, under the time to leave. */
 export const planWords = (
-	{ journey, ownIsMissing, pick }: Plan,
+	{ journey, minutesLate, ownIsMissing, pick }: Plan,
 	when: When,
 	run: number
 ): Words[] => {
 	const { arrives, legs } = journey;
 	const ride = firstRide(legs);
 	const platform = platformWords(ride, legs[0].from);
+	if (pick === "too-late" && minutesLate === 0) {
+		return [
+			plain("The "),
+			strong(trainTime(journey)),
+			plain(` from ${platform} is the first there, arriving right on `),
+			strong(clockTime(arrives)),
+			plain("."),
+		];
+	}
 	if (pick === "too-late") {
 		return [
 			plain(`Nothing gets you there by ${clockTime(run)}. The first is the `),
 			strong(trainTime(journey)),
-			plain(` from ${platform}, in at `),
+			plain(` from ${platform}, arriving at `),
 			strong(clockTime(arrives)),
 			plain("."),
 		];
@@ -168,7 +183,7 @@ export const planWords = (
 		plain("For the "),
 		strong(trainTime(journey)),
 		plain(` from ${platform}. `),
-		...landing(arrives, when.goal, run),
+		...arriving(journey, when.goal, run),
 		plain("."),
 	];
 };
@@ -177,13 +192,9 @@ export const planWords = (
 export const pickWords = ({ journey, pick }: Plan): string =>
 	`The ${trainTime(journey)}${pick === "safe" ? ", suggested" : ""}`;
 
-/** When a listed train gets in, next to the rider's time. */
-export const arrivalWords = (
-	{ arrives }: Option,
-	goal: Goal,
-	run: number
-): string =>
-	landing(arrives, goal, run)
+/** When a listed train gets there, next to the rider's time. */
+export const arrivalWords = (option: Option, goal: Goal, run: number): string =>
+	arriving(option, goal, run)
 		.map(({ text }) => text)
 		.join("");
 
@@ -199,24 +210,55 @@ export const rideWords = ({ arrives, departs, legs }: Option): string => {
 		: `${length}, ${changes.length} changes`;
 };
 
-/** What missing the train costs. */
-export const missWords = (
-	{ backup, backupIsUnchecked, lateIfMissed }: Plan,
+/** Such as "gets you there at 8:55", or "12 min late". */
+const gettingThere = (
+	{ arrives }: Journey,
+	minutesLate: number,
 	{ kind }: Goal,
 	run: number
 ): string => {
+	if (kind === "arrive-by" && minutesLate > 0) {
+		return `gets you there ${duration(minutesLate)}\u00A0late`;
+	}
+	return kind === "arrive-by" && minutesBetween(arrives, run) === 0
+		? `gets you there right on ${clockTime(run)}`
+		: `gets you there at ${clockTime(arrives)}`;
+};
+
+/**
+ * What missing the train costs, or what there is for a rider who has. Nothing once
+ * the one after it has left too.
+ */
+export const missWords = (
+	{
+		allowsExtra,
+		backup,
+		backupIsUnchecked,
+		journey,
+		lateIfMissed,
+	}: Omit<Plan, "pick">,
+	goal: Goal,
+	run: number,
+	now: number
+): string => {
+	const isGone = hasLeft(journey, now);
 	if (!backup) {
-		return backupIsUnchecked
-			? "Couldn't check what leaves after it."
-			: "Nothing leaves after it.";
+		if (isGone) {
+			return "";
+		}
+		if (!backupIsUnchecked) {
+			return "Nothing leaves after it.";
+		}
+		const unchecked = "Couldn't check what leaves after it";
+		return allowsExtra
+			? `${unchecked}, so this allows extra time.`
+			: `${unchecked}.`;
 	}
-	const start = `Miss it and the ${trainTime(backup)} gets you in`;
-	if (kind === "arrive-by" && lateIfMissed > 0) {
-		return `${start} ${duration(lateIfMissed)}\u00A0late.`;
+	const next = `${trainTime(backup)} ${gettingThere(backup, lateIfMissed, goal, run)}.`;
+	if (!isGone) {
+		return `Miss it and the ${next}`;
 	}
-	return kind === "arrive-by" && minutesBetween(backup.arrives, run) === 0
-		? `${start} right on ${clockTime(run)}.`
-		: `${start} at ${clockTime(backup.arrives)}.`;
+	return hasLeft(backup, now) ? "" : `Missed it? The ${next}`;
 };
 
 const BREAKS: Record<Plan["breaks"][number], string> = {
@@ -244,7 +286,7 @@ export const changeWords = (
 	if (arrives === undefined) {
 		miss = "Missing it isn't checked";
 	} else if (Number.isFinite(arrives)) {
-		miss = `Miss it, in at ${clockTime(arrives)}`;
+		miss = `Miss it, arrive at ${clockTime(arrives)}`;
 	}
 	return [`${duration(change.spare)} to change`, miss];
 };

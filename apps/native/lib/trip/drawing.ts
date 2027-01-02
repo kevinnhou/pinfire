@@ -23,6 +23,10 @@ const routeKey = ({ legs }: Option) =>
 		)
 		.join(" ");
 
+/** Each train on the way with its track. Nothing if the app has none for one. */
+export const tracedRides = ({ legs }: Option): TracedRide[] | undefined =>
+	traceLegs(ridesOf(legs))?.filter((leg) => leg.mode !== "walk");
+
 /**
  * What to draw next, from what's drawn now. The whole network is only for when
  * there's no trip.
@@ -42,9 +46,6 @@ export const drawingFor = (way: Way | undefined, drawn: Drawing): Drawing => {
 	if (typeof drawn === "object" && drawn.key === key) {
 		return drawn;
 	}
-	const rides = traceLegs(ridesOf(way.legs))?.filter(
-		(leg) => leg.mode !== "walk"
-	);
-	// The app might not have track for part of it.
+	const rides = tracedRides(way);
 	return rides ? { key, rides } : "nothing";
 };

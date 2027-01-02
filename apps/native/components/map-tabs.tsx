@@ -28,23 +28,23 @@ import { MainMap } from "@/components/main-map";
 import { StationList, StationsHeader } from "@/components/station-list";
 import { TripDrawer } from "@/components/trip/trip-drawer";
 import { PANEL_HEIGHT, TripPanel } from "@/components/trip/trip-panel";
-import type { TripAnswer } from "@/hooks/use-active-trip";
 import { useActiveTrip } from "@/hooks/use-active-trip";
 import { useCurrentPosition } from "@/hooks/use-current-position";
 import { useTab } from "@/hooks/use-tab";
+import type { TripAnswer } from "@/lib/trip/answer";
 import { useStage } from "@/stores/draft-store";
 
 const TITLES = { "/insights": "Insights", "/social": "Social" };
 
-const mapTrip = ({
-	search: { isSearching, planned },
-	trip: { from, to, train },
-}: TripAnswer): MapTrip => {
-	let way: MapTrip["way"] = isSearching ? "finding" : "none";
-	if (planned) {
-		way = planned.plan.pick === "none" ? "none" : planned.plan.journey;
-	}
-	return { from, subject: [from, to, train?.departs].join(" "), to, way };
+const mapTrip = ({ isSearching, train, trip }: TripAnswer): MapTrip => {
+	const { from, to } = trip;
+	return {
+		from,
+		// Another train is something else to look at. Another time isn't.
+		subject: JSON.stringify([from, to, trip.train]),
+		to,
+		way: train?.plan.journey ?? (isSearching ? "finding" : "none"),
+	};
 };
 
 export function MapTabs({ children }: { children: ReactNode }) {

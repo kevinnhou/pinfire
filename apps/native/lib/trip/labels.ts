@@ -1,7 +1,6 @@
 /** What's written beside a trip on the map, and where it fits. */
 
 import { clockTime } from "../clock";
-import { ridesOf } from "../journey";
 import { lastOf } from "../last-of";
 import { textWidth } from "../name-size";
 import type { Spot } from "../playback/map-space";
@@ -59,21 +58,19 @@ export const routeSpots = (rides: readonly TracedRide[]): Spot[] =>
 
 /**
  * Where the rider gets on, changes, gets off and walks to, in that order, with
- * what missing a tight change means. `tracks` has the way each ride goes, which may
- * come from another train on the same route.
+ * what missing a tight change means. `rides` are the journey's own.
  */
 export const routeLabels = (
 	journey: Option,
-	tracks: readonly TracedRide[]
+	rides: readonly TracedRide[]
 ): RouteLabel[] => {
 	const spotAt = ({ route: { points, spacing } }: TracedRide, at: number) =>
 		toSpot(points[Math.round(at / spacing)]);
-	const rides = ridesOf(journey.legs);
 	const end = lastOf(journey.legs);
-	const track = lastOf(tracks);
+	const last = lastOf(rides);
 	return [
 		...rides.map((ride, index) => ({
-			at: spotAt(tracks[index], tracks[index].route.stops[0]),
+			at: spotAt(ride, ride.route.stops[0]),
 			lines: [
 				`${stationName(ride.from)}, ${platformName(ride)}`,
 				...(index > 0 ? changeWords(journey, ride.from) : []),
@@ -81,9 +78,9 @@ export const routeLabels = (
 			time: clockTime(ride.departs),
 		})),
 		{
-			at: spotAt(track, lastOf(track.route.stops)),
-			lines: [stationName(lastOf(rides).to)],
-			time: clockTime(lastOf(rides).arrives),
+			at: spotAt(last, lastOf(last.route.stops)),
+			lines: [stationName(last.to)],
+			time: clockTime(last.arrives),
 		},
 		...(end.mode === "walk"
 			? [

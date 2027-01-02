@@ -1,97 +1,99 @@
-import type { Trip, When } from "@pinfire/trips/trip";
-import { useEffect, useMemo, useState } from "react";
+import type { Trip } from "@pinfire/trips/trip";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
+import { AppState } from "react-native";
+import { useShallow } from "zustand/react/shallow";
 
-import { findJourneys } from "@/lib/trip/find-journeys";
-import type { NoPlan, Plan } from "@/lib/trip/plan";
+import { planSettings } from "@/lib/settings";
+import type { Answer, Found, Outcome, Question } from "@/lib/trip/answer";
+import { answerTo } from "@/lib/trip/answer";
+import type { Find } from "@/lib/trip/find-journeys";
+import { failureOf, findJourneys, KEEP_MS } from "@/lib/trip/find-journeys";
 import { planTrip } from "@/lib/trip/plan";
 import { useSettings } from "@/stores/settings-store";
 
-/** A plan, with what it was worked out for. */
-export interface Planned {
-	plan: NoPlan | Plan;
-	run: number;
-	when: When;
+interface Request extends Question {
+	/** Counts up to ask the same thing again. */
+	attempt: number;
+	/** Trains before this had gone when the rider chose, so none is suggested. */
+	earliest: number;
 }
 
-export interface PlanSearch {
-	hasFailed: boolean;
-	isSearching: boolean;
-	/** The last one found, which stays until the next search is over. */
-	planned?: Planned;
-	retry: () => void;
-}
-
-const isSameWay = (a: Trip, b: Trip) => a.from === b.from && a.to === b.to;
+const findPlan = async (
+	{ earliest, run, settings, trip }: Request,
+	find: Find
+): Promise<Found> => {
+	const plan = await planTrip(trip, run, settings, find, earliest);
+	return { at: Date.now(), plan, run, settings, trip };
+};
 
 /**
  * Keeps a plan up to date as the trip, the `run` it's for or the rider's
- * settings change. Trains before `earliest` have gone, so it's left out for a
- * train they may be on already.
+ * settings change, and when they come back to one that failed or is old.
  */
 export function usePlan(
 	trip: Trip | undefined,
 	run: number | undefined,
-	earliest?: number
-): PlanSearch {
-	const settings = useSettings();
+	earliest: number
+): Answer & { retry: () => void } {
+	const settings = useSettings(useShallow(planSettings));
 	const [attempt, setAttempt] = useState(0);
-	const request = useMemo(
+	const request = useMemo<Request | null>(
 		() =>
 			trip && run !== undefined
 				? { attempt, earliest, run, settings, trip }
 				: null,
 		[attempt, earliest, run, settings, trip]
 	);
-	const [answer, setAnswer] = useState<{
-		hasFailed: boolean;
-		planned?: Planned;
-		request: NonNullable<typeof request>;
-	} | null>(null);
+	const [last, setLast] = useState<Outcome<Request> | null>(null);
+	const retry = () => setAttempt((made) => made + 1);
 
 	useEffect(() => {
 		if (!request) {
 			return;
 		}
 		let isWanted = true;
-		const search = async () => {
+		// One that's been replaced has no more searches to make.
+		const find: Find = (search) =>
+			isWanted
+				? findJourneys(search)
+				: Promise.reject(new Error("This plan has been replaced"));
+		const work = async () => {
 			try {
-				const plan = await planTrip(
-					request.trip,
-					request.run,
-					request.settings,
-					findJourneys,
-					request.earliest
-				);
+				const found = await findPlan(request, find);
 				if (isWanted) {
-					const { when } = request.trip;
-					setAnswer({
-						hasFailed: false,
-						planned: { plan, run: request.run, when },
-						request,
-					});
+					setLast({ found, question: request });
 				}
-			} catch {
+			} catch (error) {
 				if (isWanted) {
-					setAnswer({ hasFailed: true, request });
+					setLast((before) => ({
+						failure: failureOf(error),
+						found: before?.found,
+						question: request,
+					}));
 				}
 			}
 		};
-		search();
+		work();
 		return () => {
 			isWanted = false;
 		};
 	}, [request]);
 
-	const isSearching = request !== null && answer?.request !== request;
-	// The last answer stands in for the next, unless it was for another way.
-	const last =
-		answer && request && isSameWay(answer.request.trip, request.trip)
-			? answer
-			: null;
-	return {
-		hasFailed: !isSearching && last?.hasFailed === true,
-		isSearching,
-		planned: last?.planned,
-		retry: () => setAttempt((made) => made + 1),
-	};
+	const answer = answerTo(request, last);
+	const refresh = useEffectEvent(() => {
+		const { failure, shown } = answer;
+		if (failure || (shown && Date.now() - shown.at >= KEEP_MS)) {
+			retry();
+		}
+	});
+	useEffect(() => {
+		const subscription = AppState.addEventListener("change", (state) => {
+			if (state === "active") {
+				refresh();
+			}
+		});
+		return () => subscription.remove();
+	}, []);
+
+	return { ...answer, retry };
 }

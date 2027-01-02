@@ -8,7 +8,7 @@ import type { Train, Trip } from "@pinfire/trips/trip";
 import { minuteOf, minuteOfDay } from "../clock";
 import type { Journey } from "../journey";
 import { ridesOf } from "../journey";
-import type { Settings } from "../settings";
+import type { PlanSettings } from "../settings";
 import { isStation } from "../station-index";
 import type { Find } from "./find-journeys";
 import type { Option, Query, Results } from "./options";
@@ -190,7 +190,7 @@ const choose = async (
 export const planTrip = async (
 	{ from, to, train, when }: Trip,
 	run: number,
-	settings: Settings,
+	settings: PlanSettings,
 	find: Find,
 	earliest = 0
 ): Promise<NoPlan | Plan> => {

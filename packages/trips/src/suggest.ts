@@ -52,6 +52,8 @@ export type Reason =
 
 /** What the rider needs to know about a journey, however it was picked. */
 interface Outlook<T> {
+	/** Whether `spare` is more than they like, as missing it costs a lot. */
+	allowsExtra: boolean;
 	/** What the rider would take if they miss it. */
 	backup?: T;
 	journey: T;
@@ -175,6 +177,7 @@ const outlookOf = <T extends Times>(
 	// A cost the rider has accepted isn't worth guarding against.
 	const isCostly = lateIfMissed > Math.max(COSTLY_MINUTES, late);
 	return {
+		allowsExtra: isCostly && extra > earliness,
 		backup,
 		journey,
 		lateIfMissed,

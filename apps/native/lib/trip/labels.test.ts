@@ -3,8 +3,8 @@ import { assert, expect, it } from "vitest";
 import { clockTime } from "../clock";
 import { TIGHT_CHANGE } from "../playback/fixtures";
 import type { Spot } from "../playback/map-space";
-import { traceLegs } from "../playback/traced";
 import { stationName } from "../station-index";
+import { tracedRides } from "./drawing";
 import { at } from "./fixtures";
 import type { RouteLabel } from "./labels";
 import { placeLabels, routeLabels, routeSpots, stationSpot } from "./labels";
@@ -26,31 +26,25 @@ const line = (from: Spot, to: Spot): Spot[] =>
 		from[1] + ((to[1] - from[1]) * i) / 49,
 	]);
 
-it("says when this train runs, on track from another one", () => {
-	const tracks = traceLegs(TIGHT_CHANGE.legs)?.filter(
-		(leg) => leg.mode !== "walk"
-	);
-	assert.isDefined(tracks);
-	const later = TIGHT_CHANGE.legs.map((leg) => ({
-		...leg,
-		arrives: leg.arrives + 600_000,
-		departs: leg.departs + 600_000,
-	}));
+it("says when and where to get on, change and get off", () => {
+	const { legs } = TIGHT_CHANGE;
 	const journey = {
-		arrivalsIfMissed: new Map([[later[1], at("08:52")]]),
-		arrives: later[1].arrives,
+		arrivalsIfMissed: new Map([[legs[1], at("08:52")]]),
+		arrives: legs[1].arrives,
 		arrivesIfChangeMissed: at("08:52"),
-		departs: later[0].departs,
-		legs: later,
+		departs: legs[0].departs,
+		legs,
 	};
+	const rides = tracedRides(journey);
+	assert.isDefined(rides);
 
-	const labels = routeLabels(journey, tracks);
-	expect(labels.map(({ time }) => time)).toEqual(["7:59", "8:40", "8:42"]);
+	const labels = routeLabels(journey, rides);
+	expect(labels.map(({ time }) => time)).toEqual(["7:49", "8:30", "8:32"]);
 	expect(labels[1].lines.map((text) => text.replaceAll("\u00A0", " "))).toEqual(
-		["Central, platform 16", "3 min to change", "Miss it, in at 8:52"]
+		["Central, platform 16", "3 min to change", "Miss it, arrive at 8:52"]
 	);
 
-	const spots = routeSpots(tracks);
+	const spots = routeSpots(rides);
 	const [[left, top], [right, bottom]] = cornersOf(spots);
 	for (const { at: spot } of labels) {
 		expect(spot[0]).toBeGreaterThanOrEqual(left - 0.001);
@@ -62,10 +56,6 @@ it("says when this train runs, on track from another one", () => {
 
 it("says where to get off before a walk, and where the walk ends", () => {
 	const [first, second] = TIGHT_CHANGE.legs;
-	const tracks = traceLegs([first, second])?.filter(
-		(leg) => leg.mode !== "walk"
-	);
-	assert.isDefined(tracks);
 	const walk = {
 		arrives: second.arrives + 300_000,
 		departs: second.arrives,
@@ -74,16 +64,16 @@ it("says where to get off before a walk, and where the walk ends", () => {
 		path: [],
 		to: WYNYARD,
 	};
-	const labels = routeLabels(
-		{
-			arrivalsIfMissed: new Map(),
-			arrives: walk.arrives,
-			arrivesIfChangeMissed: null,
-			departs: first.departs,
-			legs: [first, second, walk],
-		},
-		tracks
-	);
+	const journey = {
+		arrivalsIfMissed: new Map(),
+		arrives: walk.arrives,
+		arrivesIfChangeMissed: null,
+		departs: first.departs,
+		legs: [first, second, walk],
+	};
+	const rides = tracedRides(journey);
+	assert.isDefined(rides);
+	const labels = routeLabels(journey, rides);
 	const [off, end] = labels.slice(-2);
 	expect(off.lines).toEqual([stationName(second.to)]);
 	expect(off.time).toBe(clockTime(second.arrives));
@@ -142,7 +132,12 @@ it("leaves out a change with no room, but never an end", () => {
 	];
 	const placed = placeLabels(
 		crowded.map((spot, index) =>
-			label(spot, `Station ${index}`, "4 min to change", "Miss it, in at 8:52")
+			label(
+				spot,
+				`Station ${index}`,
+				"4 min to change",
+				"Miss it, arrive at 8:52"
+			)
 		),
 		crowded,
 		AS_IS,

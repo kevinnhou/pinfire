@@ -67,7 +67,6 @@ export function MainMap({ padding, position, trip, window }: Props) {
 					journey={journey}
 					position={position}
 					projection={projection}
-					rides={route.rides}
 					window={window}
 				/>
 			) : null}

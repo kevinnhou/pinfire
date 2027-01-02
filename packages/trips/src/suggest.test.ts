@@ -37,6 +37,7 @@ describe("arriving by", () => {
 
 	it("takes the last that can be missed without being late", () => {
 		expect(pick(all, "arrive-by", NINE)).toEqual({
+			allowsExtra: false,
 			backup: last,
 			journey: middle,
 			later: last,
@@ -50,6 +51,7 @@ describe("arriving by", () => {
 	it("takes a later one once being that late is fine", () => {
 		expect(pick(all, "arrive-by", NINE, { late: 10 })?.journey).toBe(middle);
 		expect(pick(all, "arrive-by", NINE, { late: 15 })).toEqual({
+			allowsExtra: false,
 			backup: after,
 			journey: last,
 			later: undefined,
@@ -460,6 +462,7 @@ describe("the train they usually catch", () => {
 	it("is followed over a safer one", () => {
 		expect(pick(all, "arrive-by", NINE)?.journey).toBe(safe);
 		expect(follow(usual, all, "arrive-by", NINE, SETTINGS)).toEqual({
+			allowsExtra: false,
 			backup: after,
 			breaks: [],
 			journey: usual,

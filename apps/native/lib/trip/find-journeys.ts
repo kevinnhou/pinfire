@@ -14,9 +14,22 @@ export interface Search {
 
 export type Find = (search: Search) => Promise<Journey[]>;
 
+/** PINFIRE's server couldn't be reached. */
+class NetworkError extends Error {}
+
+/**
+ * Why a search failed:
+ * - `network`: the phone couldn't reach PINFIRE's server
+ * - `timetable`: the server answered, but not with any journeys
+ */
+export type Failure = "network" | "timetable";
+
+export const failureOf = (error: unknown): Failure =>
+	error instanceof NetworkError ? "network" : "timetable";
+
 const LONGEST_WAIT_MS = 15_000;
 /** Timetables rarely change, so going back to a time doesn't ask again. */
-const KEEP_MS = 10 * 60_000;
+export const KEEP_MS = 10 * 60_000;
 const MOST_KEPT = 50;
 
 const times = { arrives: z.number(), departs: z.number() };
@@ -53,7 +66,8 @@ const answerSchema = z.discriminatedUnion("status", [
 	z.object({ errorMessage: z.string(), status: z.literal("error") }),
 ]);
 
-const ask: Find = async (search) => {
+/** The server's answer, whatever it says. */
+const post = async (search: Search): Promise<string> => {
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), LONGEST_WAIT_MS);
 	try {
@@ -67,14 +81,20 @@ const ask: Find = async (search) => {
 			method: "POST",
 			signal: controller.signal,
 		});
-		const answer = answerSchema.parse(await response.json());
-		if (answer.status === "error") {
-			throw new Error(answer.errorMessage);
-		}
-		return answer.value;
+		return await response.text();
+	} catch (cause) {
+		throw new NetworkError("Couldn't reach the server", { cause });
 	} finally {
 		clearTimeout(timer);
 	}
+};
+
+const ask: Find = async (search) => {
+	const answer = answerSchema.parse(JSON.parse(await post(search)));
+	if (answer.status === "error") {
+		throw new Error(answer.errorMessage);
+	}
+	return answer.value;
 };
 
 const kept = new Map<string, { at: number; journeys: Promise<Journey[]> }>();

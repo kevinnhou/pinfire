@@ -12,7 +12,7 @@ import type { Goal } from "@pinfire/trips/trip";
 
 import { minuteOf } from "../clock";
 import type { Journey, Ride, Walk } from "../journey";
-import type { Settings } from "../settings";
+import type { PlanSettings } from "../settings";
 import { isStation } from "../station-index";
 import type { Find } from "./find-journeys";
 
@@ -33,7 +33,7 @@ export interface Query {
 	kind: Goal["kind"];
 	/** The moment they set. */
 	run: number;
-	settings: Settings;
+	settings: PlanSettings;
 	to: string;
 }
 

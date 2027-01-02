@@ -12,7 +12,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { TAB_BAR_CLEARANCE } from "@/components/drawer";
 import { Answer } from "@/components/trip/answer";
-import type { TripAnswer } from "@/hooks/use-active-trip";
+import type { TripAnswer } from "@/lib/trip/answer";
 import { missWords, stationsWords, tripWords } from "@/lib/trip/words";
 import type { DueTrip, SavedTrip } from "@/lib/trips";
 import { changeTrip } from "@/stores/draft-store";
@@ -67,9 +67,11 @@ interface Props {
 export function TripDrawer({ answer, others, shown: { run, trip } }: Props) {
 	const router = useRouter();
 	const insets = useSafeAreaInsets();
-	const { now, search } = answer;
-	const { planned } = search;
-	const plan = planned?.plan;
+	const { now, shown: found, train } = answer;
+	const miss =
+		found && train
+			? missWords(train.plan, found.trip.when.goal, found.run, now)
+			: "";
 
 	return (
 		<BottomSheetScrollView
@@ -86,12 +88,12 @@ export function TripDrawer({ answer, others, shown: { run, trip } }: Props) {
 				{tripWords(trip, run, now)}
 			</Text>
 			<Answer answer={answer} />
-			{planned && plan && plan.pick !== "none" ? (
+			{miss ? (
 				<Text
 					className="text-foreground/70 font-body mt-1 text-[17px] leading-[23px] tracking-[-0.2px]"
 					maxFontSizeMultiplier={1.3}
 				>
-					{missWords(plan, planned.when.goal, planned.run)}
+					{miss}
 				</Text>
 			) : null}
 			<View className="mt-5">

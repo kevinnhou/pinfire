@@ -4,10 +4,10 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 import { useUniwind } from "uniwind";
 
 import { DoneButton } from "@/components/trip/done-button";
-import type { Planned } from "@/hooks/use-plan";
 import { minuteOf } from "@/lib/clock";
 import { ridesOf } from "@/lib/journey";
 import { lineColour } from "@/lib/playback/overlay";
+import type { Found } from "@/lib/trip/answer";
 import type { Option } from "@/lib/trip/options";
 import type { Plan } from "@/lib/trip/plan";
 import {
@@ -117,21 +117,22 @@ function TrainRow({
 }
 
 interface Props {
+	found: Found;
+	now: number;
 	onDone: () => void;
 	onPick: (option: Option, isSuggested: boolean) => void;
 	plan: Plan;
-	planned: Planned;
 }
 
 export function TrainList({
+	found: { run, trip },
+	now,
 	onDone,
 	onPick,
 	plan,
-	planned: {
-		run,
-		when: { goal },
-	},
 }: Props) {
+	const { goal } = trip.when;
+
 	return (
 		<View className="flex-1">
 			<View className="flex-row items-center justify-between">
@@ -154,7 +155,7 @@ export function TrainList({
 							isPicked={isPicked}
 							isSuggested={isSuggested}
 							key={option.departs}
-							miss={isPicked ? missWords(plan, goal, run) : undefined}
+							miss={isPicked ? missWords(plan, goal, run, now) : undefined}
 							onPress={() => {
 								Haptics.selectionAsync();
 								onPick(option, isSuggested);
