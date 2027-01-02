@@ -4,11 +4,9 @@ import type { Journey } from "@pinfire/trips/journey";
 import { z } from "zod";
 
 import type { Find, Search } from "./search";
-import { SearchError } from "./search";
+import { KEEP_MS, SearchError } from "./search";
 
 const LONGEST_WAIT_MS = 15_000;
-/** Timetables rarely change, so going back to a time doesn't ask again. */
-export const KEEP_MS = 10 * 60_000;
 const MOST_KEPT = 50;
 
 const times = { arrives: z.number(), departs: z.number() };
@@ -88,6 +86,7 @@ const ask: Find = async (search) => {
 
 const kept = new Map<string, { at: number; journeys: Promise<Journey[]> }>();
 
+/** Going back to a time doesn't ask again. */
 export const findJourneys: Find = (search) => {
 	const { at, from, kind, to } = search;
 	const key = [from, to, kind, at].join(" ");

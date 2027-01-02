@@ -9,6 +9,9 @@ export interface Search {
 	to: string;
 }
 
+/** Timetables rarely change, so what they say is good for this long. */
+export const KEEP_MS = 10 * 60_000;
+
 /** Rejects with a `SearchError`. */
 export type Find = (search: Search) => Promise<Journey[]>;
 

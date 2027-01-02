@@ -1,6 +1,7 @@
 import { MINUTE_MS } from "@pinfire/trips/sydney-time";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
+import { useBackAt } from "@/hooks/use-back-at";
 import { stationOf } from "@/lib/station-index";
 import type { Position } from "@/lib/stations";
 import type { TravelMode } from "@/modules/travel-time";
@@ -17,45 +18,45 @@ interface Request {
 
 /**
  * How many minutes the rider takes to get to a station. Nothing until it's known,
- * or without a request.
+ * or without a request. It's asked again each time the rider is back.
  */
 export function useTravelTime(
 	request: Request | undefined
 ): number | undefined {
 	const { arriveAt, from, mode, to } = request ?? {};
-	const [estimate, setEstimate] = useState<{
-		arriveAt: number;
-		minutes: number;
-		mode: TravelMode;
-		to: string;
-	} | null>(null);
+	const backAt = useBackAt();
+	const asked = useMemo(
+		() =>
+			arriveAt && from && mode && to
+				? { arriveAt, backAt, from, mode, to }
+				: null,
+		[arriveAt, backAt, from, mode, to]
+	);
+	const [estimate, setEstimate] = useState<
+		(Request & { minutes: number }) | null
+	>(null);
 
 	useEffect(() => {
-		if (!(arriveAt && from && mode && to)) {
+		if (!asked) {
 			return;
 		}
 		let isWanted = true;
 		const ask = async () => {
 			try {
 				const ms = await estimateTravelTime({
-					arriveAt,
-					from,
-					mode,
-					to: stationOf(to),
+					...asked,
+					to: stationOf(asked.to),
 				});
 				if (isWanted) {
-					setEstimate({
-						arriveAt,
-						minutes: Math.ceil(ms / MINUTE_MS),
-						mode,
-						to,
-					});
+					setEstimate({ ...asked, minutes: Math.ceil(ms / MINUTE_MS) });
 				}
 			} catch {
 				// No network or no way there. The last one still says more than nothing
 				// if it was for the same train, from a little further back.
 				if (isWanted) {
-					setEstimate((last) => (last?.arriveAt === arriveAt ? last : null));
+					setEstimate((last) =>
+						last?.arriveAt === asked.arriveAt ? last : null
+					);
 				}
 			}
 		};
@@ -63,7 +64,7 @@ export function useTravelTime(
 		return () => {
 			isWanted = false;
 		};
-	}, [arriveAt, from, mode, to]);
+	}, [asked]);
 
 	return estimate && estimate.mode === mode && estimate.to === to
 		? estimate.minutes

@@ -6,6 +6,7 @@ import type { Leave } from "./leave";
 import { hasLeft } from "./leave";
 import type { NoPlan, Plan } from "./plan";
 import type { Failure } from "./search";
+import { KEEP_MS } from "./search";
 
 /** What a plan is worked out from. */
 export interface Question {
@@ -31,6 +32,8 @@ export interface Found extends Question {
 
 /** How a search went. */
 export interface Outcome {
+	/** When it was started. */
+	askedAt: number;
 	failure?: Failure;
 	/** The last plan there was, which a failed search doesn't take away. */
 	found?: Found;
@@ -79,6 +82,19 @@ const canStandIn = (
 	found.trip.from === from &&
 	found.trip.to === to &&
 	!(found.plan.pick !== "none" && hasLeft(found.plan.journey, now));
+
+/**
+ * Whether to search again now that the rider is back: it failed, at least in
+ * part, or it's old. Once it has been asked since, the answer stands.
+ */
+export const isOutOfDate = (
+	{ askedAt, failure, found }: Outcome,
+	backAt: number
+): boolean => {
+	const failed = failure ?? planIn(found)?.gap;
+	const isOld = found !== undefined && backAt - found.at >= KEEP_MS;
+	return askedAt < backAt && (failed !== undefined || isOld);
+};
 
 /** What there is to say to a request, from how the last search went. */
 export const answerTo = (
