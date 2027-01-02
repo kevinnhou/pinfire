@@ -13,7 +13,7 @@ import {
 	ride,
 	timetable,
 } from "./fixtures";
-import { planTrip, trainOf } from "./plan";
+import { planTrip, trainOf, tripToSave } from "./plan";
 import { SearchError } from "./search";
 
 const QUARTER_HOURLY = [
@@ -374,5 +374,35 @@ describe("with a usual train", () => {
 		const planned = await found(on(8 * 60 + 7));
 		expect(planned.ownIsMissing).toBe(true);
 		expect(planned.pick).toBe("safe");
+	});
+});
+
+describe("once it's added", () => {
+	it("keeps the train they saw for a single day, whatever changes later", async () => {
+		const saved = tripToSave(BY_NINE, await found(BY_NINE));
+		const planned = await found(saved, undefined, { backup: 0 });
+		expect(planned.journey.departs).toBe(at("08:00"));
+		// Without one, the same settings give another train.
+		const fresh = await found(BY_NINE, undefined, { backup: 0 });
+		expect(fresh.journey.departs).toBe(at("08:15"));
+	});
+
+	it("keeps the one they saw in place of one that isn't running", async () => {
+		const gone = on(8 * 60 + 7);
+		expect(tripToSave(gone, await found(gone)).train?.departs).toBe(8 * 60);
+	});
+
+	it("only keeps one they picked for every week", async () => {
+		const weekly: Trip = {
+			...BY_NINE,
+			when: { days: [1, 2, 3, 4, 5], goal: BY_NINE.when.goal },
+		};
+		expect(tripToSave(weekly, await found(weekly)).train).toBeUndefined();
+		const picked = on(8 * 60 + 15, weekly);
+		expect(tripToSave(picked, await found(picked)).train).toBe(picked.train);
+	});
+
+	it("has none to keep while trains are still loading", () => {
+		expect(tripToSave(BY_NINE)).toBe(BY_NINE);
 	});
 });

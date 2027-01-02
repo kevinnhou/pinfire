@@ -25,7 +25,7 @@ import { TrainList } from "@/components/trip/train-list";
 import { stationName } from "@/lib/station-index";
 import type { TripAnswer } from "@/lib/trip/answer";
 import { planIn } from "@/lib/trip/answer";
-import { trainOf } from "@/lib/trip/plan";
+import { trainOf, tripToSave } from "@/lib/trip/plan";
 import { GOAL_NAMES, pickWords, whenWords } from "@/lib/trip/words";
 import { changeDraft, clearStation, endDraft } from "@/stores/draft-store";
 import { saveTrip } from "@/stores/trips-store";
@@ -150,7 +150,7 @@ export function TripPanel({
 		// Another time is a new question, so it gets a new answer.
 		changeDraft({ train: undefined, when: next });
 	const save = () => {
-		if (saveTrip(trip, id)) {
+		if (saveTrip(tripToSave(trip, plan), id)) {
 			Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 			endDraft();
 		}
