@@ -1,5 +1,12 @@
 import { MINUTE_MS } from "@pinfire/trips/sydney-time";
-import type { Trip, When } from "@pinfire/trips/trip";
+import type {
+	Goal,
+	Once,
+	Train,
+	Trip,
+	Weekly,
+	When,
+} from "@pinfire/trips/trip";
 import { nextRun } from "@pinfire/trips/trip";
 import { z } from "zod";
 
@@ -32,6 +39,9 @@ export interface Saved {
 	unread: unknown[];
 }
 
+/** Zod drops what it isn't told about, so leaving a field out is a type error. */
+type Shape<T> = Record<keyof T, z.ZodType>;
+
 const stationSchema = z.string().refine(isStation);
 const minuteSchema = z
 	.int()
@@ -41,18 +51,21 @@ const minuteSchema = z
 const goalSchema = z.object({
 	kind: z.literal(["arrive-by", "depart-around"]),
 	time: minuteSchema,
-});
+} satisfies Shape<Goal>);
 const whenSchema = z.union([
-	z.object({ date: z.iso.date(), goal: goalSchema }),
+	z.object({
+		date: z.iso.date(),
+		goal: goalSchema,
+	} satisfies Shape<Once>),
 	z.object({
 		days: z.array(z.literal([0, 1, 2, 3, 4, 5, 6])).min(1),
 		goal: goalSchema,
-	}),
+	} satisfies Shape<Weekly>),
 ]);
 const trainSchema = z.object({
 	departs: minuteSchema,
 	rides: z.array(z.object({ from: z.string(), line: z.string() })),
-});
+} satisfies Shape<Train>);
 
 const savedTripSchema = z.object({
 	from: stationSchema,
@@ -61,7 +74,7 @@ const savedTripSchema = z.object({
 	to: stationSchema,
 	train: trainSchema.optional().catch(undefined),
 	when: whenSchema,
-});
+} satisfies Shape<SavedTrip>);
 
 /** How trips were kept until January 2027, with everything side by side. */
 const flatTripSchema = z
