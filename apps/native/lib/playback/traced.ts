@@ -1,10 +1,10 @@
 /** Finds the track for a whole morning, before any of it is drawn. */
 import { connectionsOf } from "@pinfire/trips/limits";
 import type { Ride, Walk } from "../journey";
+import { isStation } from "../station-index";
 import type { Morning } from "./morning";
 import type { Route } from "./route";
 import { routeOf } from "./route";
-import { isStation } from "./stations";
 
 export interface TracedRide extends Ride {
 	route: Route;

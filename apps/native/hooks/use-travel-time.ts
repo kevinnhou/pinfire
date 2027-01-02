@@ -1,7 +1,7 @@
 import { MINUTE_MS } from "@pinfire/trips/sydney-time";
 import { useEffect, useState } from "react";
 
-import { STATION_DATA } from "@/data/stations.gen";
+import { stationOf } from "@/lib/station-index";
 import type { Position } from "@/lib/stations";
 import type { TravelMode } from "@/modules/travel-time";
 import { estimateTravelTime } from "@/modules/travel-time";
@@ -9,8 +9,6 @@ import { useSettings } from "@/stores/settings-store";
 
 /** Any longer and the rider isn't where this trip starts from. */
 const LONGEST_MINUTES = 30;
-
-const STATIONS = new Map(STATION_DATA.stations.map((s) => [s.id, s]));
 
 export interface TravelTime {
 	/** The rider's location didn't help, so it's the time from their settings. */
@@ -33,8 +31,11 @@ export function useTravelTime(
 	} | null>(null);
 
 	useEffect(() => {
-		const station = stationId && STATIONS.get(stationId);
-		if (travel === "set" || !(position && station) || arriveAt === undefined) {
+		if (
+			travel === "set" ||
+			!(position && stationId) ||
+			arriveAt === undefined
+		) {
 			return;
 		}
 		let isWanted = true;
@@ -44,7 +45,7 @@ export function useTravelTime(
 					arriveAt,
 					from: position,
 					mode: travel,
-					to: station,
+					to: stationOf(stationId),
 				});
 				if (isWanted) {
 					const minutes = Math.ceil(ms / MINUTE_MS);

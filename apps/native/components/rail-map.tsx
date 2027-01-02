@@ -14,7 +14,6 @@ import { useReducedMotion } from "react-native-reanimated";
 import { useUniwind } from "uniwind";
 
 import { NETWORK } from "@/data/network.gen";
-import { STATION_DATA } from "@/data/stations.gen";
 import {
 	isInMapArea,
 	MAP_AREA,
@@ -30,6 +29,7 @@ import {
 	playbackPalette,
 } from "@/lib/playback/overlay";
 import type { TracedRide } from "@/lib/playback/traced";
+import { stationOf } from "@/lib/station-index";
 import type { Position } from "@/lib/stations";
 import { toVec } from "@/lib/track";
 import type {
@@ -56,15 +56,12 @@ const SYDNEY: Region = {
 /** About the few stations around the rider. */
 const NEARBY_DELTA = 0.035;
 
-const STATIONS = new Map(STATION_DATA.stations.map((s) => [s.id, s]));
 const MAP_NETWORK: MapNetwork = {
 	origin: NETWORK_ORIGIN,
 	paths: NETWORK.paths,
-	stations: NETWORK.stations.flatMap(({ bundles, id }) => {
-		const station = STATIONS.get(id);
-		return station
-			? [{ bundles, lines: station.lines, name: station.name }]
-			: [];
+	stations: NETWORK.stations.map(({ bundles, id }) => {
+		const { lines, name } = stationOf(id);
+		return { bundles, lines, name };
 	}),
 };
 

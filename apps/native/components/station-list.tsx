@@ -36,6 +36,7 @@ import { STATION_DATA } from "@/data/stations.gen";
 import type { useCurrentPosition } from "@/hooks/use-current-position";
 import { allowJump, JUMPABLE } from "@/hooks/use-jumpable-scroll";
 import { missingStation } from "@/lib/draft";
+import { stationOf } from "@/lib/station-index";
 import type { Section } from "@/lib/station-sections";
 import {
 	lettersOf,
@@ -62,7 +63,6 @@ const KEEP_PLACE = { autoscrollToTopThreshold: 0, minIndexForVisible: 0 };
  */
 const JUMP_GAP_MS = 100;
 
-const STATIONS = new Map(STATION_DATA.stations.map((s) => [s.id, s]));
 const QUESTIONS = { from: "Where from?", to: "Where are you going?" };
 
 /** The question the list answers. On Pulse, tapping it is the way to type. */
@@ -171,9 +171,7 @@ export function StationList({
 				?.map(({ station }) => station)
 				.filter(({ id }) => id !== except)
 				.slice(0, TOP_COUNT) ?? [];
-		const popular = popularStops(saved, except).flatMap(
-			(id) => STATIONS.get(id) ?? []
-		);
+		const popular = popularStops(saved, except).map(stationOf);
 		// A trip most likely starts from around here.
 		const isNearbyFirst = step === "from" || wantsNearby;
 		const [first, second] = isNearbyFirst

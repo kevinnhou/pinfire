@@ -6,7 +6,7 @@ import Animated from "react-native-reanimated";
 import { Headline } from "@/components/trip/headline";
 import type { TripAnswer } from "@/hooks/use-active-trip";
 import { clockTime } from "@/lib/clock";
-import { stationName } from "@/lib/playback/stations";
+import { stationName } from "@/lib/station-index";
 import type { Words } from "@/lib/trip/words";
 import { breaksWords, duration, planWords } from "@/lib/trip/words";
 

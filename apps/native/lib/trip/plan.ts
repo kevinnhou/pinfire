@@ -10,10 +10,10 @@ import { followUsual, suggest } from "@pinfire/trips/suggest";
 import { fromSydney, MINUTE_MS, toSydney } from "@pinfire/trips/sydney-time";
 import type { Trip } from "@pinfire/trips/trip";
 
-import { STATION_DATA } from "../../data/stations.gen";
 import { minuteOf } from "../clock";
 import type { Journey, Ride, Walk } from "../journey";
 import type { Settings } from "../settings";
+import { isStation } from "../station-index";
 import type { Find } from "./find-journeys";
 
 /** A journey, and when the rider gets there if they miss a tight change. */
@@ -53,8 +53,6 @@ export type PlannedTrip = Pick<Trip, "from" | "goal" | "to" | "usual">;
 const DAY_MINUTES = 24 * 60;
 /** How many trains to list before the safe one, and after it. */
 const LISTED = { after: 3, before: 2 };
-
-const STATIONS = new Set(STATION_DATA.stations.map(({ id }) => id));
 
 const toOption = (journey: Journey): Option => ({
 	...journey,
@@ -245,7 +243,7 @@ export const planTrip = async (
 	const isArriving = kind === "arrive-by";
 	const deadline = isArriving ? run - settings.arriveEarly * MINUTE_MS : run;
 	const canCatch = ({ departs, legs }: Journey) =>
-		departs >= earliest && isKnown(legs, STATIONS);
+		departs >= earliest && isKnown(legs, isStation);
 	const isUsable = (journey: Journey) =>
 		canCatch(journey) && isWithin(journey.legs, settings);
 	const timetable = { earliest, find, isUsable, to };
@@ -292,7 +290,7 @@ export const planTrip = async (
 		// The rider's own train may go past their settings, or leave at a time far
 		// from the one they set.
 		const train = [...found, ...(fromUsual ?? [])]
-			.filter(({ legs }) => isKnown(legs, STATIONS))
+			.filter(({ legs }) => isKnown(legs, isStation))
 			.sort(byArrival)
 			.find(leavesThen);
 		if (!(train || fromUsual)) {

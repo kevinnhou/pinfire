@@ -2,7 +2,7 @@ import { MINUTE_MS } from "@pinfire/trips/sydney-time";
 import type { Trip, When } from "@pinfire/trips/trip";
 import { nextRun } from "@pinfire/trips/trip";
 import { z } from "zod";
-import { isStation } from "./playback/stations";
+import { isStation } from "./station-index";
 
 /** A trip the rider has added. */
 export type SavedTrip = Trip & { id: string };

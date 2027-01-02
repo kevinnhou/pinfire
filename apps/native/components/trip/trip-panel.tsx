@@ -25,7 +25,7 @@ import { TrainList } from "@/components/trip/train-list";
 import type { TripAnswer } from "@/hooks/use-active-trip";
 import { minuteOfDay } from "@/lib/clock";
 import type { Draft } from "@/lib/draft";
-import { stationName } from "@/lib/playback/stations";
+import { stationName } from "@/lib/station-index";
 import { GOAL_NAMES, pickWords, whenWords } from "@/lib/trip/words";
 import { changeDraft, clearStation, endDraft } from "@/stores/draft-store";
 import { saveTrip } from "@/stores/trips-store";

@@ -9,10 +9,10 @@ import { NETWORK } from "../../data/network.gen";
 import { lastOf } from "../last-of";
 import { MAP_METRICS, MAP_PALETTES } from "../map-look";
 import { NETWORK_ORIGIN } from "../network";
+import { stationName } from "../station-index";
 import type { Vec } from "../track";
 import { NAMES_ZOOM } from "./map-track";
 import type { Morning } from "./morning";
-import { stationName } from "./stations";
 import type { TracedMorning } from "./traced";
 
 type Theme = keyof typeof MAP_PALETTES;

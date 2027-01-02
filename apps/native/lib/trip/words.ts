@@ -6,7 +6,7 @@ import type { Goal, Trip, Weekday, When } from "@pinfire/trips/trip";
 import { clockTime, minutesBetween, pickedTime } from "../clock";
 import type { Journey, Ride } from "../journey";
 import { ridesOf } from "../journey";
-import { stationName } from "../playback/stations";
+import { stationName } from "../station-index";
 import type { Option, Plan } from "./plan";
 
 /** Part of a sentence. The strong parts stand out. */

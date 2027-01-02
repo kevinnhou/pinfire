@@ -1,10 +1,10 @@
 /** The names of the stations the rider uses, for when the map is close in. */
 
 import { lastOf } from "../last-of";
+import { stationName } from "../station-index";
 import type { Spot } from "./map-space";
 import { platformSide, STATION_ZOOM, spotOn } from "./map-track";
 import type { Morning } from "./morning";
-import { stationName } from "./stations";
 import type { Timeline } from "./timeline";
 
 export interface StationLabel {

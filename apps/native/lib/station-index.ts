@@ -1,5 +1,6 @@
-import { STATION_DATA } from "../../data/stations.gen";
-import type { Station } from "../stations";
+/** Every station the app knows, by its TfNSW stop ID. */
+import { STATION_DATA } from "../data/stations.gen";
+import type { Station } from "./stations";
 
 const STATIONS = new Map(
 	STATION_DATA.stations.map((station) => [station.id, station])
