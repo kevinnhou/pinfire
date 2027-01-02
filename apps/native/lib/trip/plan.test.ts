@@ -262,6 +262,18 @@ describe("with a usual train", () => {
 		expect(closest.journey.legs).toBe(direct.legs);
 	});
 
+	it("tells it from one their settings rule out in the same minute", async () => {
+		const usual = journey(ride("08:12", "08:52"));
+		const intercity = journey(
+			ride("08:12", "08:45", { line: "CCN", mode: "intercity" })
+		);
+		const find = timetable([intercity, usual, ...QUARTER_HOURLY.slice(4)]);
+		const trip = on(8 * 60 + 12);
+		const planned = await found(trip, find, { intercity: false });
+		expect(planned.journey.legs).toBe(usual.legs);
+		expect((await found(trip, find)).journey.legs).toBe(intercity.legs);
+	});
+
 	it("finds one far from the time they set", async () => {
 		const early = [
 			journey(ride("05:30", "06:10")),

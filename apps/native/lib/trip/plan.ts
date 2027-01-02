@@ -2,7 +2,7 @@
 
 import type { Journey } from "@pinfire/trips/journey";
 import { ridesOf } from "@pinfire/trips/journey";
-import { isKnown } from "@pinfire/trips/limits";
+import { isKnown, isWithin } from "@pinfire/trips/limits";
 import type { Followed } from "@pinfire/trips/suggest";
 import { follow } from "@pinfire/trips/suggest";
 import { fromSydney, MINUTE_MS, toSydney } from "@pinfire/trips/sydney-time";
@@ -135,11 +135,17 @@ const findOwn = async (
 ): Promise<Own> => {
 	const { find, from, run, to } = query;
 	const at = momentOf(picked, run);
-	/** Another train can leave with it, so the one that goes the same way wins. */
+	const isAllowed = ({ legs }: Option) => isWithin(legs, query.settings);
+	/**
+	 * Another train can leave with it, so the one that goes the same way wins. When
+	 * that doesn't tell, it's the first there of those within their settings.
+	 */
 	const ownAmong = (trains: readonly Option[]) => {
 		const together = trains
 			.filter(({ departs }) => minuteOf(departs) === minuteOf(at))
-			.sort(byArrival);
+			.sort(
+				(a, b) => Number(isAllowed(b)) - Number(isAllowed(a)) || byArrival(a, b)
+			);
 		return together.find((train) => isSameWay(train, picked)) ?? together[0];
 	};
 	// Their own may go past their settings, or leave far from the time they set.
