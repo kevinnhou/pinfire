@@ -4,7 +4,7 @@ import type { Journey } from "@pinfire/trips/journey";
 import { ridesOf } from "@pinfire/trips/journey";
 import { isKnown, isWithin } from "@pinfire/trips/limits";
 import type { Followed } from "@pinfire/trips/suggest";
-import { follow, isStillAhead } from "@pinfire/trips/suggest";
+import { follow } from "@pinfire/trips/suggest";
 import { fromSydney, MINUTE_MS, toSydney } from "@pinfire/trips/sydney-time";
 import type { Train, Trip } from "@pinfire/trips/trip";
 import { minuteOf, minuteOfDay } from "../clock";
@@ -16,9 +16,10 @@ import {
 	canCatch,
 	checkChanges,
 	decide,
-	ENOUGH_AFTER,
-	optionsAmong,
+	ENOUGH_AHEAD,
+	searchFrom,
 	searchTrains,
+	stillAhead,
 	toOption,
 } from "./options";
 import type { Failure, Find } from "./search";
@@ -26,9 +27,10 @@ import { ifSearchFails, SearchError } from "./search";
 
 /** The train to catch, and what the rider needs to know about it. */
 export interface Plan extends Followed<Option> {
-	/** There's no backup because what leaves after it couldn't be looked up. */
-	backupIsUnchecked: boolean;
-	/** Why a search failed that it could do without. Asking again may say more. */
+	/**
+	 * Why a search failed that it could do without. Asking again may say more, such
+	 * as what leaves after it when there's no backup.
+	 */
 	gap?: Failure;
 	/** The train the rider picked doesn't run on this day. */
 	ownIsMissing: boolean;
@@ -121,8 +123,6 @@ const listAround = (
 interface Own {
 	/** What leaves after it, past the options there already are. */
 	after: Option[];
-	/** What leaves after it couldn't be looked up. */
-	isCutShort: boolean;
 	/** Nothing if it doesn't run that day. */
 	train?: Option;
 }
@@ -133,8 +133,7 @@ const findOwn = async (
 	{ found, options }: Results,
 	query: Query
 ): Promise<Own> => {
-	const { find, from, run, to } = query;
-	const at = momentOf(picked, run);
+	const at = momentOf(picked, query.run);
 	const isAllowed = ({ legs }: Option) => isWithin(legs, query.settings);
 	/**
 	 * Another train can leave with it, so the one that goes the same way wins. When
@@ -153,31 +152,26 @@ const findOwn = async (
 		journeys.filter(({ legs }) => isKnown(legs, isStation)).map(toOption);
 
 	const known = [...options, ...toOptions(found)];
-	const listed: Option | undefined = ownAmong(known);
+	const ownWith = (more: readonly Journey[]): Option | undefined =>
+		ownAmong([...known, ...toOptions(more)]);
+	const listed = ownWith([]);
 	// Picking a listed train doesn't keep the rider waiting.
 	if (
 		listed &&
 		isSameWay(listed, picked) &&
-		options.filter((option) => isStillAhead(option, listed)).length >=
-			ENOUGH_AFTER
+		stillAhead(options, [listed]).length >= ENOUGH_AHEAD
 	) {
-		return { after: [], isCutShort: false, train: listed };
+		return { after: [], train: listed };
 	}
 
-	const [search] = await Promise.allSettled([
-		find({ at, from, kind: "depart-around", to }),
-	]);
-	if (search.status === "rejected") {
-		if (!listed) {
-			throw search.reason;
-		}
-		return { after: [], isCutShort: true, train: listed };
-	}
-	return {
-		after: optionsAmong(search.value, query),
-		isCutShort: false,
-		train: ownAmong([...known, ...toOptions(search.value)]),
-	};
+	const searching = searchFrom(at, query, (soFar) => {
+		const train = ownWith(soFar.found);
+		return stillAhead(soFar.options, train ? [train] : []);
+	});
+	const search = await (listed
+		? searching.catch(ifSearchFails<Results>({ found: [], options: [] }))
+		: searching);
+	return { after: search.options, train: ownWith(search.found) };
 };
 
 type Choice = Pick<Plan, "pick" | "suggested"> & { options: Option[] };
@@ -255,7 +249,6 @@ export const planTrip = async (
 	const outlook = follow(followed, near, kind, run, settings);
 	return {
 		...outlook,
-		backupIsUnchecked: own?.isCutShort === true && !outlook.backup,
 		// There's a plan, so whatever failed wasn't needed for it.
 		gap: failures[0],
 		ownIsMissing: own !== undefined && !own.train,

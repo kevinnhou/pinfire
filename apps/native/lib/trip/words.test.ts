@@ -129,7 +129,7 @@ describe("a plan in words", () => {
 		const { plan } = await planned([["08:20", "08:50"]], 8 * 60 + 20);
 		const miss = (allowsExtra: boolean) =>
 			missWords(
-				{ ...plan, allowsExtra, backupIsUnchecked: true },
+				{ ...plan, allowsExtra, gap: "network" },
 				BY_NINE,
 				NINE,
 				at("07:00")

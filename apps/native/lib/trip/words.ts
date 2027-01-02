@@ -228,7 +228,7 @@ const gettingThere = (arrives: number, { kind }: Goal, run: number): string => {
  * the one after it has left too.
  */
 export const missWords = (
-	{ allowsExtra, backup, backupIsUnchecked, journey }: Omit<Plan, "pick">,
+	{ allowsExtra, backup, gap, journey }: Omit<Plan, "pick">,
 	goal: Goal,
 	run: number,
 	now: number
@@ -239,7 +239,7 @@ export const missWords = (
 		if (isGone) {
 			return "";
 		}
-		if (!backupIsUnchecked) {
+		if (!gap) {
 			return `Nothing leaves after ${train}.`;
 		}
 		const unchecked = `Couldn't check what leaves after ${train}`;

@@ -150,25 +150,29 @@ const isOvertaken = (journey: Times, all: readonly Times[]) =>
 		);
 	});
 
-/** Where the rider gets on their first train, and when it goes. */
-const firstTrain = ({
-	departs,
-	legs,
-}: Times): { at: number; from?: string } => {
+/** The first train of a journey, and how long the rider walks to get to it. */
+const firstTrain = ({ departs, legs }: Times) => {
 	const ride = legs.find(({ mode }) => mode !== "walk");
-	return ride ? { at: ride.departs, from: ride.from } : { at: departs };
+	if (!ride) {
+		return { departs, walk: 0 };
+	}
+	const walk = legs
+		.slice(0, legs.indexOf(ride))
+		.reduce((total, leg) => total + leg.arrives - leg.departs, 0);
+	return { departs: ride.departs, from: ride.from, walk };
 };
 
 /**
  * Whether the rider can still take a journey once they've missed another. They
- * find out as its first train goes, which can be after a walk to it.
+ * find out as its first train goes. By then they may have walked to it, and have
+ * to walk back for one that starts anywhere else.
  */
 export const isStillAhead = (other: Times, missed: Times): boolean => {
 	const gone = firstTrain(missed);
 	const next = firstTrain(other);
-	// They don't need the walk again when both go from the same station.
-	const start = next.from === gone.from ? next.at : other.departs;
-	return minuteOf(start) > minuteOf(gone.at);
+	return next.from === gone.from
+		? minuteOf(next.departs) > minuteOf(gone.departs)
+		: minuteOf(other.departs) > minuteOf(gone.departs + gone.walk);
 };
 
 /** The first to arrive of those still ahead, given all sorted by arrival. */

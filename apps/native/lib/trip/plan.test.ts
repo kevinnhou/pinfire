@@ -1,3 +1,4 @@
+import type { Journey, Walk } from "@pinfire/trips/journey";
 import type { Goal, Trip } from "@pinfire/trips/trip";
 import { assert, describe, expect, it, vi } from "vitest";
 
@@ -131,32 +132,103 @@ describe("without a usual train", () => {
 				journey(ride(clock(minute), clock(minute + 5)))
 			)
 		);
-		const aroundTwenty = (find: typeof often, train?: Trip["train"]) =>
+		const aroundTwenty = (find: typeof often, early = 15) =>
 			planTrip(
-				{ ...tripFor("depart-around", 8 * 60 + 20), train },
+				tripFor("depart-around", 8 * 60 + 20),
 				at("08:20"),
-				readSettings(JSON.stringify({ early: 15 })),
+				readSettings(JSON.stringify({ early })),
 				find
 			);
 		const failing: typeof often = (search) =>
-			search.at >= at("08:20")
+			search.at > at("08:16")
 				? Promise.reject(new SearchError("network"))
 				: often(search);
 
-		it("still takes the closest, and knows what's behind it", async () => {
+		it("still takes the closest, and knows every one around it", async () => {
 			const planned = await aroundTwenty(often);
 			assert(planned.pick !== "none");
 			expect(planned.journey.departs).toBe(at("08:20"));
 			expect(planned.backup?.departs).toBe(at("08:22"));
-			expect(timesOf(planned.trains).slice(-3)).toEqual([
+			expect(timesOf(planned.trains)).toEqual([
+				"8:16",
+				"8:18",
+				"8:20",
 				"8:22",
 				"8:24",
 				"8:26",
 			]);
 		});
 
-		it("doesn't pass off an early one as the closest", async () => {
+		it("only needs the searches up to the time to tell which is closest", async () => {
 			await expect(aroundTwenty(failing)).rejects.toThrow(SearchError);
+			// From 8:10, the first one reaches the 8:20.
+			const planned = await aroundTwenty(failing, 10);
+			assert(planned.pick !== "none");
+			expect(planned.journey.departs).toBe(at("08:20"));
+			expect(planned.backup).toBeUndefined();
+			expect(planned.gap).toBe("network");
+		});
+	});
+
+	it("finds a backup the rider can still reach from where they've walked", async () => {
+		const metro = ride("08:29", "08:55", { from: CHATSWOOD, mode: "metro" });
+		const walk: Walk = {
+			arrives: at("08:29"),
+			departs: at("08:20"),
+			from: HORNSBY,
+			mode: "walk",
+			path: [],
+			to: CHATSWOOD,
+		};
+		const walking: Journey = {
+			arrives: metro.arrives,
+			departs: walk.departs,
+			legs: [walk, metro],
+		};
+		const others = [22, 24, 26, 30, 34, 42, 46].map((minute) =>
+			journey(ride(`08:${minute}`, `09:${minute}`))
+		);
+		const planned = await planTrip(
+			tripFor("depart-around", 8 * 60 + 20),
+			at("08:20"),
+			readSettings(null),
+			timetable([walking, ...others])
+		);
+		assert(planned.pick !== "none");
+		expect(planned.journey.legs).toBe(walking.legs);
+		expect(planned.backup?.departs).toBe(at("08:42"));
+	});
+
+	it("looks for a backup to the one it takes, not one that's overtaken", async () => {
+		const slow = [1, 3, 5, 7, 9].map((minute) =>
+			journey(ride(`08:0${minute}`, "09:20"))
+		);
+		const fast = journey(ride("08:10", "08:50"));
+		const next = journey(ride("08:12", "08:55"));
+		const find = timetable([...slow, fast, next]);
+		const planned = await found(AROUND_EIGHT, find);
+		expect(planned.journey.departs).toBe(at("08:10"));
+		expect(planned.backup?.departs).toBe(at("08:12"));
+	});
+
+	it("looks past the ones their settings rule out", async () => {
+		const mixed = Array.from({ length: 12 }, (_, index) => index).map((index) =>
+			journey(
+				ride(`08:${10 + index * 2}`, `08:${20 + index * 2}`, {
+					mode: index < 8 ? "intercity" : "train",
+				})
+			)
+		);
+		const find = timetable(mixed);
+		const planned = await found(AROUND_EIGHT, find, { intercity: false });
+		expect(timesOf(planned.trains)).toEqual(["8:26", "8:28", "8:30", "8:32"]);
+		expect(
+			await plan(AROUND_EIGHT, timetable(mixed.slice(0, 8)), {
+				intercity: false,
+			})
+		).toEqual({
+			pick: "none",
+			ruledOut: true,
 		});
 	});
 
@@ -374,7 +446,7 @@ describe("with a usual train", () => {
 		const settings = { intercity: false };
 		const planned = await found(on(usual), find, settings);
 		expect(planned.journey.departs).toBe(at("08:35"));
-		expect(planned.backupIsUnchecked).toBe(true);
+		expect(planned.backup).toBeUndefined();
 		expect(planned.gap).toBe("network");
 		// It can't say the train isn't running when it hasn't been able to look.
 		const gone = on(5 * 60);
@@ -397,7 +469,8 @@ describe("with a usual train", () => {
 		expect(planned.suggested).toBeUndefined();
 		// The last one found has nothing known after it.
 		const last = await found(on(8 * 60 + 15), find);
-		expect(last.backupIsUnchecked).toBe(true);
+		expect(last.backup).toBeUndefined();
+		expect(last.gap).toBe("network");
 		await expect(plan(BY_NINE, find)).rejects.toThrow(SearchError);
 	});
 

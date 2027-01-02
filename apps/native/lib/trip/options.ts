@@ -8,7 +8,7 @@ import {
 	tightChanges,
 } from "@pinfire/trips/limits";
 import type { Suggestion } from "@pinfire/trips/suggest";
-import { suggest } from "@pinfire/trips/suggest";
+import { isStillAhead, suggest } from "@pinfire/trips/suggest";
 import { MINUTE_MS } from "@pinfire/trips/sydney-time";
 import type { Goal } from "@pinfire/trips/trip";
 import { minuteOf } from "../clock";
@@ -39,7 +39,7 @@ export interface Query {
 
 /** What the searches gave. */
 export interface Results {
-	/** One that didn't work. The app can't pick a train without them all. */
+	/** One that didn't work, if the app can't pick a train without it. */
 	failure?: PromiseRejectedResult;
 	found: Journey[];
 	/** The ones the rider would take. */
@@ -70,21 +70,74 @@ export const optionsAmong = (
 		)
 		.map(toOption);
 
+/** The ones a rider could still take after missing any of these. */
+export const stillAhead = (
+	options: readonly Option[],
+	missed: readonly Option[]
+): Option[] =>
+	options.filter((option) =>
+		missed.every((train) => isStillAhead(option, train))
+	);
+
+/** With this many still ahead, the first of them to arrive is known. */
+export const ENOUGH_AHEAD = 2;
+/** Past this many, it's the rider's settings that rule them out. */
+const MOST_LOOKED_AT = 20;
+
+/**
+ * The trains that leave from a moment on. A search only gives a few, which can be
+ * minutes apart or not ones the rider would take. So it carries on from the last
+ * until there are enough `ahead`.
+ *
+ * Rejects if the first search fails. If a later one does, that only counts while
+ * there's nothing `ahead`.
+ */
+export const searchFrom = async (
+	at: number,
+	query: Query,
+	ahead: (results: Results) => Option[],
+	before: Journey[] = []
+): Promise<Results> => {
+	const { find, from, to } = query;
+	const [search] = await Promise.allSettled([
+		find({ at, from, kind: "depart-around", to }),
+	]);
+	const isFailed = search.status === "rejected";
+	if (isFailed && before.length === 0) {
+		throw search.reason;
+	}
+	const more = isFailed ? [] : search.value;
+	const found = [...before, ...more];
+	const results = { found, options: optionsAmong(found, query) };
+	const enough = ahead(results).length;
+	if (isFailed) {
+		return enough > 0 ? results : { ...results, failure: search };
+	}
+	const last = Math.max(...more.map(({ departs }) => departs));
+	return last < at || enough >= ENOUGH_AHEAD || found.length >= MOST_LOOKED_AT
+		? results
+		: searchFrom(last + MINUTE_MS, query, ahead, found);
+};
+
 /** When the rider gets there on the next one, if they miss a ride. */
 const arrivalAfterMissing = async (
 	ride: Ride,
 	query: Query
 ): Promise<number> => {
-	const next = await query.find({
-		at: ride.departs + MINUTE_MS,
-		from: ride.from,
-		kind: "depart-around",
-		to: query.to,
-	});
-	const arrivals = optionsAmong(next, query)
-		.filter(({ departs }) => minuteOf(departs) > minuteOf(ride.departs))
-		.map(({ arrives }) => arrives);
-	return Math.min(Number.POSITIVE_INFINITY, ...arrivals);
+	const after = ({ options }: Results) =>
+		options.filter(({ departs }) => minuteOf(departs) > minuteOf(ride.departs));
+	const results = await searchFrom(
+		ride.departs + MINUTE_MS,
+		{ ...query, from: ride.from },
+		after
+	);
+	if (results.failure) {
+		throw results.failure.reason;
+	}
+	return Math.min(
+		Number.POSITIVE_INFINITY,
+		...after(results).map(({ arrives }) => arrives)
+	);
 };
 
 /** Looks up what missing its tight changes means, unless that's known. */
@@ -146,11 +199,10 @@ const LOOK_BACK_MS = 2 * 60 * MINUTE_MS;
 
 /** When to look from to see what comes after the last train in time. */
 const searchAfter = (
-	options: readonly Option[],
+	inTime: readonly Option[],
 	before: readonly Journey[],
 	deadline: number
 ): number => {
-	const inTime = options.filter(({ arrives }) => arrives <= deadline);
 	if (inTime.length > 0) {
 		return Math.max(...inTime.map(({ departs }) => departs)) + MINUTE_MS;
 	}
@@ -168,50 +220,46 @@ const searchArrivingBy = async (query: Query): Promise<Results> => {
 	const deadline = deadlineOf(query);
 	const before = await find({ at: deadline, from, kind: "arrive-by", to });
 	const early = optionsAmong(before, query);
-	const at = Math.max(earliest, searchAfter(early, before, deadline));
+	const inTime = early.filter(({ arrives }) => arrives <= deadline);
+	const at = Math.max(earliest, searchAfter(inTime, before, deadline));
 	// Each round of searches is a second the rider waits, so these share one.
 	const [checked, after] = await Promise.allSettled([
 		decide(early, query),
-		find({ at, from, kind: "depart-around", to }),
+		searchFrom(at, query, ({ options }) => stillAhead(options, inTime)),
 	]);
-	const later = after.status === "fulfilled" ? after.value : [];
+	const later: Results =
+		after.status === "fulfilled"
+			? after.value
+			: { failure: after, found: [], options: [] };
 	return {
-		failure: [checked, after].find((search) => search.status === "rejected"),
-		found: [...before, ...later],
+		failure: checked.status === "rejected" ? checked : later.failure,
+		found: [...before, ...later.found],
 		options: [
 			...(checked.status === "fulfilled" ? checked.value.options : early),
-			...optionsAmong(later, query),
+			...later.options,
 		],
 	};
 };
 
-/** With this many known after a train, its backup is among them. */
-export const ENOUGH_AFTER = 2;
-
 /** From just before the time they set, until the closest and its backup. */
 const searchAround = async (query: Query): Promise<Results> => {
-	const { earliest, find, from, kind, run, settings, to } = query;
-	const at = Math.max(earliest, run - settings.early * MINUTE_MS);
-	const found = await find({ at, from, kind, to });
-	const options = optionsAmong(found, query);
-	const after = options.filter(({ departs }) => departs >= run);
-	// The closest may be the first of these, which leaves the rest behind it.
-	if (found.length === 0 || after.length > ENOUGH_AFTER) {
-		return { found, options };
-	}
-	// Each search gives a few trains. Where they're minutes apart, those can all
-	// leave before the time they set.
-	const last = Math.max(...found.map(({ departs }) => departs));
-	const [search] = await Promise.allSettled([
-		find({ at: Math.max(run, last + MINUTE_MS), from, kind, to }),
-	]);
-	if (search.status === "rejected") {
-		return { failure: search, found, options };
-	}
-	return {
-		found: [...found, ...search.value],
-		options: [...options, ...optionsAmong(search.value, query)],
-	};
+	const { earliest, kind, run, settings } = query;
+	// Until there's one after the time, the next could still be the closest.
+	const isReached = (options: readonly Option[]) =>
+		options.some(({ departs }) => departs >= run);
+	const results = await searchFrom(
+		Math.max(earliest, run - settings.early * MINUTE_MS),
+		query,
+		({ options }) => {
+			const closest = suggest(options, kind, run, { early: settings.early });
+			return closest && "safe" in closest && isReached(options)
+				? stillAhead(options, [closest.safe])
+				: [];
+		}
+	);
+	return isReached(results.options)
+		? { ...results, failure: undefined }
+		: results;
 };
 
 /**

@@ -132,8 +132,10 @@ describe("arriving by", () => {
 
 		const missed = walking("08:00", "08:10", "08:40");
 		const during = direct("08:05", "08:45");
-		const later = direct("08:15", "08:55");
-		expect(backupOf(missed, during, later)).toBe(later);
+		// It goes before they've walked the 10 minutes back.
+		const walkingBack = direct("08:15", "08:50");
+		const later = direct("08:21", "08:55");
+		expect(backupOf(missed, during, walkingBack, later)).toBe(later);
 		// Already at that station, they can take the next one from it.
 		const nextThere = walking("08:08", "08:18", "08:48");
 		expect(backupOf(missed, nextThere, later)).toBe(nextThere);
