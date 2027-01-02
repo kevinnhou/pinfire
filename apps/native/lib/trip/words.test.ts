@@ -154,6 +154,10 @@ describe("a plan in words", () => {
 		expect(missing.words).toContain("Your train doesn't run that day. ");
 		const usual = await planned(trains, 8 * 60 + 15, { when: WEEKDAYS });
 		expect(usual.words).toContain("Your usual train doesn't run that day. ");
+		const none = await planned([["08:30", "09:10"]], 8 * 60 + 15);
+		expect(none.words).toBe(
+			"Your train doesn't run that day. Nothing gets you there by 9:00. The first is the 8:30 from platform 3, arriving at 9:10."
+		);
 	});
 
 	it("says what a listed train means for the time set", async () => {

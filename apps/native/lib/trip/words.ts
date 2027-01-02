@@ -160,9 +160,17 @@ export const planWords = (
 	const { arrives, legs } = journey;
 	const ride = firstRide(legs);
 	const platform = platformWords(ride, legs[0].from);
+	const missing = ownIsMissing
+		? [
+				plain(
+					`Your ${"days" in when ? "usual train" : "train"} doesn't run that day. `
+				),
+			]
+		: [];
 	if (pick === "too-late") {
 		const isLate = minutesLate > 0;
 		return [
+			...missing,
 			plain(
 				`${isLate ? `Nothing gets you there by ${clockTime(run)}. ` : ""}The first is the `
 			),
@@ -173,13 +181,7 @@ export const planWords = (
 		];
 	}
 	return [
-		...(ownIsMissing
-			? [
-					plain(
-						`Your ${"days" in when ? "usual train" : "train"} doesn't run that day. `
-					),
-				]
-			: []),
+		...missing,
 		plain("For the "),
 		strong(trainTime(journey)),
 		plain(` from ${platform}. `),
