@@ -4,20 +4,13 @@ import { AppState } from "react-native";
 import { useShallow } from "zustand/react/shallow";
 
 import { planSettings } from "@/lib/settings";
-import type { Answer, Found, Outcome, Question } from "@/lib/trip/answer";
+import type { Answer, Found, Outcome, Request } from "@/lib/trip/answer";
 import { answerTo } from "@/lib/trip/answer";
 import { findJourneys, KEEP_MS } from "@/lib/trip/find-journeys";
 import { planTrip } from "@/lib/trip/plan";
 import type { Find } from "@/lib/trip/search";
 import { SearchError } from "@/lib/trip/search";
 import { useSettings } from "@/stores/settings-store";
-
-interface Request extends Question {
-	/** Counts up to ask the same thing again. */
-	attempt: number;
-	/** Trains before this had gone when the rider chose, so none is suggested. */
-	earliest: number;
-}
 
 const findPlan = async (
 	{ earliest, run, settings, trip }: Request,
@@ -34,7 +27,8 @@ const findPlan = async (
 export function usePlan(
 	trip: Trip | undefined,
 	run: number | undefined,
-	earliest: number
+	earliest: number,
+	now: number
 ): Answer & { retry: () => void } {
 	const settings = useSettings(useShallow(planSettings));
 	const [attempt, setAttempt] = useState(0);
@@ -62,15 +56,13 @@ export function usePlan(
 			try {
 				const found = await findPlan(request, find);
 				if (isWanted) {
-					setLast({ found, question: request });
+					setLast({ found, request });
 				}
 			} catch (error) {
+				const failure =
+					error instanceof SearchError ? error.failure : "timetable";
 				if (isWanted) {
-					setLast((before) => ({
-						failure: error instanceof SearchError ? error.failure : "timetable",
-						found: before?.found,
-						question: request,
-					}));
+					setLast((before) => ({ failure, found: before?.found, request }));
 				}
 			}
 		};
@@ -80,7 +72,7 @@ export function usePlan(
 		};
 	}, [request]);
 
-	const answer = answerTo(request, last);
+	const answer = answerTo(request, last, now);
 	const refresh = useEffectEvent(() => {
 		const { failure, shown } = answer;
 		if (failure || (shown && Date.now() - shown.at >= KEEP_MS)) {

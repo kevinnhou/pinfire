@@ -39,7 +39,8 @@ export function useActiveTrip(position: Position | undefined): ActiveTrip {
 	const shown = shownTrip(due, picked);
 	const trip = planned ?? shown?.trip;
 	const run = planned ? currentRun(planned.when, now) : shown?.run;
-	const answer = usePlan(trip, run, planned ? now : (shown?.trip.since ?? now));
+	const earliest = planned ? now : (shown?.trip.since ?? now);
+	const answer = usePlan(trip, run, earliest, now);
 
 	const plan = planIn(answer.shown);
 	const mode = plan && travelModeFor(plan, settings, now);

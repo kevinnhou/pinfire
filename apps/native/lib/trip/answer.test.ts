@@ -2,45 +2,56 @@ import type { Trip } from "@pinfire/trips/trip";
 import { expect, it } from "vitest";
 
 import { planSettings, readSettings } from "../settings";
-import type { Outcome, Question } from "./answer";
+import type { Found, Outcome, Request } from "./answer";
 import { answerTo } from "./answer";
-import { at, CHATSWOOD, HORNSBY, MARTIN_PLACE } from "./fixtures";
+import {
+	at,
+	CHATSWOOD,
+	HORNSBY,
+	journey,
+	MARTIN_PLACE,
+	ride,
+	timetable,
+} from "./fixtures";
+import { planTrip } from "./plan";
 
 const TRIP: Trip = {
 	from: HORNSBY,
 	to: MARTIN_PLACE,
 	when: { date: "2027-01-04", goal: { kind: "arrive-by", time: 540 } },
 };
-const NINE: Question = {
+const NINE: Request = {
+	attempt: 0,
+	earliest: at("07:41"),
 	run: at("09:00"),
 	settings: planSettings(readSettings(null)),
 	trip: TRIP,
 };
-const foundFor = (question: Question) => ({
-	...question,
-	at: at("07:41"),
-	plan: { pick: "none", ruledOut: false } as const,
-});
-const done = (question: Question): Outcome => ({
-	found: foundFor(question),
-	question,
+const NOW = at("07:45");
+const foundFor = (
+	{ run, settings, trip }: Request,
+	plan: Found["plan"] = { pick: "none", ruledOut: false }
+): Found => ({ at: at("07:41"), plan, run, settings, trip });
+const done = (request: Request): Outcome => ({
+	found: foundFor(request),
+	request,
 });
 
 it("has nothing to say without a question", () => {
-	expect(answerTo(null, null)).toEqual({ isSearching: false });
-	expect(answerTo(null, done(NINE))).toEqual({ isSearching: false });
-	expect(answerTo(NINE, null)).toEqual({ isSearching: true });
+	expect(answerTo(null, null, NOW)).toEqual({ isSearching: false });
+	expect(answerTo(null, done(NINE), NOW)).toEqual({ isSearching: false });
+	expect(answerTo(NINE, null, NOW)).toEqual({ isSearching: true });
 });
 
 it("is current for the same trip, run and settings", () => {
 	const last = done(NINE);
-	expect(answerTo(NINE, last)).toMatchObject({
+	expect(answerTo(NINE, last, NOW)).toMatchObject({
 		current: last.found,
 		isSearching: false,
 		shown: last.found,
 	});
-	// Asked again, such as a minute later.
-	expect(answerTo({ ...NINE }, last)).toMatchObject({
+	// Checked again a minute later.
+	expect(answerTo({ ...NINE, earliest: NOW }, last, NOW)).toMatchObject({
 		current: last.found,
 		isSearching: true,
 	});
@@ -55,38 +66,56 @@ it("only shows the last one while the next is found", () => {
 		{ ...NINE, trip: { ...TRIP, train } },
 		{ ...NINE, settings: { ...NINE.settings, backup: 0 } },
 	]) {
-		const answer = answerTo(next, last);
+		const answer = answerTo(next, last, NOW);
 		expect(answer).toMatchObject({ isSearching: true, shown: last.found });
 		expect(answer.current).toBeUndefined();
 	}
 	const elsewhere = { ...NINE, trip: { ...TRIP, to: CHATSWOOD } };
-	expect(answerTo(elsewhere, last).shown).toBeUndefined();
+	expect(answerTo(elsewhere, last, NOW).shown).toBeUndefined();
+});
+
+it("doesn't show a train that has left while the next day's is found", async () => {
+	const find = timetable([journey(ride("08:00", "08:40"))]);
+	const plan = await planTrip(TRIP, NINE.run, NINE.settings, find);
+	const last = { found: foundFor(NINE, plan), request: NINE };
+	const tomorrow = { ...NINE, run: NINE.run + 86_400_000 };
+	expect(answerTo(tomorrow, last, at("08:00")).shown).toBe(last.found);
+	expect(answerTo(tomorrow, last, at("08:01"))).toEqual({
+		isSearching: true,
+	});
+	// It's still the answer for the day it's for.
+	expect(answerTo(NINE, last, at("08:01")).shown).toBe(last.found);
 });
 
 it("keeps a good answer when checking it again fails", () => {
-	const question = { ...NINE };
 	const found = foundFor(NINE);
-	const last: Outcome = { failure: "network", found, question };
-	expect(answerTo(question, last)).toEqual({
+	const last: Outcome = { failure: "network", found, request: NINE };
+	expect(answerTo(NINE, last, NOW)).toEqual({
 		current: found,
 		failure: "network",
 		isSearching: false,
 		shown: found,
 	});
-	// Trying again is quiet.
-	expect(answerTo({ ...NINE }, last).failure).toBeUndefined();
+});
+
+it("only forgets what went wrong once the rider asks again", () => {
+	const last: Outcome = { failure: "network", request: NINE };
+	const failureOf = (request: Request) => answerTo(request, last, NOW).failure;
+	// The app checks a trip that isn't saved yet every minute.
+	expect(failureOf({ ...NINE, earliest: NOW })).toBe("network");
+	expect(failureOf({ ...NINE, attempt: 1 })).toBeUndefined();
+	expect(failureOf({ ...NINE, run: at("18:00") })).toBeUndefined();
 });
 
 it("doesn't pass off the last answer as one that failed", () => {
-	const question = { ...NINE, run: at("18:00") };
+	const request = { ...NINE, run: at("18:00") };
 	const last: Outcome = {
 		failure: "timetable",
 		found: foundFor(NINE),
-		question,
+		request,
 	};
-	expect(answerTo(question, last)).toEqual({
+	expect(answerTo(request, last, NOW)).toEqual({
 		failure: "timetable",
 		isSearching: false,
-		shown: undefined,
 	});
 });

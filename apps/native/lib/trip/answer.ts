@@ -3,6 +3,7 @@ import type { Trip } from "@pinfire/trips/trip";
 
 import type { PlanSettings } from "../settings";
 import type { Leave } from "./leave";
+import { hasLeft } from "./leave";
 import type { NoPlan, Plan } from "./plan";
 import type { Failure } from "./search";
 
@@ -11,6 +12,14 @@ export interface Question {
 	run: number;
 	settings: PlanSettings;
 	trip: Trip;
+}
+
+/** A question to put to the timetable. */
+export interface Request extends Question {
+	/** Counts up each time the same thing is asked again on purpose. */
+	attempt: number;
+	/** Trains before this had gone when the rider chose, so none is suggested. */
+	earliest: number;
 }
 
 /** A plan, with what it was worked out from. */
@@ -25,7 +34,7 @@ export interface Outcome {
 	failure?: Failure;
 	/** The last plan there was, which a failed search doesn't take away. */
 	found?: Found;
-	question: Question;
+	request: Request;
 }
 
 export interface Answer {
@@ -52,27 +61,44 @@ export interface TripAnswer extends Answer {
 const isSameQuestion = (a: Question, b: Question) =>
 	a.trip === b.trip && a.run === b.run && a.settings === b.settings;
 
-const isSameWay = (a: Trip, b: Trip) => a.from === b.from && a.to === b.to;
-
-/** What there is to say to a question, from how the last search went. */
-export const answerTo = (
-	question: Question | null,
-	last: Outcome | null
-): Answer => {
-	if (!(question && last)) {
-		return { isSearching: question !== null };
-	}
-	const isSearching = last.question !== question;
-	const failure = isSearching ? undefined : last.failure;
-	const { found } = last;
-	if (found && isSameQuestion(found, question)) {
-		return { current: found, failure, isSearching, shown: found };
-	}
-	const isStandIn =
-		isSearching && found && isSameWay(found.trip, question.trip);
-	return { failure, isSearching, shown: isStandIn ? found : undefined };
-};
-
 /** The train a plan comes down to, if it has one. */
 export const planIn = (found: Found | undefined): Plan | undefined =>
 	found && found.plan.pick !== "none" ? found.plan : undefined;
+
+/**
+ * Whether an answer can stay up until there's one for another question. It has to
+ * be for the same way, with a train they could still catch.
+ */
+const canStandIn = (
+	found: Found,
+	{ trip: { from, to } }: Request,
+	now: number
+) =>
+	found.trip.from === from &&
+	found.trip.to === to &&
+	!(found.plan.pick !== "none" && hasLeft(found.plan.journey, now));
+
+/** What there is to say to a request, from how the last search went. */
+export const answerTo = (
+	request: Request | null,
+	last: Outcome | null,
+	now: number
+): Answer => {
+	if (!(request && last)) {
+		return { isSearching: request !== null };
+	}
+	const { found } = last;
+	const isSearching = last.request !== request;
+	// The app checks again by itself as time goes by. Until that works, or the
+	// rider asks again, what went wrong still stands.
+	const isNew =
+		last.request.attempt !== request.attempt ||
+		!isSameQuestion(last.request, request);
+	const failure = isNew ? undefined : last.failure;
+	if (found && isSameQuestion(found, request)) {
+		return { current: found, failure, isSearching, shown: found };
+	}
+	const shown =
+		isNew && found && canStandIn(found, request, now) ? found : undefined;
+	return { failure, isSearching, shown };
+};
