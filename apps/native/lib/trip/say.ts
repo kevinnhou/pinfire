@@ -1,6 +1,7 @@
 import { clockTime, minuteOf } from "../clock";
 import { stationName } from "../station-index";
 import type { Found, TripAnswer } from "./answer";
+import { whatFailed } from "./answer";
 import type { Leave } from "./leave";
 import type { Plan } from "./plan";
 import type { Failure } from "./search";
@@ -17,6 +18,11 @@ import {
 interface Said {
 	headline: string;
 	words: Words[];
+}
+
+interface Answered extends Said {
+	/** Whether asking again could say more. */
+	canRetry: boolean;
 }
 
 const plain = (text: string): Words => ({ text });
@@ -102,21 +108,38 @@ export const say = ({
 	run,
 	shown,
 	toCatch,
-}: Pick<TripAnswer, "failure" | "now" | "run" | "shown" | "toCatch">): Said => {
+}: Pick<
+	TripAnswer,
+	"failure" | "now" | "run" | "shown" | "toCatch"
+>): Answered => {
 	if (run === undefined) {
 		return {
+			canRetry: false,
 			headline: "Too late for that",
 			words: [plain("Pick a later time.")],
 		};
 	}
+	const failed = whatFailed({ failure, found: shown });
+	const canRetry = failed !== undefined;
 	if (!shown) {
-		return failure
-			? { headline: "Can't get trains", words: [plain(FAILED[failure])] }
-			: { headline: "Finding trains", words: [] };
+		return failed
+			? {
+					canRetry,
+					headline: "Can't get trains",
+					words: [plain(FAILED[failed])],
+				}
+			: { canRetry, headline: "Finding trains", words: [] };
 	}
 	const { headline, words } = sayFound(shown, { now, toCatch });
-	const checked = failure
-		? then(`Last checked at ${clockTime(shown.at)}.`, FAILED[failure])
-		: [];
-	return { headline, words: [...words, ...checked] };
+	if (!failed) {
+		return { canRetry, headline, words };
+	}
+	const known = failure
+		? `Last checked at ${clockTime(shown.at)}.`
+		: "Some trains didn't load.";
+	return {
+		canRetry,
+		headline,
+		words: [...words, ...then(known, FAILED[failed])],
+	};
 };

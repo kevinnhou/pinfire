@@ -1,23 +1,29 @@
 import type { Trip } from "@pinfire/trips/trip";
-import { useEffect, useEffectEvent, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { useShallow } from "zustand/react/shallow";
 
 import { planSettings } from "@/lib/settings";
-import type { Answer, Found, Outcome, Request } from "@/lib/trip/answer";
-import { answerTo } from "@/lib/trip/answer";
+import type { Answer, Outcome, Request } from "@/lib/trip/answer";
+import { answerTo, whatFailed } from "@/lib/trip/answer";
 import { findJourneys, KEEP_MS } from "@/lib/trip/find-journeys";
 import { planTrip } from "@/lib/trip/plan";
 import type { Find } from "@/lib/trip/search";
 import { SearchError } from "@/lib/trip/search";
 import { useSettings } from "@/stores/settings-store";
 
-const findPlan = async (
-	{ earliest, run, settings, trip }: Request,
-	find: Find
-): Promise<Found> => {
-	const plan = await planTrip(trip, run, settings, find, earliest);
-	return { at: Date.now(), plan, run, settings, trip };
+const lookUp = async (request: Request, find: Find): Promise<Outcome> => {
+	const { earliest, run, settings, trip } = request;
+	try {
+		const plan = await planTrip(trip, run, settings, find, earliest);
+		return {
+			found: { at: Date.now(), plan, run, settings, trip },
+			request,
+		};
+	} catch (error) {
+		const failure = error instanceof SearchError ? error.failure : "timetable";
+		return { failure, request };
+	}
 };
 
 /**
@@ -41,6 +47,8 @@ export function usePlan(
 	);
 	const [last, setLast] = useState<Outcome | null>(null);
 	const retry = () => setAttempt((made) => made + 1);
+	/** When the rider last left the app, or locked the phone. */
+	const leftAt = useRef(0);
 
 	useEffect(() => {
 		if (!request) {
@@ -53,17 +61,16 @@ export function usePlan(
 				? findJourneys(search)
 				: Promise.reject(new Error("This plan has been replaced"));
 		const work = async () => {
-			try {
-				const found = await findPlan(request, find);
-				if (isWanted) {
-					setLast({ found, request });
-				}
-			} catch (error) {
-				const failure =
-					error instanceof SearchError ? error.failure : "timetable";
-				if (isWanted) {
-					setLast((before) => ({ failure, found: before?.found, request }));
-				}
+			const startedAt = Date.now();
+			const outcome = await lookUp(request, find);
+			if (!isWanted) {
+				return;
+			}
+			setLast((before) => ({ found: before?.found, ...outcome }));
+			// iOS cuts a search off while the phone is locked, which says nothing
+			// about the network.
+			if (whatFailed(outcome) && leftAt.current >= startedAt) {
+				setAttempt((made) => made + 1);
 			}
 		};
 		work();
@@ -75,7 +82,8 @@ export function usePlan(
 	const answer = answerTo(request, last, now);
 	const refresh = useEffectEvent(() => {
 		const { failure, shown } = answer;
-		if (failure || (shown && Date.now() - shown.at >= KEEP_MS)) {
+		const isOld = shown && Date.now() - shown.at >= KEEP_MS;
+		if (whatFailed({ failure, found: shown }) || isOld) {
 			retry();
 		}
 	});
@@ -83,6 +91,8 @@ export function usePlan(
 		const subscription = AppState.addEventListener("change", (state) => {
 			if (state === "active") {
 				refresh();
+			} else {
+				leftAt.current = Date.now();
 			}
 		});
 		return () => subscription.remove();

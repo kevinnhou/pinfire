@@ -65,6 +65,13 @@ const isSameQuestion = (a: Question, b: Question) =>
 export const planIn = (found: Found | undefined): Plan | undefined =>
 	found && found.plan.pick !== "none" ? found.plan : undefined;
 
+/** Why there's more to find out by asking again, if there is. */
+export const whatFailed = ({
+	failure,
+	found,
+}: Pick<Outcome, "failure" | "found">): Failure | undefined =>
+	failure ?? planIn(found)?.gap;
+
 /**
  * Whether an answer can stay up until there's one for another question. It has to
  * be for the same way, with a train they could still catch.

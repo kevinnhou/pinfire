@@ -266,6 +266,8 @@ describe("a tight change", () => {
 		expect(planned.journey.arrivesIfChangeMissed).toBeNull();
 		expect(planned.suggested).toBeUndefined();
 		expect(planned.trains).toContain(planned.journey);
+		expect(planned.gap).toBe("network");
+		expect((await found(on(8 * 60 + 5), timetabled)).gap).toBeUndefined();
 	});
 });
 
@@ -372,6 +374,7 @@ describe("with a usual train", () => {
 		const planned = await found(on(usual), find, settings);
 		expect(planned.journey.departs).toBe(at("08:35"));
 		expect(planned.backupIsUnchecked).toBe(true);
+		expect(planned.gap).toBe("network");
 		// It can't say the train isn't running when it hasn't been able to look.
 		const gone = on(5 * 60);
 		const failing: typeof timetabled = (search) =>

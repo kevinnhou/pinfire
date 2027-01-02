@@ -21,13 +21,15 @@ import {
 	searchTrains,
 	toOption,
 } from "./options";
-import type { Find } from "./search";
-import { ifSearchFails } from "./search";
+import type { Failure, Find } from "./search";
+import { ifSearchFails, SearchError } from "./search";
 
 /** The train to catch, and what the rider needs to know about it. */
 export interface Plan extends Followed<Option> {
 	/** There's no backup because what leaves after it couldn't be looked up. */
 	backupIsUnchecked: boolean;
+	/** Why a search failed that it could do without. Asking again may say more. */
+	gap?: Failure;
 	/** The train the rider picked doesn't run on this day. */
 	ownIsMissing: boolean;
 	/**
@@ -211,7 +213,22 @@ export const planTrip = async (
 	earliest = 0
 ): Promise<NoPlan | Plan> => {
 	const { kind } = when.goal;
-	const query: Query = { earliest, find, from, kind, run, settings, to };
+	const failures: Failure[] = [];
+	const query: Query = {
+		earliest,
+		find: (search) =>
+			find(search).catch((error) => {
+				if (error instanceof SearchError) {
+					failures.push(error.failure);
+				}
+				throw error;
+			}),
+		from,
+		kind,
+		run,
+		settings,
+		to,
+	};
 	const results = await searchTrains(query);
 	const own = train && (await findOwn(train, results, query));
 
@@ -237,6 +254,8 @@ export const planTrip = async (
 	return {
 		...outlook,
 		backupIsUnchecked: own?.isCutShort === true && !outlook.backup,
+		// There's a plan, so whatever failed wasn't needed for it.
+		gap: failures[0],
 		ownIsMissing: own !== undefined && !own.train,
 		pick: checkingOwn ? "own" : pick,
 		suggested,

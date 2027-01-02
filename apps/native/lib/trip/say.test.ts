@@ -17,6 +17,7 @@ import { leaveFor } from "./leave";
 import { planTrip } from "./plan";
 import { say } from "./say";
 import type { Failure } from "./search";
+import { SearchError } from "./search";
 
 const TRIP: Trip = {
 	from: HORNSBY,
@@ -33,19 +34,27 @@ const run = at("09:00");
 const saidAt = async (
 	time: string,
 	{ estimate, failure }: { estimate?: number; failure?: "network" } = {},
-	find = TRAINS
+	find = TRAINS,
+	trip = TRIP
 ) => {
 	const now = at(time);
 	const all = readSettings(null);
 	const settings = planSettings(all);
-	const plan = await planTrip(TRIP, run, settings, find);
-	const shown = { at: at("07:41"), plan, run, settings, trip: TRIP };
+	const plan = await planTrip(trip, run, settings, find);
+	const shown = { at: at("07:41"), plan, run, settings, trip };
 	const found = planIn(shown);
 	const toCatch = found && {
 		leave: leaveFor(found, all, now, estimate),
 		plan: found,
 	};
-	const { headline, words } = say({ failure, now, run, shown, toCatch });
+	const { canRetry, headline, words } = say({
+		failure,
+		now,
+		run,
+		shown,
+		toCatch,
+	});
+	expect(canRetry).toBe(failure !== undefined || found?.gap !== undefined);
 	const text = words.map((part) => part.text).join("");
 	return [headline, text.replaceAll("\u00A0", " ")];
 };
@@ -99,6 +108,22 @@ it("keeps the answer beside a failure to check it again", async () => {
 	expect(headline).toBe("Leave by 7:43");
 	const since = " Last checked at 7:41. Check your network, then try again.";
 	expect(words.endsWith(since)).toBe(true);
+});
+
+it("says when it only knows part of it", async () => {
+	const train = { departs: 8 * 60, rides: [] };
+	const find: typeof TRAINS = (search) =>
+		search.kind === "depart-around"
+			? Promise.reject(new SearchError("slow"))
+			: TRAINS(search);
+	const [headline, words] = await saidAt("07:30", { estimate: 15 }, find, {
+		...TRIP,
+		train,
+	});
+	expect(headline).toBe("Leave by 7:43");
+	expect(words).toBe(
+		"For the 8:00 from platform 3. Arriving at 8:40, 20 min early. Some trains didn't load. It's taking too long. Try again in a moment."
+	);
 });
 
 it("says what's wrong when there's no answer", async () => {

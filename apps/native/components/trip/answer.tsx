@@ -7,8 +7,8 @@ import type { TripAnswer } from "@/lib/trip/answer";
 import { say } from "@/lib/trip/say";
 
 export function Answer({ answer }: { answer: TripAnswer }) {
-	const { current, failure, retry, shown } = answer;
-	const { headline, words } = say(answer);
+	const { current, retry, shown } = answer;
+	const { canRetry, headline, words } = say(answer);
 
 	return (
 		<Animated.View
@@ -23,7 +23,7 @@ export function Answer({ answer }: { answer: TripAnswer }) {
 		>
 			<Headline>{headline}</Headline>
 			<Text
-				className={`text-foreground/70 font-body mt-1 text-[17px] leading-[23px] tracking-[-0.2px] ${failure ? "" : "min-h-[46px]"}`}
+				className={`text-foreground/70 font-body mt-1 text-[17px] leading-[23px] tracking-[-0.2px] ${canRetry ? "" : "min-h-[46px]"}`}
 				maxFontSizeMultiplier={1.3}
 			>
 				{words.map(({ isStrong, text }) =>
@@ -36,7 +36,7 @@ export function Answer({ answer }: { answer: TripAnswer }) {
 					)
 				)}
 			</Text>
-			{failure ? (
+			{canRetry ? (
 				<Pressable
 					accessibilityRole="button"
 					className="min-h-11 justify-center self-start active:opacity-50"
