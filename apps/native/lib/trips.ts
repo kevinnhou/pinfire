@@ -64,6 +64,7 @@ const whenSchema = z.union([
 ]);
 const trainSchema = z.object({
 	departs: minuteSchema,
+	isSuggested: z.boolean().optional(),
 	rides: z.array(z.object({ from: z.string(), line: z.string() })),
 } satisfies Shape<Train>);
 

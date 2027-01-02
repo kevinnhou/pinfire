@@ -40,6 +40,7 @@ const ONCE: SavedTrip = {
 	id: "c",
 	since: at("07:00"),
 	to: CHATSWOOD,
+	train: { departs: 620, isSuggested: true, rides: [] },
 	when: { date: "2027-01-04", goal: { kind: "arrive-by", time: 11 * 60 } },
 };
 const NOTHING: Saved = { arrivals: {}, stops: [], trips: [], unread: [] };

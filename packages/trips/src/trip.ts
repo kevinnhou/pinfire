@@ -29,10 +29,12 @@ export interface Weekly {
 /** When a trip is for. */
 export type When = Once | Weekly;
 
-/** A train the rider picked, as they'd know it again on another day. */
+/** A train to stay on, as the rider would know it again on another day. */
 export interface Train {
 	/** Minutes after midnight in Sydney. */
 	departs: number;
+	/** The app picked it, for the day it was added for. Any other day starts again. */
+	isSuggested?: boolean;
 	/**
 	 * The services on the way and where they get on each, in order. Another train
 	 * can leave at the same time and go a different way. Empty if it isn't known.

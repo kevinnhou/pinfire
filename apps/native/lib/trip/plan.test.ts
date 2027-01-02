@@ -2,6 +2,7 @@ import type { Goal, Trip } from "@pinfire/trips/trip";
 import { assert, describe, expect, it, vi } from "vitest";
 
 import { clockTime, minuteOfDay } from "../clock";
+import { withWhen } from "../draft";
 import { readSettings } from "../settings";
 import {
 	at,
@@ -440,6 +441,18 @@ describe("once it's added", () => {
 	it("keeps the one they saw in place of one that isn't running", async () => {
 		const gone = on(8 * 60 + 7);
 		expect(tripToSave(gone, await found(gone)).train?.departs).toBe(8 * 60);
+	});
+
+	it("doesn't take the app's pick for theirs when the day changes", async () => {
+		const saved = tripToSave(BY_NINE, await found(BY_NINE));
+		const weekly: Trip["when"] = { days: [1, 2], goal: BY_NINE.when.goal };
+		expect(withWhen(saved, weekly).train).toBeUndefined();
+		// Adding it again doesn't make it theirs.
+		const again = tripToSave(saved, await found(saved));
+		expect(withWhen(again, weekly).train).toBeUndefined();
+		const picked = on(8 * 60 + 15);
+		const theirs = tripToSave(picked, await found(picked));
+		expect(withWhen(theirs, weekly).train).toBe(picked.train);
 	});
 
 	it("only keeps one they picked for every week", async () => {

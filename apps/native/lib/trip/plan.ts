@@ -67,8 +67,8 @@ export const trainOf = ({ departs, legs }: Journey): Train => ({
  * seen is the one they're taking. Every week, only one they picked is.
  */
 export const tripToSave = (trip: Trip, plan?: Plan): Trip =>
-	"date" in trip.when && plan
-		? { ...trip, train: trainOf(plan.journey) }
+	"date" in trip.when && plan && plan.pick !== "own"
+		? { ...trip, train: { ...trainOf(plan.journey), isSuggested: true } }
 		: trip;
 
 /** Whether a journey takes the same services as a train, as far as that's known. */
