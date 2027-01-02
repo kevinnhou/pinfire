@@ -235,15 +235,17 @@ export const planTrip = async (
 	// Without a check, it can only say that there wasn't one.
 	const check = (option: Option) =>
 		checkChanges(option, query).catch(ifSearchFails(option));
-	const checkingOwn = own?.train && check(own.train);
 	const choosing = choose(results, query);
-	// The rider still hears about their own train when nothing can be suggested.
-	const { options, pick, suggested } = await (checkingOwn
-		? choosing.catch(
-				ifSearchFails<Choice>({ options: results.options, pick: "own" })
-			)
-		: choosing);
-	const followed = await (checkingOwn ?? (suggested && check(suggested)));
+	const [{ options, pick, suggested }, ownChecked] = await Promise.all([
+		// The rider still hears about their own train when nothing can be suggested.
+		own?.train
+			? choosing.catch(
+					ifSearchFails<Choice>({ options: results.options, pick: "own" })
+				)
+			: choosing,
+		own?.train && check(own.train),
+	]);
+	const followed = ownChecked ?? (suggested && (await check(suggested)));
 	if (!followed) {
 		const ruledOut = results.found.some((journey) => canCatch(journey, query));
 		return { pick: "none", ruledOut };
@@ -257,7 +259,7 @@ export const planTrip = async (
 		// There's a plan, so whatever failed wasn't needed for it.
 		gap: failures[0],
 		ownIsMissing: own !== undefined && !own.train,
-		pick: checkingOwn ? "own" : pick,
+		pick: ownChecked ? "own" : pick,
 		suggested,
 		trains: listAround(options, suggested ?? followed, followed),
 	};
