@@ -10,6 +10,14 @@ const SEARCH: Search = {
 	to: MARTIN_PLACE,
 };
 const FOUND = [journey(ride("08:04", "08:44"))];
+const WALK = {
+	arrives: at("08:44"),
+	departs: at("08:04"),
+	from: HORNSBY,
+	mode: "walk",
+	path: [],
+	to: MARTIN_PLACE,
+};
 const answer = (body: unknown) => Response.json(body);
 
 const fetched = vi.fn<typeof fetch>();
@@ -72,6 +80,9 @@ it("fails when the server does, or answers with something else", async () => {
 	fetched.mockResolvedValueOnce(
 		answer({ status: "success", value: [{ legs: [] }] })
 	);
+	await expect(find(SEARCH)).rejects.toThrow();
+	const onFoot = { ...journey(ride("08:04", "08:44")), legs: [WALK] };
+	fetched.mockResolvedValueOnce(answer({ status: "success", value: [onFoot] }));
 	await expect(find(SEARCH)).rejects.toThrow();
 });
 

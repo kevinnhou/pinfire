@@ -53,7 +53,7 @@ const journeySchema = z.object({
 				}),
 			])
 		)
-		.min(1),
+		.refine((legs) => legs.some(({ mode }) => mode !== "walk")),
 });
 
 /** How Convex answers over HTTP. */
