@@ -24,6 +24,7 @@ export function useTravelTime(
 ): number | undefined {
 	const { arriveAt, from, mode, to } = request ?? {};
 	const [estimate, setEstimate] = useState<{
+		arriveAt: number;
 		minutes: number;
 		mode: TravelMode;
 		to: string;
@@ -43,12 +44,18 @@ export function useTravelTime(
 					to: stationOf(to),
 				});
 				if (isWanted) {
-					setEstimate({ minutes: Math.ceil(ms / MINUTE_MS), mode, to });
+					setEstimate({
+						arriveAt,
+						minutes: Math.ceil(ms / MINUTE_MS),
+						mode,
+						to,
+					});
 				}
 			} catch {
-				// No network or no way there. The last one was for another time or place.
+				// No network or no way there. The last one still says more than nothing
+				// if it was for the same train, from a little further back.
 				if (isWanted) {
-					setEstimate(null);
+					setEstimate((last) => (last?.arriveAt === arriveAt ? last : null));
 				}
 			}
 		};
