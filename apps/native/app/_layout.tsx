@@ -11,7 +11,7 @@ import { Uniwind } from "uniwind";
 
 import { setClock } from "@/lib/clock";
 import { FONTS } from "@/lib/fonts";
-import { shows24Hours } from "@/lib/phone-clock";
+import { shows24Hours } from "@/modules/phone-clock";
 import { useSettings } from "@/stores/settings-store";
 
 // Harmless noise from the bottom sheet on Reanimated 4.6 and later:
